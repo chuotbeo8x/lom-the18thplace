@@ -24,16 +24,14 @@ export interface SupabaseBootstrapData {
 }
 
 export interface SupabaseBootstrapResult {
-  state: 'signed_out' | 'needs_organization' | 'ready';
+  state: 'signed_out' | 'no_access' | 'needs_organization' | 'ready';
   data?: SupabaseBootstrapData;
 }
 
 async function claimPendingInvitation(): Promise<void> {
   const client = requireSupabase();
   const { error } = await client.rpc('claim_membership_invitation');
-  if (error) {
-    console.warn('Membership invitation claim skipped:', error.message);
-  }
+  if (error) throw error;
 }
 
 export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> {
@@ -60,7 +58,7 @@ export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> 
   if (!membershipRow) {
     const { data: canBootstrap, error: bootstrapError } = await client.rpc('can_bootstrap_organization');
     if (bootstrapError) throw bootstrapError;
-    return { state: canBootstrap ? 'needs_organization' : 'signed_out' };
+    return { state: canBootstrap ? 'needs_organization' : 'no_access' };
   }
 
   const { data: assignmentRows, error: assignmentError } = await client
