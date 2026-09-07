@@ -1,6 +1,66 @@
-import type { Booking, Location, Space } from '../../types';
+import type {
+  Booking,
+  Location,
+  Organization,
+  OrganizationMembership,
+  Person,
+  Space,
+} from '../../types';
 
 type JsonRecord = Record<string, any>;
+
+function normalizeTime(value: unknown, fallback: string): string {
+  if (typeof value !== 'string' || !value) return fallback;
+  return value.length >= 5 ? value.slice(0, 5) : value;
+}
+
+export function mapOrganizationRow(row: JsonRecord): Organization {
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    logo: row.logo_url ?? undefined,
+  };
+}
+
+export function mapMembershipRow(
+  row: JsonRecord,
+  assignedLocationIds: string[] = []
+): OrganizationMembership {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    organizationId: row.organization_id,
+    personId: row.person_id ?? '',
+    roles: row.roles ?? [],
+    capabilities: row.capability_overrides ?? [],
+    assignedLocationIds,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapPersonRow(
+  row: JsonRecord,
+  membership?: OrganizationMembership
+): Person {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    name: row.name,
+    avatar: row.avatar_url ?? undefined,
+    phone: row.phone ?? '',
+    email: row.email ?? '',
+    status: row.status,
+    assignedLocationIds: membership?.assignedLocationIds ?? [],
+    roles: membership?.roles ?? [],
+    capabilities: membership?.capabilities,
+    availabilityNote: row.availability_note ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
 export function mapLocationRow(row: JsonRecord): Location {
   return {
@@ -15,8 +75,8 @@ export function mapLocationRow(row: JsonRecord): Location {
     contactEmail: row.contact_email ?? undefined,
     coverImage: row.cover_image_url ?? undefined,
     timezone: row.timezone ?? 'Asia/Bangkok',
-    defaultCheckInTime: row.default_check_in_time ?? '14:00',
-    defaultCheckOutTime: row.default_check_out_time ?? '12:00',
+    defaultCheckInTime: normalizeTime(row.default_check_in_time, '14:00'),
+    defaultCheckOutTime: normalizeTime(row.default_check_out_time, '12:00'),
     status: row.status,
     managerIds: [],
     createdAt: row.created_at,
