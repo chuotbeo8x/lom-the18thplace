@@ -59,6 +59,30 @@ describe('Supabase repository foundation', () => {
     expect(source).toContain("rpc('complete_task_with_operations'");
   });
 
+  it('routes activity creation through a trusted append-only RPC', () => {
+    const source = read('src/repositories/supabase/SupabaseActivityRepository.ts');
+    expect(source).toContain("rpc('log_activity'");
+    expect(source).not.toContain("from('activity_logs').insert");
+  });
+
+  it('persists people access through trusted membership lifecycle RPCs', () => {
+    const personSource = read('src/repositories/supabase/SupabasePersonRepository.ts');
+    const authSource = read('src/services/supabaseAuthService.ts');
+    const runtimeSource = read('src/components/auth/RuntimeGate.tsx');
+    expect(personSource).toContain("rpc('set_person_access'");
+    expect(authSource).toContain("rpc('claim_membership_invitation'");
+    expect(authSource).toContain("rpc('can_bootstrap_organization'");
+    expect(runtimeSource).toContain('claimMembershipInvitation');
+    expect(runtimeSource).toContain('bootstrapAllowed');
+  });
+
+  it('frontend location authorization fails closed like RLS', () => {
+    const source = read('src/services/permissionService.ts');
+    expect(source).toContain('!person.assignedLocationIds.includes(targetLocationId)');
+    expect(source).not.toContain('person.assignedLocationIds.length > 0');
+    expect(source).not.toContain('person.capabilities.forEach');
+  });
+
   it('runtime context no longer depends on Firestore seeding or Firebase repositories', () => {
     const source = read('src/context/SupabaseAppContext.tsx');
     expect(source).not.toContain('seedFirestoreData');
@@ -93,6 +117,9 @@ describe('Supabase repository foundation', () => {
       '20260907093918_lom_operational_lifecycle_integrity_v1.sql',
       '20260907094037_lom_task_completion_integrity_v1.sql',
       '20260907094233_lom_people_insert_policy_consolidation.sql',
+      '20260907094658_lom_activity_trust_boundary_v1.sql',
+      '20260907094829_lom_membership_invitation_lifecycle_v1.sql',
+      '20260907094841_lom_bootstrap_availability_v1.sql',
     ]);
 
     const hardening = read('supabase/migrations/20260907090236_lock_canonical_booking_inventory_mutations.sql');
@@ -109,5 +136,12 @@ describe('Supabase repository foundation', () => {
 
     const peoplePolicy = read('supabase/migrations/20260907094233_lom_people_insert_policy_consolidation.sql');
     expect(peoplePolicy).toContain('drop policy if exists people_bootstrap_insert');
+
+    const activity = read('supabase/migrations/20260907094658_lom_activity_trust_boundary_v1.sql');
+    expect(activity).toContain('revoke insert on public.activity_logs from authenticated');
+
+    const invitations = read('supabase/migrations/20260907094829_lom_membership_invitation_lifecycle_v1.sql');
+    expect(invitations).toContain('only owner can grant owner/admin roles');
+    expect(invitations).toContain('claim_membership_invitation');
   });
 });
