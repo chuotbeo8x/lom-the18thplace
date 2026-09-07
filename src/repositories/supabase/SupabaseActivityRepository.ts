@@ -39,31 +39,28 @@ export class SupabaseActivityRepository implements IActivityRepository {
   }
 
   async create(log: ActivityLog): Promise<void> {
-    const { error } = await supabase.from('activity_logs').insert({
-      organization_id: log.organizationId,
-      location_id: log.locationId ?? null,
-      actor_person_id: log.actorId || null,
-      actor_name: log.actorName || null,
-      entity_type: log.entityType,
-      entity_id: log.entityId || null,
-      action: log.action,
-      description: log.description || null,
-      previous_data: log.previousData ?? null,
-      new_data: log.newData ?? null,
-      created_at: log.createdAt,
+    const { error } = await supabase.rpc('log_activity', {
+      p_organization_id: log.organizationId,
+      p_location_id: log.locationId ?? null,
+      p_entity_type: log.entityType,
+      p_entity_id: log.entityId || null,
+      p_action: log.action,
+      p_description: log.description || null,
+      p_previous_data: log.previousData ?? null,
+      p_new_data: log.newData ?? null,
     });
     if (error) throw error;
   }
 
-  async saveAll(logs: ActivityLog[]): Promise<void> {
-    for (const log of logs) await this.create(log);
+  async saveAll(_logs: ActivityLog[]): Promise<void> {
+    throw new Error('Bulk activity seeding is intentionally unsupported. Activity is append-only through trusted RPCs.');
   }
 
   subscribe(orgId: string, onData: (logs: ActivityLog[]) => void): () => void {
     const refresh = async () => onData(await this.getAll(orgId));
     void refresh();
     const channel = supabase.channel(`activity:${orgId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs', filter: `organization_id=eq.${orgId}` }, () => { void refresh(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_logs', filter: `organization_id=eq.${orgId}` }, () => { void refresh(); })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }
