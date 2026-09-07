@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase';
-import { Person } from '../../types';
+import { Person, PersonRole } from '../../types';
 import { IPersonRepository } from '../types';
 
 const selection = '*, organization_memberships(roles,capability_overrides,status,membership_locations(location_id))';
@@ -49,6 +49,17 @@ export class SupabasePersonRepository implements IPersonRepository {
       updated_at: new Date().toISOString(),
     });
     if (error) throw error;
+  }
+
+  async setAccess(personId: string, email: string, roles: PersonRole[], assignedLocationIds: string[]): Promise<'active' | 'pending'> {
+    const { data, error } = await supabase.rpc('set_person_access', {
+      p_person_id: personId,
+      p_email: email,
+      p_roles: roles,
+      p_location_ids: assignedLocationIds,
+    });
+    if (error) throw error;
+    return (data as { status: 'active' | 'pending' }).status;
   }
 
   async saveAll(people: Person[]): Promise<void> { for (const person of people) await this.save(person); }
