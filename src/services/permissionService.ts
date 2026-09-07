@@ -49,7 +49,6 @@ export const ROLE_CAPABILITIES: Record<PersonRole, Capability[]> = {
     'manageTasks',
     'assignTasks',
     'manageMaintenance',
-    'managePeople',
     'viewReports',
     'manageSettings',
     'viewInventory',
@@ -107,16 +106,12 @@ export const ROLE_CAPABILITIES: Record<PersonRole, Capability[]> = {
 
 export function getPersonCapabilities(person: Person): Set<Capability> {
   const caps = new Set<Capability>();
-  
-  // Custom overrides
-  if (person.capabilities && person.capabilities.length > 0) {
-    person.capabilities.forEach((c) => caps.add(c));
-  }
 
-  // Capabilities from roles
+  // Authorization is role-derived. capability_overrides are intentionally not
+  // allowed to elevate browser permissions until matching trusted DB semantics exist.
   person.roles.forEach((role) => {
     const roleCaps = ROLE_CAPABILITIES[role] || [];
-    roleCaps.forEach((c) => caps.add(c));
+    roleCaps.forEach((capability) => caps.add(capability));
   });
 
   return caps;
@@ -124,8 +119,7 @@ export function getPersonCapabilities(person: Person): Set<Capability> {
 
 export function hasCapability(person: Person, capability: Capability): boolean {
   if (!person) return false;
-  const caps = getPersonCapabilities(person);
-  return caps.has(capability);
+  return getPersonCapabilities(person).has(capability);
 }
 
 export function hasCapabilityWithLocation(
@@ -135,17 +129,11 @@ export function hasCapabilityWithLocation(
 ): boolean {
   if (!person) return false;
 
-  // Owner and Admin have cross-location super powers
   const isSuperUser = person.roles.includes('owner') || person.roles.includes('admin');
-  if (isSuperUser) return true;
+  if (isSuperUser) return hasCapability(person, capability);
 
-  // Location scoping
-  if (
-    targetLocationId &&
-    person.assignedLocationIds &&
-    person.assignedLocationIds.length > 0 &&
-    !person.assignedLocationIds.includes(targetLocationId)
-  ) {
+  // RLS requires explicit membership_locations assignment for all non owner/admin users.
+  if (targetLocationId && !person.assignedLocationIds.includes(targetLocationId)) {
     return false;
   }
 
