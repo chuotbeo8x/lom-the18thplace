@@ -1,0 +1,479 @@
+export const vi = {
+  // App Shell & Common Layout
+  app: {
+    title: 'Quản Lý Vận Hành Cơ Sở',
+    subtitle: 'Trụ sở Doanh nghiệp',
+    allLocations: 'Tất cả cơ sở (Toàn hệ thống)',
+    switchUser: 'Đổi tài khoản người dùng',
+    resetDemo: 'Khôi phục dữ liệu mẫu',
+    resetConfirm: 'Bạn có chắc chắn muốn khôi phục dữ liệu mẫu ban đầu? Mọi dữ liệu đã chỉnh sửa sẽ bị xóa.',
+  },
+
+  // Navigation Tabs
+  nav: {
+    today: 'Tổng quan hôm nay',
+    bookings: 'Đặt chỗ & Nhận phòng',
+    locations: 'Cơ sở vật chất',
+    locationOverview: 'Tổng quan cơ sở',
+    spaces: 'Không gian & Phòng',
+    calendar: 'Lịch vận hành',
+    tasks: 'Nhiệm vụ & Công việc',
+    maintenance: 'Bảo trì & Sự cố',
+    assets: 'Tài sản & Thiết bị',
+    inventory: 'Vật tư tiêu hao',
+    people: 'Nhân sự & Phân công',
+    activity: 'Nhật ký hoạt động',
+  },
+
+  // Status Labels & Dimensions
+  statuses: {
+    // Operational Status
+    active: 'Đang hoạt động',
+    maintenance: 'Đang bảo trì',
+    unavailable: 'Tạm ngưng',
+    inactive: 'Ngưng hoạt động',
+
+    // Occupancy Status
+    vacant: 'Phòng trống',
+    reserved: 'Đã đặt chỗ',
+    occupied: 'Đang có khách',
+
+    // Housekeeping Status
+    clean: 'Sạch sẽ (Sẵn sàng)',
+    dirty: 'Chưa dọn (Cần dọn)',
+    inspecting: 'Đang kiểm tra',
+
+    // Booking Status
+    draft: 'Bản nháp',
+    confirmed: 'Đã xác nhận',
+    checked_in: 'Đã nhận phòng',
+    checked_out: 'Đã trả phòng',
+    cancelled: 'Đã hủy',
+
+    // Payment Status
+    unpaid: 'Chưa thanh toán',
+    deposit_paid: 'Đã cọc',
+    fully_paid: 'Đã thanh toán đủ',
+    refunded: 'Đã hoàn tiền',
+
+    // Priorities / Severities
+    low: 'Thấp',
+    normal: 'Bình thường',
+    high: 'Cao',
+    urgent: 'Khẩn cấp',
+    critical: 'Nghiêm trọng',
+
+    // Task Status
+    todo: 'Cần làm',
+    in_progress: 'Đang thực hiện',
+    blocked: 'Đang nghẽn',
+    completed: 'Hoàn thành',
+
+    // Issue Status
+    reported: 'Đã báo cáo',
+    triaged: 'Đã phân loại',
+    assigned: 'Đã phân công',
+    resolved: 'Đã giải quyết',
+    closed: 'Đã đóng',
+
+    // Asset Conditions
+    good: 'Tốt',
+    needs_attention: 'Cần chú ý',
+    damaged: 'Hư hỏng',
+    lost: 'Thất lạc',
+    disposed: 'Đã thanh lý',
+
+    // Personnel Status
+    on_leave: 'Nghỉ phép',
+  },
+
+  // Roles
+  roles: {
+    owner: 'Chủ sở hữu',
+    admin: 'Quản trị viên',
+    location_manager: 'Quản lý cơ sở',
+    reception: 'Lễ tân',
+    housekeeping: 'Buồng phòng',
+    maintenance: 'Bảo trì',
+    security: 'Bảo vệ',
+    accountant: 'Kế toán',
+    collaborator: 'Cộng tác viên',
+  },
+
+  // Space Types
+  spaceTypes: {
+    bedroom: 'Phòng ngủ',
+    living_room: 'Phòng khách',
+    kitchen: 'Nhà bếp',
+    garden: 'Sân vườn',
+    swimming_pool: 'Hồ bơi',
+    meeting_room: 'Phòng họp',
+    event_area: 'Khu vực sự kiện',
+    bbq_area: 'Khu vực BBQ',
+    warehouse: 'Kho / Lưu trữ',
+    parking: 'Bãi đỗ xe',
+    other: 'Không gian khác',
+  },
+
+  // Task Types
+  taskTypes: {
+    housekeeping: 'Buồng phòng',
+    maintenance: 'Bảo trì',
+    inspection: 'Kiểm tra',
+    guest_service: 'Dịch vụ khách hàng',
+    setup: 'Chuẩn bị / Set up',
+    other: 'Khác',
+  },
+
+  // Common UI Terms
+  common: {
+    search: 'Tìm kiếm...',
+    filter: 'Lọc',
+    all: 'Tất cả',
+    status: 'Trạng thái',
+    priority: 'Độ ưu tiên',
+    actions: 'Thao tác',
+    cancel: 'Hủy bỏ',
+    save: 'Lưu thay đổi',
+    create: 'Tạo mới',
+    edit: 'Chỉnh sửa',
+    close: 'Đóng',
+    confirm: 'Xác nhận',
+    details: 'Chi tiết',
+    notes: 'Ghi chú',
+    location: 'Cơ sở',
+    space: 'Không gian',
+    assignee: 'Người phụ trách',
+    unassigned: 'Chưa phân công',
+    dueAt: 'Hạn hoàn thành',
+    createdAt: 'Ngày tạo',
+    total: 'Tổng cộng',
+    viewAll: 'Xem tất cả',
+    none: 'Không có',
+    required: 'Bắt buộc',
+  },
+
+  // Today View
+  today: {
+    title: 'Trung tâm điều hành vận hành',
+    subtitle: 'Theo dõi thời gian thực các hoạt động nhận/trả phòng, vệ sinh và bảo trì',
+    arrivalsToday: 'Lượt đến hôm nay',
+    departuresToday: 'Lượt đi hôm nay',
+    uncleanedSpaces: 'Không gian chưa dọn',
+    activeIssues: 'Sự cố bảo trì',
+    pendingCheckIn: 'Chờ nhận phòng',
+    checkedIn: 'Đang ở',
+    requiresTurnover: 'Cần dọn dẹp',
+    unresolvedFaults: 'Chưa khắc phục',
+    checkInAction: 'Nhận phòng',
+    checkOutAction: 'Trả phòng',
+    markClean: 'Đánh dấu sạch',
+    quickBooking: 'Tạo đặt chỗ nhanh',
+    housekeepingAlerts: 'Cảnh báo Buồng phòng & Dọn dẹp',
+    openMaintenance: 'Sự cố bảo trì chưa xử lý',
+    guests: 'khách',
+    nights: 'đêm',
+  },
+
+  // Bookings View
+  bookings: {
+    title: 'Quản lý Đặt chỗ & Lưu trú',
+    subtitle: 'Theo dõi đặt chỗ, quy trình kiểm tra điều kiện nhận phòng và trạng thái thanh toán',
+    newBooking: 'Tạo đặt chỗ mới',
+    searchPlaceholder: 'Tìm theo tên khách, mã đặt chỗ, email, số điện thoại...',
+    table: {
+      id: 'Mã đặt chỗ',
+      customer: 'Khách hàng',
+      spaces: 'Cơ sở & Không gian',
+      dates: 'Thời gian lưu trú',
+      guests: 'Số khách',
+      status: 'Trạng thái đặt chỗ',
+      payment: 'Thanh toán',
+      total: 'Tổng tiền',
+      actions: 'Thao tác',
+    },
+    modal: {
+      createTitle: 'Tạo đặt chỗ mới',
+      editTitle: 'Cập nhật thông tin đặt chỗ',
+      customerName: 'Họ và tên khách hàng *',
+      email: 'Email liên hệ *',
+      phone: 'Số điện thoại *',
+      bookingType: 'Loại hình đặt chỗ',
+      guestsCount: 'Số lượng khách',
+      startDate: 'Ngày & Giờ nhận phòng *',
+      endDate: 'Ngày & Giờ trả phòng *',
+      selectLocation: 'Chọn cơ sở vật chất *',
+      selectSpaces: 'Chọn không gian / phòng gán *',
+      nightlyRate: 'Đơn giá theo đêm / giờ ($)',
+      totalAmount: 'Tổng chi phí ($)',
+      depositAmount: 'Số tiền đặt cọc ($)',
+      bookingStatus: 'Trạng thái đặt chỗ',
+      paymentStatus: 'Trạng thái thanh toán',
+      notes: 'Ghi chú đặc biệt',
+    },
+    readiness: {
+      blocked: 'Không thể nhận phòng!',
+      warning: 'Lưu ý khi nhận phòng:',
+    },
+  },
+
+  // Locations View
+  locations: {
+    title: 'Danh mục Cơ sở vật chất',
+    subtitle: 'Quản lý villa, văn phòng, nhà chung và khu vực sự kiện',
+    addLocation: 'Thêm cơ sở mới',
+    openWorkspace: 'Mở không gian làm việc',
+    searchPlaceholder: 'Tìm theo tên, mã cơ sở, địa chỉ...',
+    spacesCount: 'Không gian',
+    managers: 'Quản lý',
+    noManager: 'Chưa có quản lý',
+    checkInTime: 'Giờ nhận phòng',
+    checkOutTime: 'Giờ trả phòng',
+    modal: {
+      createTitle: 'Đăng ký cơ sở vật chất mới',
+      editTitle: 'Chỉnh sửa thông tin cơ sở',
+      name: 'Tên cơ sở vật chất *',
+      code: 'Mã cơ sở *',
+      type: 'Loại hình cơ sở',
+      status: 'Trạng thái vận hành',
+      address: 'Địa chỉ cụ thể',
+      description: 'Mô tả tổng quan',
+      timezone: 'Múi giờ',
+      coverImage: 'Đường dẫn ảnh bìa (URL)',
+      checkInTime: 'Giờ nhận phòng chuẩn',
+      checkOutTime: 'Giờ trả phòng chuẩn',
+    },
+  },
+
+  // Location Overview
+  locationOverview: {
+    spacesCount: 'Tổng không gian',
+    arrivalsToday: 'Lượt đến hôm nay',
+    departuresToday: 'Lượt đi hôm nay',
+    uncleanedSpaces: 'Không gian chưa dọn',
+    activeIssues: 'Sự cố bảo trì',
+    spacesTitle: 'Danh sách không gian',
+    openTasksTitle: 'Nhiệm vụ cần làm',
+    allSpaces: 'Tất cả không gian',
+    taskBoard: 'Bảng công việc',
+    managers: 'Người quản lý:',
+    unassigned: 'Chưa phân công',
+  },
+
+  // Spaces View
+  spaces: {
+    title: 'Danh mục Không gian & Phòng',
+    subtitle: 'Các khu vực sử dụng cụ thể tại các cơ sở vật chất',
+    addSpace: 'Thêm không gian mới',
+    updateStatuses: 'Cập nhật trạng thái',
+    searchPlaceholder: 'Tìm theo tên không gian hoặc mã phòng...',
+    capacity: 'Sức chứa:',
+    persons: 'người',
+    floorZone: 'Tầng / Khu vực',
+    amenities: 'Tiện ích',
+    dimensions: 'Các chiều trạng thái',
+    card: {
+      statusTitle: 'Trạng thái 3 chiều',
+      updateStatusBtn: 'Cập nhật trạng thái',
+    },
+    modal: {
+      createTitle: 'Thêm không gian mới',
+      editTitle: 'Chỉnh sửa không gian',
+      updateStatusTitle: 'Cập nhật ba chiều trạng thái',
+      name: 'Tên không gian / phòng *',
+      spaceName: 'Tên không gian / phòng *',
+      code: 'Mã không gian *',
+      type: 'Loại không gian *',
+      capacity: 'Sức chứa tối đa (người)',
+      floorZone: 'Tầng / Khu vực cụ thể',
+      description: 'Mô tả tiện ích & hướng dẫn',
+      amenities: 'Danh sách tiện ích (Phân cách bằng dấu phẩy)',
+      operationalStatus: 'Trạng thái vận hành',
+      occupancyStatus: 'Trạng thái lưu trú',
+      housekeepingStatus: 'Trạng thái vệ sinh',
+    },
+  },
+
+  // Calendar View
+  calendar: {
+    title: 'Lịch vận hành tập trung',
+    subtitle: 'Ma trận trực quan về đặt phòng, lượt lưu trú và thời gian bảo trì',
+    today: 'Hôm nay',
+    spacesLocations: 'Không gian & Cơ sở',
+    available: 'Còn trống',
+    maintenanceBlock: 'Khóa bảo trì',
+  },
+
+  // Tasks View
+  tasks: {
+    title: 'Quản lý Nhiệm vụ & Công việc',
+    subtitle: 'Nhiệm vụ buồng phòng, bảo trì và kiểm tra chất lượng',
+    createTask: 'Tạo nhiệm vụ',
+    complete: 'Hoàn thành',
+    done: 'Đã xong',
+    kanban: 'Bảng Kanban',
+    list: 'Danh sách',
+    searchPlaceholder: 'Tìm theo tiêu đề hoặc nội dung nhiệm vụ...',
+    due: 'Hạn chót',
+    completionModalTitle: 'Hoàn thành nhiệm vụ',
+    completionNote: 'Ghi chú kết quả / Báo cáo hoàn thành',
+    finalize: 'Xác nhận hoàn thành',
+    modal: {
+      createTitle: 'Tạo nhiệm vụ vận hành mới',
+      title: 'Tiêu đề nhiệm vụ *',
+      taskTitle: 'Tiêu đề nhiệm vụ *',
+      description: 'Mô tả chi tiết',
+      type: 'Loại nhiệm vụ',
+      taskType: 'Loại nhiệm vụ',
+      priority: 'Mức độ ưu tiên',
+      assignee: 'Phân công cho',
+      dueAt: 'Thời hạn hoàn thành *',
+      dueDate: 'Thời hạn hoàn thành *',
+      location: 'Cơ sở vật chất *',
+      space: 'Không gian / Phòng gán',
+      checklist: 'Danh sách công việc (Phân cách bằng dấu phẩy)',
+    },
+  },
+
+  // Maintenance View
+  maintenance: {
+    title: 'Quản lý Sự cố & Bảo trì',
+    subtitle: 'Báo cáo sự cố vận hành, hỏng hóc thiết bị và phân loại kỹ thuật',
+    reportIssue: 'Báo cáo sự cố',
+    markResolved: 'Đã khắc phục',
+    searchPlaceholder: 'Tìm theo mô tả sự cố hoặc mã phiếu...',
+    technician: 'Kỹ thuật viên:',
+    resolution: 'Kết quả xử lý:',
+    reportedOn: 'Báo cáo ngày',
+    resolveModalTitle: 'Xác nhận khắc phục sự cố',
+    resolutionSummary: 'Mô tả chi tiết cách khắc phục *',
+    confirmResolve: 'Xác nhận đã khắc phục',
+    modal: {
+      createTitle: 'Báo cáo sự cố bảo trì mới',
+      location: 'Cơ sở xảy ra sự cố *',
+      severity: 'Mức độ nghiêm trọng *',
+      space: 'Không gian (Nếu có)',
+      asset: 'Thiết bị / Tài sản hỏng (Nếu có)',
+      technician: 'Kỹ thuật viên phụ trách',
+      description: 'Mô tả chi tiết sự cố *',
+    },
+  },
+
+  // Assets View
+  assets: {
+    title: 'Sổ tài sản & Thiết bị',
+    subtitle: 'Theo dõi chi tiết thiết bị, nội thất, đồ điện tử và máy móc',
+    registerAsset: 'Đăng ký tài sản',
+    addAsset: 'Thêm tài sản mới',
+    searchPlaceholder: 'Tìm theo tên tài sản, mã thiết bị, danh mục...',
+    value: 'Giá trị ban đầu:',
+    category: 'Danh mục:',
+    modal: {
+      createTitle: 'Đăng ký tài sản mới',
+      editTitle: 'Chỉnh sửa hồ sơ tài sản',
+      name: 'Tên tài sản / thiết bị *',
+      code: 'Mã định danh tài sản *',
+      category: 'Danh mục thiết bị',
+      condition: 'Tình trạng hiện tại',
+      price: 'Giá trị mua ($)',
+      supplier: 'Nhà cung cấp / Thương hiệu',
+      location: 'Cơ sở vật chất *',
+      space: 'Phân bổ không gian',
+    },
+  },
+
+  // People View
+  people: {
+    title: 'Danh bạ Nhân sự & Đội ngũ',
+    subtitle: 'Quản lý đội ngũ vận hành, quyền hạn và cơ sở được phân công',
+    addMember: 'Thêm nhân sự mới',
+    addPerson: 'Thêm nhân sự mới',
+    searchPlaceholder: 'Tìm theo tên, email, số điện thoại...',
+    assignedLocations: 'Cơ sở phụ trách',
+    editProfile: 'Sửa thông tin & Vai trò',
+    modal: {
+      createTitle: 'Thêm nhân sự mới',
+      editTitle: 'Cập nhật hồ sơ & Vai trò',
+      name: 'Họ và tên *',
+      fullName: 'Họ và tên *',
+      email: 'Địa chỉ Email *',
+      phone: 'Số điện thoại',
+      status: 'Trạng thái nhân sự',
+      roles: 'Vai trò vận hành (Có thể chọn nhiều)',
+      locations: 'Cơ sở được phân công truy cập',
+      assignedLocations: 'Cơ sở phụ trách *',
+      availabilityNote: 'Ghi chú lịch làm việc / ca trực',
+    },
+  },
+
+  // Activity View
+  activity: {
+    title: 'Nhật ký Hoạt động & Kiểm toán',
+    subtitle: 'Lịch sử thay đổi trạng thái, cập nhật đặt chỗ và quy trình bảo trì',
+    searchPlaceholder: 'Tìm kiếm nhật ký hoạt động...',
+    actor: 'Thực hiện bởi:',
+    location: 'Cơ sở:',
+  },
+};
+
+export type TranslationKeys = typeof vi;
+
+/**
+ * Utility to format currency in Vietnamese dong / USD standard
+ */
+export function formatCurrency(amount: number, currency: string = 'VND'): string {
+  if (currency === 'USD') {
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'USD' }).format(amount);
+  }
+  // Default format VND e.g. 1.500.000 ₫
+  return `${amount.toLocaleString('vi-VN')} ₫`;
+}
+
+/**
+ * Utility to format date in Vietnamese standard (dd/MM/yyyy)
+ */
+export function formatDate(dateStringOrObject: string | Date): string {
+  if (!dateStringOrObject) return '';
+  const d = new Date(dateStringOrObject);
+  if (isNaN(d.getTime())) return String(dateStringOrObject);
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+/**
+ * Utility to format datetime in Vietnamese standard (HH:mm dd/MM/yyyy)
+ */
+export function formatDateTime(dateStringOrObject: string | Date): string {
+  if (!dateStringOrObject) return '';
+  const d = new Date(dateStringOrObject);
+  if (isNaN(d.getTime())) return String(dateStringOrObject);
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${hours}:${minutes} ${day}/${month}/${year}`;
+}
+
+/**
+ * Utility to get localized status text for any system identifier
+ */
+export function getLocalizedStatus(key: string): string {
+  if (!key) return '';
+  const normalizedKey = key.toLowerCase();
+  if (normalizedKey in vi.statuses) {
+    return vi.statuses[normalizedKey as keyof typeof vi.statuses];
+  }
+  if (normalizedKey in vi.roles) {
+    return vi.roles[normalizedKey as keyof typeof vi.roles];
+  }
+  if (normalizedKey in vi.spaceTypes) {
+    return vi.spaceTypes[normalizedKey as keyof typeof vi.spaceTypes];
+  }
+  if (normalizedKey in vi.taskTypes) {
+    return vi.taskTypes[normalizedKey as keyof typeof vi.taskTypes];
+  }
+  return key.replace(/_/g, ' ');
+}

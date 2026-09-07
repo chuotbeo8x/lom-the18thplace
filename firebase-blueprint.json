@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "organizations": {
+      "fields": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "logo": { "type": "string" }
+      }
+    },
+    "locations": {
+      "fields": {
+        "id": { "type": "string" },
+        "organizationId": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "type": { "type": "string" },
+        "address": { "type": "string" },
+        "status": { "type": "string" }
+      }
+    },
+    "spaces": {
+      "fields": {
+        "id": { "type": "string" },
+        "organizationId": { "type": "string" },
+        "locationId": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "operationalStatus": { "type": "string" },
+        "occupancyStatus": { "type": "string" },
+        "housekeepingStatus": { "type": "string" }
+      }
+    },
+    "people": {
+      "fields": {
+        "id": { "type": "string" },
+        "organizationId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "roles": { "type": "array" },
+        "assignedLocationIds": { "type": "array" },
+        "status": { "type": "string" }
+      }
+    },
+    "bookings": {
+      "fields": {
+        "id": { "type": "string" },
+        "organizationId": { "type": "string" },
+        "locationId": { "type": "string" },
+        "spaceIds": { "type": "array" },
+        "guestCount": { "type": "number" },
+        "startDateTime": { "type": "string" },
+        "endDateTime": { "type": "string" },
+        "bookingStatus": { "type": "string" },
+        "paymentStatus": { "type": "string" }
+      }
+    },
+    "tasks": {
+      "fields": {
+        "id": { "type": "string" },
+        "organizationId": { "type": "string" },
+        "locationId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "status": { "type": "string" },
+        "priority": { "type": "string" }
+      }
+    },
+    "assets": {
+      "fields": {
+        "id": { "type": "string" },
+        "organizationId": { "type": "string" },
+        "locationId": { "type": "string" },
+        "spaceId": { "type": "string" },
+        "name": { "type": "string" },
+        "condition": { "type": "string" }
+      }
+    },
+    "maintenanceIssues": {
+      "fields": {
+        "id": { "type": "string" },
+        "organizationId": { "type": "string" },
+        "locationId": { "type": "string" },
+        "spaceId": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "type": "string" },
+        "priority": { "type": "string" }
+      }
+    },
+    "activities": {
+      "fields": {
+        "id": { "type": "string" },
+        "organizationId": { "type": "string" },
+        "locationId": { "type": "string" },
+        "action": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string" }
+      }
+    }
+  }
+}
