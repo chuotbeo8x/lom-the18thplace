@@ -9,7 +9,6 @@ import {
   MaintenanceIssue,
   ActivityLog,
   OrganizationMembership,
-  SpaceLock,
   InventoryCategory,
   InventoryItem,
   StockLocation,
@@ -25,13 +24,6 @@ export interface IOrganizationMembershipRepository {
   save(membership: OrganizationMembership): Promise<void>;
   saveAll(memberships: OrganizationMembership[]): Promise<void>;
   subscribe(orgId: string, onData: (memberships: OrganizationMembership[]) => void): () => void;
-}
-
-export interface ISpaceLockRepository {
-  get(spaceId: string): Promise<SpaceLock | null>;
-  getAll(orgId: string): Promise<SpaceLock[]>;
-  save(lock: SpaceLock): Promise<void>;
-  saveAll(locks: SpaceLock[]): Promise<void>;
 }
 
 export interface IOrganizationRepository {
@@ -116,8 +108,6 @@ export interface IActivityRepository {
   subscribe(orgId: string, onData: (logs: ActivityLog[]) => void): () => void;
 }
 
-// --- INVENTORY REPOSITORIES ---
-
 export interface IInventoryCategoryRepository {
   getAll(orgId: string): Promise<InventoryCategory[]>;
   save(category: InventoryCategory): Promise<void>;
@@ -178,7 +168,6 @@ export interface RecordStockMovementParams {
   note?: string;
   referenceType?: 'booking' | 'task' | 'space' | 'issue' | 'manual';
   referenceId?: string;
-  performedBy: string; // Person ID or name
+  performedBy: string;
   actorName: string;
 }
-
