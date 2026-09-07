@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import React, { lazy, Suspense, useState } from 'react';
+import { useApp } from './context/AppContext';
 import { SupabaseAppProvider } from './context/SupabaseAppProvider';
 import { AppShell } from './components/layout/AppShell';
 import { TodayView } from './components/views/TodayView';
@@ -14,6 +14,12 @@ import { InventoryView } from './components/views/InventoryView';
 import { PeopleView } from './components/views/PeopleView';
 import { ActivityView } from './components/views/ActivityView';
 import { LocationOverview } from './components/views/LocationOverview';
+
+const FirebaseBackendProvider = lazy(() =>
+  import('./context/FirebaseBackendProvider').then((module) => ({
+    default: module.FirebaseBackendProvider,
+  }))
+);
 
 export const DATA_BACKEND = import.meta.env.VITE_DATA_BACKEND === 'supabase' ? 'supabase' : 'firebase';
 
@@ -73,10 +79,19 @@ function MainRouter() {
 }
 
 export default function App() {
-  const Provider = DATA_BACKEND === 'supabase' ? SupabaseAppProvider : AppProvider;
+  if (DATA_BACKEND === 'supabase') {
+    return (
+      <SupabaseAppProvider>
+        <MainRouter />
+      </SupabaseAppProvider>
+    );
+  }
+
   return (
-    <Provider>
-      <MainRouter />
-    </Provider>
+    <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+      <FirebaseBackendProvider>
+        <MainRouter />
+      </FirebaseBackendProvider>
+    </Suspense>
   );
 }
