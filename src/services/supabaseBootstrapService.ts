@@ -1,18 +1,14 @@
 import type {
-  Location,
-  Organization,
-  OrganizationMembership,
-  Person,
-  Space,
+  ActivityLog, Asset, Booking, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
+  MaintenanceIssue, Organization, OrganizationMembership, Person, Space, StockBalance, StockLocation,
+  StockMovement, Task,
 } from '../types';
 import { requireSupabase } from '../lib/supabase';
+import { SupabaseBookingRepository } from '../repositories/supabase/SupabaseBookingRepository';
 import { SupabaseLocationReader } from '../repositories/supabase/SupabaseLocationReader';
+import { SupabaseOperationalReader } from '../repositories/supabase/SupabaseOperationalReader';
 import { SupabaseSpaceReader } from '../repositories/supabase/SupabaseSpaceReader';
-import {
-  mapMembershipRow,
-  mapOrganizationRow,
-  mapPersonRow,
-} from '../repositories/supabase/mappers';
+import { mapMembershipRow, mapOrganizationRow, mapPersonRow } from '../repositories/supabase/mappers';
 
 export interface SupabaseBootstrapData {
   userId: string;
@@ -21,6 +17,17 @@ export interface SupabaseBootstrapData {
   person: Person | null;
   locations: Location[];
   spaces: Space[];
+  bookings: Booking[];
+  tasks: Task[];
+  assets: Asset[];
+  maintenanceIssues: MaintenanceIssue[];
+  activityLogs: ActivityLog[];
+  inventoryCategories: InventoryCategory[];
+  inventoryItems: InventoryItem[];
+  stockLocations: StockLocation[];
+  stockBalances: StockBalance[];
+  stockMovements: StockMovement[];
+  locationInventorySettings: LocationInventorySetting[];
 }
 
 export interface SupabaseBootstrapResult {
@@ -38,83 +45,55 @@ export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> 
   const client = requireSupabase();
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
-
   const user = sessionData.session?.user;
   if (!user) return { state: 'signed_out' };
 
   await claimPendingInvitation();
-
-  const { data: membershipRows, error: membershipError } = await client
-    .from('organization_memberships')
-    .select('*')
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-    .order('created_at')
-    .limit(1);
-
+  const { data: membershipRows, error: membershipError } = await client.from('organization_memberships')
+    .select('*').eq('user_id', user.id).eq('status', 'active').order('created_at').limit(1);
   if (membershipError) throw membershipError;
   const membershipRow = membershipRows?.[0];
-
   if (!membershipRow) {
     const { data: canBootstrap, error: bootstrapError } = await client.rpc('can_bootstrap_organization');
     if (bootstrapError) throw bootstrapError;
     return { state: canBootstrap ? 'needs_organization' : 'no_access' };
   }
 
-  const { data: assignmentRows, error: assignmentError } = await client
-    .from('membership_locations')
-    .select('location_id')
-    .eq('membership_id', membershipRow.id);
+  const { data: assignmentRows, error: assignmentError } = await client.from('membership_locations')
+    .select('location_id').eq('membership_id', membershipRow.id);
   if (assignmentError) throw assignmentError;
+  const membership = mapMembershipRow(membershipRow, (assignmentRows ?? []).map((row) => row.location_id));
 
-  const assignedLocationIds = (assignmentRows ?? []).map((row) => row.location_id);
-  const membership = mapMembershipRow(membershipRow, assignedLocationIds);
-
-  const [{ data: organizationRow, error: organizationError }, { data: personRow, error: personError }] =
-    await Promise.all([
-      client.from('organizations').select('*').eq('id', membership.organizationId).single(),
-      membership.personId
-        ? client.from('people').select('*').eq('id', membership.personId).maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-    ]);
-
+  const [{ data: organizationRow, error: organizationError }, { data: personRow, error: personError }] = await Promise.all([
+    client.from('organizations').select('*').eq('id', membership.organizationId).single(),
+    membership.personId ? client.from('people').select('*').eq('id', membership.personId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+  ]);
   if (organizationError) throw organizationError;
   if (personError) throw personError;
 
-  const locationReader = new SupabaseLocationReader();
-  const spaceReader = new SupabaseSpaceReader();
-  const [locations, spaces] = await Promise.all([
-    locationReader.getAll(membership.organizationId),
-    spaceReader.getAll(membership.organizationId),
+  const orgId = membership.organizationId;
+  const [locations, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
+    inventoryItems, stockLocations, stockBalances, stockMovements, locationInventorySettings] = await Promise.all([
+    new SupabaseLocationReader().getAll(orgId), new SupabaseSpaceReader().getAll(orgId), new SupabaseBookingRepository().getAll(orgId),
+    SupabaseOperationalReader.tasks(orgId), SupabaseOperationalReader.assets(orgId), SupabaseOperationalReader.maintenance(orgId),
+    SupabaseOperationalReader.activity(orgId), SupabaseOperationalReader.inventoryCategories(orgId), SupabaseOperationalReader.inventoryItems(orgId),
+    SupabaseOperationalReader.stockLocations(orgId), SupabaseOperationalReader.stockBalances(orgId), SupabaseOperationalReader.stockMovements(orgId),
+    SupabaseOperationalReader.inventorySettings(orgId),
   ]);
 
-  return {
-    state: 'ready',
-    data: {
-      userId: user.id,
-      organization: mapOrganizationRow(organizationRow),
-      membership,
-      person: personRow ? mapPersonRow(personRow, membership) : null,
-      locations,
-      spaces,
-    },
-  };
+  return { state: 'ready', data: {
+    userId: user.id, organization: mapOrganizationRow(organizationRow), membership,
+    person: personRow ? mapPersonRow(personRow, membership) : null,
+    locations, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
+    inventoryItems, stockLocations, stockBalances, stockMovements, locationInventorySettings,
+  }};
 }
 
-export async function bootstrapFirstOrganization(input: {
-  organizationName: string;
-  organizationCode: string;
-  personName: string;
-  personEmail?: string;
-  personPhone?: string;
-}): Promise<void> {
+export async function bootstrapFirstOrganization(input: { organizationName: string; organizationCode: string; personName: string; personEmail?: string; personPhone?: string }): Promise<void> {
   const client = requireSupabase();
   const { error } = await client.rpc('bootstrap_first_organization', {
-    p_organization_name: input.organizationName,
-    p_organization_code: input.organizationCode,
-    p_person_name: input.personName,
-    p_person_email: input.personEmail ?? null,
-    p_person_phone: input.personPhone ?? null,
+    p_organization_name: input.organizationName, p_organization_code: input.organizationCode,
+    p_person_name: input.personName, p_person_email: input.personEmail ?? null, p_person_phone: input.personPhone ?? null,
   });
   if (error) throw error;
 }
