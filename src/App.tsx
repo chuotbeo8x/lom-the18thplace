@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { RuntimeGate } from './components/auth/RuntimeGate';
 import { AppShell } from './components/layout/AppShell';
 import { TodayView } from './components/views/TodayView';
 import { LocationsView } from './components/views/LocationsView';
@@ -16,7 +17,7 @@ import { LocationOverview } from './components/views/LocationOverview';
 
 function MainRouter() {
   const [currentTab, setCurrentTab] = useState<string>('today');
-  const { currentLocationId, setCurrentLocationId } = useApp();
+  const { setCurrentLocationId } = useApp();
 
   const handleOpenWorkspace = (locId: string) => {
     setCurrentLocationId(locId);
@@ -25,54 +26,41 @@ function MainRouter() {
 
   const renderContent = () => {
     switch (currentTab) {
-      case 'today':
-        return <TodayView onNavigate={(tab) => setCurrentTab(tab)} />;
-      case 'locations':
-        return <LocationsView onOpenWorkspace={handleOpenWorkspace} />;
+      case 'today': return <TodayView onNavigate={(tab) => setCurrentTab(tab)} />;
+      case 'locations': return <LocationsView onOpenWorkspace={handleOpenWorkspace} />;
       case 'spaces':
-      case 'loc_spaces':
-        return <SpacesView />;
+      case 'loc_spaces': return <SpacesView />;
       case 'bookings':
-      case 'loc_bookings':
-        return <BookingsView />;
-      case 'calendar':
-        return <CalendarView />;
+      case 'loc_bookings': return <BookingsView />;
+      case 'calendar': return <CalendarView />;
       case 'tasks':
-      case 'loc_tasks':
-        return <TasksView />;
+      case 'loc_tasks': return <TasksView />;
       case 'maintenance':
-      case 'loc_maintenance':
-        return <MaintenanceView />;
+      case 'loc_maintenance': return <MaintenanceView />;
       case 'assets':
-      case 'loc_assets':
-        return <AssetsView />;
+      case 'loc_assets': return <AssetsView />;
       case 'inventory':
-      case 'loc_inventory':
-        return <InventoryView />;
+      case 'loc_inventory': return <InventoryView />;
       case 'people':
-      case 'loc_people':
-        return <PeopleView />;
+      case 'loc_people': return <PeopleView />;
       case 'activity':
-      case 'loc_activity':
-        return <ActivityView />;
-      case 'loc_overview':
-        return <LocationOverview onNavigate={(tab) => setCurrentTab(tab)} />;
-      default:
-        return <TodayView onNavigate={(tab) => setCurrentTab(tab)} />;
+      case 'loc_activity': return <ActivityView />;
+      case 'loc_overview': return <LocationOverview onNavigate={(tab) => setCurrentTab(tab)} />;
+      default: return <TodayView onNavigate={(tab) => setCurrentTab(tab)} />;
     }
   };
 
-  return (
-    <AppShell currentTab={currentTab} onSelectTab={(tab) => setCurrentTab(tab)}>
-      {renderContent()}
-    </AppShell>
-  );
+  return <AppShell currentTab={currentTab} onSelectTab={(tab) => setCurrentTab(tab)}>{renderContent()}</AppShell>;
 }
 
 export default function App() {
   return (
-    <AppProvider>
-      <MainRouter />
-    </AppProvider>
+    <RuntimeGate>
+      {(identity) => (
+        <AppProvider organizationId={identity.organizationId} personId={identity.personId}>
+          <MainRouter />
+        </AppProvider>
+      )}
+    </RuntimeGate>
   );
 }
