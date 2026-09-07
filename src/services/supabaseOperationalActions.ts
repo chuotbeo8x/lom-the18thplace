@@ -23,41 +23,23 @@ export async function createTask(
   }
 
   const client = requireSupabase();
-  const { data, error } = await client
-    .from('tasks')
-    .insert({
-      location_id: task.locationId,
-      space_id: task.spaceId ?? null,
-      booking_id: task.bookingId ?? null,
-      asset_id: task.assetId ?? null,
-      maintenance_issue_id: task.issueId ?? null,
-      title: task.title,
-      description: task.description || null,
-      type: task.type,
-      priority: task.priority,
-      assigned_to_person_id: task.assignedTo ?? null,
-      due_at: task.dueAt || null,
-      status: task.status,
-      completion_note: null,
-      completed_at: null,
-    })
-    .select('id')
-    .single();
+  const { data, error } = await client.rpc('create_task_with_checklist', {
+    p_location_id: task.locationId,
+    p_space_id: task.spaceId ?? null,
+    p_booking_id: task.bookingId ?? null,
+    p_asset_id: task.assetId ?? null,
+    p_maintenance_issue_id: task.issueId ?? null,
+    p_title: task.title,
+    p_description: task.description || null,
+    p_type: task.type,
+    p_priority: task.priority,
+    p_assigned_to_person_id: task.assignedTo ?? null,
+    p_due_at: task.dueAt || null,
+    p_status: task.status,
+    p_checklist: task.checklist.map((item) => ({ text: item.text, completed: item.completed })),
+  });
   if (error) throw error;
-
-  if (task.checklist.length > 0) {
-    const { error: checklistError } = await client.from('task_checklist_items').insert(
-      task.checklist.map((item, index) => ({
-        task_id: data.id,
-        text: item.text,
-        completed: item.completed,
-        sort_order: index,
-      }))
-    );
-    if (checklistError) throw checklistError;
-  }
-
-  return data.id;
+  return String(data);
 }
 
 export async function updateTask(task: Task): Promise<void> {
@@ -66,33 +48,29 @@ export async function updateTask(task: Task): Promise<void> {
   }
 
   const client = requireSupabase();
-  const { error } = await client
-    .from('tasks')
-    .update({
-      space_id: task.spaceId ?? null,
-      booking_id: task.bookingId ?? null,
-      asset_id: task.assetId ?? null,
-      maintenance_issue_id: task.issueId ?? null,
-      title: task.title,
-      description: task.description || null,
-      type: task.type,
-      priority: task.priority,
-      assigned_to_person_id: task.assignedTo ?? null,
-      due_at: task.dueAt || null,
-      status: task.status,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', task.id)
-    .eq('location_id', task.locationId);
+  const { error } = await client.rpc('update_task_core', {
+    p_task_id: task.id,
+    p_space_id: task.spaceId ?? null,
+    p_booking_id: task.bookingId ?? null,
+    p_asset_id: task.assetId ?? null,
+    p_maintenance_issue_id: task.issueId ?? null,
+    p_title: task.title,
+    p_description: task.description || null,
+    p_type: task.type,
+    p_priority: task.priority,
+    p_assigned_to_person_id: task.assignedTo ?? null,
+    p_due_at: task.dueAt || null,
+    p_status: task.status,
+  });
   if (error) throw error;
 }
 
 export async function setChecklistItemCompleted(itemId: string, completed: boolean): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client
-    .from('task_checklist_items')
-    .update({ completed, updated_at: new Date().toISOString() })
-    .eq('id', itemId);
+  const { error } = await client.rpc('set_task_checklist_item_completed', {
+    p_item_id: itemId,
+    p_completed: completed,
+  });
   if (error) throw error;
 }
 
