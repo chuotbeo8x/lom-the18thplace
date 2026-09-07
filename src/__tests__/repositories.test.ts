@@ -27,6 +27,9 @@ describe('Supabase repository foundation', () => {
     expect(source).toContain("rpc('create_booking_with_spaces'");
     expect(source).toContain("rpc('update_booking_with_spaces'");
     expect(source).toContain("rpc('set_booking_status'");
+    expect(source).not.toContain("from('bookings').insert");
+    expect(source).not.toContain("from('bookings').update");
+    expect(source).not.toContain("from('space_reservations').insert");
     expect(source).not.toContain('spaceLocks');
     expect(source).not.toContain('runTransaction');
   });
@@ -42,6 +45,7 @@ describe('Supabase repository foundation', () => {
     const source = read('src/services/supabaseInventoryService.ts');
     expect(source).toContain("rpc('record_stock_movement'");
     expect(source).not.toContain("from('stock_balances').update");
+    expect(source).not.toContain("from('stock_movements').insert");
   });
 
   it('runtime context no longer depends on Firestore seeding or Firebase repositories', () => {
@@ -49,5 +53,34 @@ describe('Supabase repository foundation', () => {
     expect(source).not.toContain('seedFirestoreData');
     expect(source).not.toContain('Firebase');
     expect(source).not.toContain('INITIAL_');
+  });
+
+  it('does not expose demo persona switching or demo reset in the application shell', () => {
+    const source = read('src/components/layout/AppShell.tsx');
+    expect(source).not.toContain('setCurrentUserId');
+    expect(source).not.toContain('resetToDemoData');
+    expect(source).not.toContain('Persona Switcher');
+    expect(source).toContain('supabaseAuthService.signOut');
+  });
+
+  it('keeps the full remote Supabase migration history under version control', () => {
+    const migrationDir = path.resolve(process.cwd(), 'supabase/migrations');
+    const migrations = fs.readdirSync(migrationDir).filter((name) => name.endsWith('.sql')).sort();
+    expect(migrations).toEqual([
+      '20260907075012_lom_core_data_model_v1.sql',
+      '20260907075022_harden_rls_auto_enable_function.sql',
+      '20260907075032_add_core_foreign_key_indexes.sql',
+      '20260907081747_lom_trusted_mutations_v1.sql',
+      '20260907081757_lom_trusted_mutations_security_invoker.sql',
+      '20260907082401_lom_update_booking_with_spaces_v1.sql',
+      '20260907082716_lom_auth_bootstrap_and_core_crud_v1.sql',
+      '20260907083810_lom_operational_crud_policies_v1.sql',
+      '20260907090236_lock_canonical_booking_inventory_mutations.sql',
+    ]);
+
+    const hardening = read('supabase/migrations/20260907090236_lock_canonical_booking_inventory_mutations.sql');
+    expect(hardening).toContain('revoke all on public.bookings from authenticated');
+    expect(hardening).toContain('revoke all on public.stock_balances from authenticated');
+    expect(hardening).toContain('grant select on public.bookings, public.space_reservations, public.stock_balances, public.stock_movements to authenticated');
   });
 });
