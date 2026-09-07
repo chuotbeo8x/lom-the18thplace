@@ -1,24 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import type {
-  ActivityLog,
-  Asset,
-  Booking,
-  BookingStatus,
-  InventoryCategory,
-  InventoryItem,
-  IssueStatus,
-  Location,
-  LocationInventorySetting,
-  MaintenanceIssue,
-  PaymentStatus,
-  Person,
-  Space,
-  SpaceHousekeepingStatus,
-  SpaceOccupancyStatus,
-  SpaceOperationalStatus,
-  StockLocation,
-  Task,
-} from '../types';
+import type { Person } from '../types';
 import type { RecordStockMovementParams } from '../repositories/types';
 import { AppContext, type AppContextType } from './AppContext';
 import { SupabaseBookingRepository } from '../repositories/supabase/SupabaseBookingRepository';
@@ -31,7 +12,11 @@ import {
   type SupabaseBootstrapData,
   type SupabaseBootstrapResult,
 } from '../services/supabaseBootstrapService';
-import { signInWithPassword, signOutSupabase, subscribeSupabaseAuth } from '../services/supabaseAuthService';
+import {
+  signInWithPassword,
+  signOutSupabase,
+  subscribeSupabaseAuth,
+} from '../services/supabaseAuthService';
 import { completeTaskWithOperations } from '../services/supabaseTaskService';
 import { SupabaseInventoryService } from '../services/supabaseInventoryService';
 import {
@@ -55,7 +40,7 @@ import {
 import { hasCapabilityWithLocation } from '../services/permissionService';
 import { validateBookingConflict, validateCheckInReadiness } from '../services/bookingService';
 
-const bookingRepo = new SupabaseBookingRepository();
+const bookingRepository = new SupabaseBookingRepository();
 const locationActions = new SupabaseLocationActions();
 const spaceActions = new SupabaseSpaceActions();
 
@@ -83,37 +68,46 @@ const REALTIME_TABLES = [
 
 type GateState = SupabaseBootstrapResult['state'] | 'loading' | 'error';
 
-function AccessGate(props: {
+interface AccessGateProps {
   state: GateState;
   error?: string;
   onRetry: () => Promise<void>;
-}) {
+}
+
+const fieldClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
+const labelClass = 'mt-4 block text-xs font-semibold text-slate-600';
+
+function AccessGate({ state, error, onRetry }: AccessGateProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [organizationName, setOrganizationName] = useState('The 18th Place');
   const [organizationCode, setOrganizationCode] = useState('the-18th-place');
   const [personName, setPersonName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  if (props.state === 'loading') {
-    return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-slate-500">Đang tải dữ liệu vận hành…</div>;
-  }
+  const [formError, setFormError] = useState<string>();
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
-    setFormError(null);
+    setFormError(undefined);
     try {
       await action();
-      await props.onRetry();
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Thao tác thất bại.');
+      await onRetry();
+    } catch (actionError) {
+      setFormError(actionError instanceof Error ? actionError.message : 'Thao tác thất bại.');
     } finally {
       setBusy(false);
     }
   };
 
-  if (props.state === 'signed_out') {
+  if (state === 'loading') {
+    return (
+      <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-slate-500">
+        Đang tải dữ liệu vận hành…
+      </div>
+    );
+  }
+
+  if (state === 'signed_out') {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-50 p-6">
         <form
@@ -125,52 +119,63 @@ function AccessGate(props: {
         >
           <h1 className="text-lg font-bold text-slate-900">The 18th Place</h1>
           <p className="mt-1 text-sm text-slate-500">Đăng nhập để truy cập dữ liệu vận hành.</p>
-          <label className="mt-5 block text-xs font-semibold text-slate-600">Email</label>
-          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          <label className="mt-4 block text-xs font-semibold text-slate-600">Mật khẩu</label>
-          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-          {(formError || props.error) && <p className="mt-3 text-xs text-red-600">{formError || props.error}</p>}
-          <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+          <label className={labelClass}>Email</label>
+          <input className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <label className={labelClass}>Mật khẩu</label>
+          <input className={fieldClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
+          <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
+            {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          </button>
         </form>
       </div>
     );
   }
 
-  if (props.state === 'needs_organization') {
+  if (state === 'needs_organization') {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-50 p-6">
         <form
           className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
           onSubmit={(event) => {
             event.preventDefault();
-            void run(() => bootstrapFirstOrganization({ organizationName, organizationCode, personName, personEmail: email || undefined }));
+            void run(() => bootstrapFirstOrganization({
+              organizationName,
+              organizationCode,
+              personName,
+              personEmail: email || undefined,
+            }));
           }}
         >
           <h1 className="text-lg font-bold text-slate-900">Khởi tạo tổ chức đầu tiên</h1>
-          <p className="mt-1 text-sm text-slate-500">Chỉ xuất hiện khi database chưa có Organization.</p>
-          <label className="mt-5 block text-xs font-semibold text-slate-600">Tên tổ chức</label>
-          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required />
-          <label className="mt-4 block text-xs font-semibold text-slate-600">Mã tổ chức</label>
-          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={organizationCode} onChange={(event) => setOrganizationCode(event.target.value)} required />
-          <label className="mt-4 block text-xs font-semibold text-slate-600">Tên của bạn</label>
-          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={personName} onChange={(event) => setPersonName(event.target.value)} required />
-          <label className="mt-4 block text-xs font-semibold text-slate-600">Email hồ sơ (tuỳ chọn)</label>
-          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-          {(formError || props.error) && <p className="mt-3 text-xs text-red-600">{formError || props.error}</p>}
-          <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">{busy ? 'Đang khởi tạo…' : 'Khởi tạo'}</button>
+          <p className="mt-1 text-sm text-slate-500">Tạo dữ liệu gốc cho hệ thống vận hành.</p>
+          <label className={labelClass}>Tên tổ chức</label>
+          <input className={fieldClass} value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required />
+          <label className={labelClass}>Mã tổ chức</label>
+          <input className={fieldClass} value={organizationCode} onChange={(event) => setOrganizationCode(event.target.value)} required />
+          <label className={labelClass}>Tên của bạn</label>
+          <input className={fieldClass} value={personName} onChange={(event) => setPersonName(event.target.value)} required />
+          <label className={labelClass}>Email hồ sơ</label>
+          <input className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
+          <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
+            {busy ? 'Đang khởi tạo…' : 'Khởi tạo'}
+          </button>
         </form>
       </div>
     );
   }
 
-  if (props.state === 'no_access') {
+  if (state === 'no_access') {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h1 className="text-lg font-bold text-slate-900">Tài khoản chưa có quyền truy cập</h1>
-          <p className="mt-2 text-sm text-slate-500">Tài khoản đã đăng nhập nhưng chưa có membership hợp lệ hoặc lời mời phù hợp.</p>
-          {(formError || props.error) && <p className="mt-3 text-xs text-red-600">{formError || props.error}</p>}
-          <button className="mt-5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" disabled={busy} onClick={() => void run(signOutSupabase)}>Đăng xuất</button>
+          <p className="mt-2 text-sm text-slate-500">Tài khoản chưa có membership hợp lệ hoặc lời mời phù hợp.</p>
+          {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
+          <button className="mt-5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" disabled={busy} onClick={() => void run(signOutSupabase)}>
+            Đăng xuất
+          </button>
         </div>
       </div>
     );
@@ -180,8 +185,10 @@ function AccessGate(props: {
     <div className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
       <div className="max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
         <h1 className="text-lg font-bold text-slate-900">Không thể tải dữ liệu</h1>
-        <p className="mt-2 text-sm text-red-600">{props.error || 'Lỗi không xác định.'}</p>
-        <button className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => void props.onRetry()}>Thử lại</button>
+        <p className="mt-2 text-sm text-red-600">{error || 'Lỗi không xác định.'}</p>
+        <button className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => void onRetry()}>
+          Thử lại
+        </button>
       </div>
     </div>
   );
@@ -200,7 +207,9 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setError(undefined);
       if (result.state === 'ready' && result.data) {
         setData(result.data);
-        setCurrentLocationId((current) => current && result.data!.locations.some((location) => location.id === current) ? current : null);
+        setCurrentLocationId((current) =>
+          current && result.data!.locations.some((location) => location.id === current) ? current : null
+        );
       } else {
         setData(null);
       }
@@ -213,13 +222,12 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   useEffect(() => {
     void refresh();
-    return subscribeSupabaseAuth(() => {
-      void refresh();
-    });
+    return subscribeSupabaseAuth(() => void refresh());
   }, [refresh]);
 
   useEffect(() => {
     if (gateState !== 'ready' || !data) return;
+
     const client = requireSupabase();
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleRefresh = () => {
@@ -241,8 +249,9 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const currentUser = useMemo<Person | null>(() => {
     if (!data) return null;
-    const canonical = data.person ?? data.people.find((person) => person.id === data.membership.personId);
-    if (canonical) return canonical;
+    const person = data.person ?? data.people.find((candidate) => candidate.id === data.membership.personId);
+    if (person) return person;
+
     return {
       id: data.membership.personId || data.userId,
       organizationId: data.organization.id,
@@ -281,7 +290,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const updateLocationAction: AppContextType['updateLocation'] = async (location) => {
+  const updateLocation: AppContextType['updateLocation'] = async (location) => {
     const updated = await locationActions.update(location);
     await logActivity('location', updated.id, 'LOCATION_UPDATED', `Updated location details for ${updated.name}`, updated.id);
     await refresh();
@@ -289,11 +298,11 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const addSpace: AppContextType['addSpace'] = async (space) => {
     const created = await spaceActions.create(space);
-    await logActivity('space', created.id, 'SPACE_CREATED', `Added space ${created.name} to location`, created.locationId);
+    await logActivity('space', created.id, 'SPACE_CREATED', `Added space ${created.name}`, created.locationId);
     await refresh();
   };
 
-  const updateSpaceAction: AppContextType['updateSpace'] = async (space) => {
+  const updateSpace: AppContextType['updateSpace'] = async (space) => {
     const updated = await spaceActions.update(space);
     await logActivity('space', updated.id, 'SPACE_UPDATED', `Updated space ${updated.name}`, updated.locationId);
     await refresh();
@@ -302,7 +311,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const updateSpaceStatuses: AppContextType['updateSpaceStatuses'] = async (spaceId, operational, occupancy, housekeeping) => {
     const target = data.spaces.find((space) => space.id === spaceId);
     if (!target) return;
-    await updateSpaceAction({
+    await updateSpace({
       ...target,
       operationalStatus: operational ?? target.operationalStatus,
       occupancyStatus: occupancy ?? target.occupancyStatus,
@@ -314,29 +323,34 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (!hasCapabilityWithLocation(currentUser, 'manageBookings', bookingData.locationId)) {
       return { success: false, error: 'Tài khoản hiện tại không có quyền tạo đơn đặt phòng tại cơ sở này.' };
     }
-    if (!bookingData.customer?.name?.trim()) return { success: false, error: 'Họ và tên khách hàng là bắt buộc.' };
-    if (!bookingData.spaceIds?.length) return { success: false, error: 'Vui lòng chọn ít nhất một không gian hoặc phòng.' };
+    if (!bookingData.customer.name.trim()) return { success: false, error: 'Họ và tên khách hàng là bắt buộc.' };
+    if (!bookingData.spaceIds.length) return { success: false, error: 'Vui lòng chọn ít nhất một không gian hoặc phòng.' };
     if (bookingData.guestCount <= 0) return { success: false, error: 'Số lượng khách phải lớn hơn 0.' };
-    if (new Date(bookingData.startDateTime).getTime() >= new Date(bookingData.endDateTime).getTime()) return { success: false, error: 'Thời gian nhận phòng phải trước thời gian trả phòng.' };
+    if (new Date(bookingData.startDateTime).getTime() >= new Date(bookingData.endDateTime).getTime()) {
+      return { success: false, error: 'Thời gian nhận phòng phải trước thời gian trả phòng.' };
+    }
 
     const advisoryConflict = validateBookingConflict(bookingData, data.bookings, data.maintenanceIssues);
     if (advisoryConflict.hasConflict) return { success: false, error: advisoryConflict.reason };
 
-    const result = await bookingRepo.createWithConcurrencyCheck(bookingData);
+    const result = await bookingRepository.createWithConcurrencyCheck(bookingData);
     if (result.success) await refresh();
     return result;
   };
 
-  const updateBookingAction: AppContextType['updateBooking'] = async (booking) => {
+  const updateBooking: AppContextType['updateBooking'] = async (booking) => {
     if (!hasCapabilityWithLocation(currentUser, 'manageBookings', booking.locationId)) {
       return { success: false, error: 'Tài khoản hiện tại không có quyền cập nhật đơn đặt phòng tại cơ sở này.' };
     }
     if (booking.guestCount <= 0) return { success: false, error: 'Số lượng khách phải lớn hơn 0.' };
-    if (new Date(booking.startDateTime).getTime() >= new Date(booking.endDateTime).getTime()) return { success: false, error: 'Thời gian nhận phòng phải trước thời gian trả phòng.' };
+    if (new Date(booking.startDateTime).getTime() >= new Date(booking.endDateTime).getTime()) {
+      return { success: false, error: 'Thời gian nhận phòng phải trước thời gian trả phòng.' };
+    }
+
     const advisoryConflict = validateBookingConflict(booking, data.bookings, data.maintenanceIssues);
     if (advisoryConflict.hasConflict) return { success: false, error: advisoryConflict.reason };
 
-    const result = await bookingRepo.updateWithConcurrencyCheck(booking);
+    const result = await bookingRepository.updateWithConcurrencyCheck(booking);
     if (result.success) {
       await logActivity('booking', booking.id, 'BOOKING_UPDATED', `Cập nhật chi tiết đơn đặt phòng #${booking.id}`, booking.locationId);
       await refresh();
@@ -344,8 +358,8 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return result;
   };
 
-  const updateBookingStatus: AppContextType['updateBookingStatus'] = async (bookingId, newStatus, _paymentStatus) => {
-    const booking = data.bookings.find((item) => item.id === bookingId);
+  const updateBookingStatus: AppContextType['updateBookingStatus'] = async (bookingId, newStatus) => {
+    const booking = data.bookings.find((candidate) => candidate.id === bookingId);
     if (!booking) return { success: false, error: 'Không tìm thấy đơn đặt phòng.' };
     if (!hasCapabilityWithLocation(currentUser, 'manageBookings', booking.locationId)) {
       return { success: false, error: 'Tài khoản hiện tại không có quyền thực hiện thao tác này.' };
@@ -358,27 +372,25 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (!readiness.canCheckIn) return { success: false, error: readiness.blockers.join('; ') };
     }
 
-    const result = await bookingRepo.updateStatus(bookingId, newStatus, booking.locationId);
+    const result = await bookingRepository.updateStatus(bookingId, newStatus, booking.locationId);
     if (!result.success) return result;
     await refresh();
     return { success: true, warnings };
   };
 
   const addTask: AppContextType['addTask'] = async (task) => {
-    const id = await createTask({ ...task, organizationId: data.organization.id });
-    await logActivity('task', id, 'TASK_CREATED', `Created task: "${task.title}"`, task.locationId);
+    await createTask({ ...task, organizationId: data.organization.id });
     await refresh();
   };
 
   const updateTaskAction: AppContextType['updateTask'] = async (task) => {
     await updateTask(task);
-    await logActivity('task', task.id, 'TASK_UPDATED', `Updated task: "${task.title}"`, task.locationId);
     await refresh();
   };
 
   const toggleChecklistItem: AppContextType['toggleChecklistItem'] = async (taskId, checklistItemId) => {
-    const task = data.tasks.find((item) => item.id === taskId);
-    const item = task?.checklist.find((checklistItem) => checklistItem.id === checklistItemId);
+    const task = data.tasks.find((candidate) => candidate.id === taskId);
+    const item = task?.checklist.find((candidate) => candidate.id === checklistItemId);
     if (!item) return;
     await setChecklistItemCompleted(checklistItemId, !item.completed);
     await refresh();
@@ -396,13 +408,15 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const updateIssueStatus: AppContextType['updateIssueStatus'] = async (issueId, status, resolution) => {
-    const target = data.maintenanceIssues.find((issue) => issue.id === issueId);
+    const issue = data.maintenanceIssues.find((candidate) => candidate.id === issueId);
     await setMaintenanceIssueStatus(issueId, status, resolution);
-    if (target) await logActivity('issue', issueId, 'ISSUE_STATUS_CHANGED', `Changed maintenance issue status to ${status.toUpperCase()}`, target.locationId);
+    if (issue) {
+      await logActivity('issue', issueId, 'ISSUE_STATUS_CHANGED', `Changed maintenance issue status to ${status.toUpperCase()}`, issue.locationId);
+    }
     await refresh();
   };
 
-  const addAssetAction: AppContextType['addAsset'] = async (asset) => {
+  const addAsset: AppContextType['addAsset'] = async (asset) => {
     const id = await createAsset({ ...asset, organizationId: data.organization.id });
     await logActivity('asset', id, 'ASSET_CREATED', `Đăng ký tài sản ${asset.name} (${asset.code})`, asset.locationId);
     await refresh();
@@ -414,7 +428,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const addPersonAction: AppContextType['addPerson'] = async (person) => {
+  const addPerson: AppContextType['addPerson'] = async (person) => {
     const id = await createPerson({ ...person, organizationId: data.organization.id });
     await logActivity('person', id, 'PERSON_ADDED', `Added personnel ${person.name}`);
     await refresh();
@@ -470,7 +484,13 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const updateLocationInventorySetting: AppContextType['updateLocationInventorySetting'] = async (setting) => {
     await upsertLocationInventorySetting({ ...setting, organizationId: data.organization.id });
-    await logActivity('inventory', setting.inventoryItemId, 'INVENTORY_SETTING_UPDATED', 'Cập nhật cấu hình định mức tồn kho cho địa điểm', setting.locationId);
+    await logActivity(
+      'inventory',
+      setting.inventoryItemId,
+      'INVENTORY_SETTING_UPDATED',
+      'Cập nhật cấu hình định mức tồn kho cho địa điểm',
+      setting.locationId
+    );
     await refresh();
   };
 
@@ -494,15 +514,13 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     currentUser,
     activeLocation,
     setCurrentLocationId,
-    setCurrentUserId: () => {},
-    resetToDemoData: refresh,
     addLocation,
-    updateLocation: updateLocationAction,
+    updateLocation,
     addSpace,
-    updateSpace: updateSpaceAction,
+    updateSpace,
     updateSpaceStatuses,
     createBooking,
-    updateBooking: updateBookingAction,
+    updateBooking,
     updateBookingStatus,
     addTask,
     updateTask: updateTaskAction,
@@ -510,9 +528,9 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     completeTask,
     addIssue,
     updateIssueStatus,
-    addAsset: addAssetAction,
+    addAsset,
     updateAsset: updateAssetAction,
-    addPerson: addPersonAction,
+    addPerson,
     updatePerson: updatePersonAction,
     addInventoryCategory,
     addInventoryItem,
