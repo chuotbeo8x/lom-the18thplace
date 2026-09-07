@@ -64,6 +64,9 @@ describe('Supabase repository foundation', () => {
     expect(source).not.toContain('seedFirestoreData');
     expect(source).not.toContain('Firebase');
     expect(source).not.toContain('INITIAL_');
+    expect(source).not.toContain('generateOperationalTasksForBooking');
+    expect(source).not.toContain('resetToDemoData');
+    expect(source).not.toContain('setCurrentUserId');
   });
 
   it('does not expose demo persona switching or demo reset in the application shell', () => {
@@ -89,6 +92,7 @@ describe('Supabase repository foundation', () => {
       '20260907090236_lock_canonical_booking_inventory_mutations.sql',
       '20260907093918_lom_operational_lifecycle_integrity_v1.sql',
       '20260907094037_lom_task_completion_integrity_v1.sql',
+      '20260907094233_lom_people_insert_policy_consolidation.sql',
     ]);
 
     const hardening = read('supabase/migrations/20260907090236_lock_canonical_booking_inventory_mutations.sql');
@@ -102,5 +106,8 @@ describe('Supabase repository foundation', () => {
 
     const completion = read('supabase/migrations/20260907094037_lom_task_completion_integrity_v1.sql');
     expect(completion).toContain('complete_task_with_operations');
+
+    const peoplePolicy = read('supabase/migrations/20260907094233_lom_people_insert_policy_consolidation.sql');
+    expect(peoplePolicy).toContain('drop policy if exists people_bootstrap_insert');
   });
 });
