@@ -37,13 +37,36 @@ export class SupabaseMaintenanceRepository implements IMaintenanceIssueRepositor
     return (data ?? []).map((row) => toIssue(row));
   }
 
+  async createTrusted(issue: Omit<MaintenanceIssue, 'id' | 'reportedAt'>): Promise<{ success: boolean; issueId?: string; error?: string }> {
+    const { data, error } = await supabase.rpc('create_maintenance_issue', {
+      p_location_id: issue.locationId,
+      p_space_id: issue.spaceId ?? null,
+      p_asset_id: issue.assetId ?? null,
+      p_reported_by_label: issue.reportedBy || null,
+      p_assigned_to_person_id: issue.assignedTo ?? null,
+      p_severity: issue.severity,
+      p_description: issue.description,
+      p_images: issue.images ?? [],
+    });
+    return error ? { success: false, error: error.message } : { success: true, issueId: data as string };
+  }
+
+  async setStatusTrusted(issueId: string, status: MaintenanceIssue['status'], resolution?: string): Promise<{ success: boolean; error?: string }> {
+    const { error } = await supabase.rpc('set_maintenance_issue_status', {
+      p_issue_id: issueId,
+      p_status: status,
+      p_resolution: resolution ?? null,
+    });
+    return error ? { success: false, error: error.message } : { success: true };
+  }
+
   async save(issue: MaintenanceIssue): Promise<void> {
     const { error } = await supabase.from('maintenance_issues').upsert({
       id: issue.id,
       location_id: issue.locationId,
       space_id: issue.spaceId ?? null,
       asset_id: issue.assetId ?? null,
-      reported_by_person_id: issue.reportedBy || null,
+      reported_by_label: issue.reportedBy || null,
       assigned_to_person_id: issue.assignedTo ?? null,
       severity: issue.severity,
       description: issue.description,
