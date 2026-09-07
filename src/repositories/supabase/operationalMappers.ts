@@ -1,0 +1,118 @@
+import type {
+  ActivityLog,
+  Asset,
+  InventoryCategory,
+  InventoryItem,
+  LocationInventorySetting,
+  MaintenanceIssue,
+  StockBalance,
+  StockLocation,
+  StockMovement,
+  Task,
+} from '../../types';
+
+type Row = Record<string, any>;
+
+const locationOrg = (row: Row) => {
+  const location = Array.isArray(row.locations) ? row.locations[0] : row.locations;
+  return row.organization_id ?? location?.organization_id ?? '';
+};
+
+export function mapTaskRow(row: Row): Task {
+  return {
+    id: row.id, organizationId: locationOrg(row), locationId: row.location_id,
+    spaceId: row.space_id ?? undefined, bookingId: row.booking_id ?? undefined,
+    assetId: row.asset_id ?? undefined, issueId: row.maintenance_issue_id ?? undefined,
+    title: row.title, description: row.description ?? '', type: row.type,
+    priority: row.priority, assignedTo: row.assigned_to_person_id ?? undefined,
+    dueAt: row.due_at, status: row.status,
+    checklist: (row.task_checklist_items ?? []).map((item: Row) => ({ id: item.id, text: item.text, completed: item.completed })),
+    completionNote: row.completion_note ?? undefined, completedAt: row.completed_at ?? undefined,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+
+export function mapAssetRow(row: Row): Asset {
+  return {
+    id: row.id, organizationId: locationOrg(row), locationId: row.location_id,
+    spaceId: row.space_id ?? undefined, code: row.code, name: row.name, category: row.category,
+    description: row.description ?? undefined, condition: row.condition,
+    purchaseDate: row.purchase_date ?? undefined, purchasePrice: row.purchase_price == null ? undefined : Number(row.purchase_price),
+    warrantyUntil: row.warranty_until ?? undefined, supplier: row.supplier ?? undefined,
+    images: row.images ?? [], notes: row.notes ?? undefined, createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+
+export function mapMaintenanceRow(row: Row): MaintenanceIssue {
+  return {
+    id: row.id, organizationId: locationOrg(row), locationId: row.location_id,
+    spaceId: row.space_id ?? undefined, assetId: row.asset_id ?? undefined,
+    reportedBy: row.reported_by_person_id ?? row.reported_by_label ?? '',
+    assignedTo: row.assigned_to_person_id ?? undefined, severity: row.severity,
+    description: row.description, images: row.images ?? [], status: row.status,
+    resolution: row.resolution ?? undefined, cost: row.cost == null ? undefined : Number(row.cost),
+    reportedAt: row.reported_at, resolvedAt: row.resolved_at ?? undefined, closedAt: row.closed_at ?? undefined,
+  };
+}
+
+export const mapInventoryCategoryRow = (row: Row): InventoryCategory => ({
+  id: row.id, organizationId: row.organization_id, name: row.name, description: row.description ?? undefined,
+  active: row.active, createdAt: row.created_at, updatedAt: row.updated_at,
+});
+
+export const mapInventoryItemRow = (row: Row): InventoryItem => ({
+  id: row.id, organizationId: row.organization_id, categoryId: row.category_id, name: row.name, code: row.code,
+  description: row.description ?? undefined, baseUnit: row.base_unit, minimumStock: Number(row.minimum_stock ?? 0),
+  active: row.active, createdAt: row.created_at, updatedAt: row.updated_at,
+});
+
+export function mapStockLocationRow(row: Row): StockLocation {
+  return {
+    id: row.id, organizationId: locationOrg(row), locationId: row.location_id, name: row.name, code: row.code,
+    spaceId: row.space_id ?? undefined, description: row.description ?? undefined, active: row.active,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+
+export function mapStockBalanceRow(row: Row): StockBalance {
+  const stockLocation = Array.isArray(row.stock_locations) ? row.stock_locations[0] : row.stock_locations;
+  const location = stockLocation?.locations;
+  const org = Array.isArray(location) ? location[0]?.organization_id : location?.organization_id;
+  return {
+    id: `${row.inventory_item_id}_${row.stock_location_id}`,
+    organizationId: org ?? '', locationId: stockLocation?.location_id ?? '', inventoryItemId: row.inventory_item_id,
+    stockLocationId: row.stock_location_id, quantity: Number(row.quantity ?? 0), updatedAt: row.updated_at,
+  };
+}
+
+export function mapStockMovementRow(row: Row): StockMovement {
+  const refs: Array<[StockMovement['referenceType'], string | null]> = [
+    ['booking', row.booking_id], ['task', row.task_id], ['space', row.space_id], ['issue', row.maintenance_issue_id],
+  ];
+  const ref = refs.find(([, id]) => id);
+  return {
+    id: row.id, organizationId: locationOrg(row), locationId: row.location_id, inventoryItemId: row.inventory_item_id,
+    type: row.type, fromStockLocationId: row.from_stock_location_id ?? undefined, toStockLocationId: row.to_stock_location_id ?? undefined,
+    quantity: Number(row.quantity), unit: row.unit, reason: row.reason ?? undefined, note: row.note ?? undefined,
+    referenceType: ref?.[0] ?? 'manual', referenceId: ref?.[1] ?? undefined,
+    performedBy: row.performed_by_person_id ?? row.performed_by_label ?? '', createdAt: row.created_at,
+  };
+}
+
+export function mapLocationInventorySettingRow(row: Row): LocationInventorySetting {
+  const location = Array.isArray(row.locations) ? row.locations[0] : row.locations;
+  return {
+    id: `${row.location_id}_${row.inventory_item_id}`, organizationId: location?.organization_id ?? '',
+    locationId: row.location_id, inventoryItemId: row.inventory_item_id,
+    minimumStock: Number(row.minimum_stock ?? 0), active: row.active, updatedAt: row.updated_at,
+  };
+}
+
+export function mapActivityRow(row: Row): ActivityLog {
+  return {
+    id: row.id, organizationId: row.organization_id, locationId: row.location_id ?? undefined,
+    actorId: row.actor_person_id ?? row.actor_user_id ?? '', actorName: row.actor_name ?? '',
+    entityType: row.entity_type, entityId: row.entity_id, action: row.action, description: row.description,
+    previousData: row.previous_data ?? undefined, newData: row.new_data ?? undefined, createdAt: row.created_at,
+  };
+}
