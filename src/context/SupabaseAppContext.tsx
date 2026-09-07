@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityLog, Asset, Booking, BookingStatus, InventoryCategory, InventoryItem, IssueStatus,
-  Location, LocationInventorySetting, MaintenanceIssue, Organization, PaymentStatus, Person,
+  ActivityLog, Asset, Booking, BookingStatus, Capability, InventoryCategory, InventoryItem, IssueStatus,
+  Location, LocationInventorySetting, MaintenanceIssue, Organization, PaymentStatus, Person, PersonRole,
   Space, SpaceHousekeepingStatus, SpaceOccupancyStatus, SpaceOperationalStatus, StockBalance,
   StockLocation, StockMovement, Task,
 } from '../types';
@@ -88,7 +88,16 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-export const AppProvider: React.FC<{ children: React.ReactNode; organizationId: string; personId: string }> = ({ children, organizationId, personId }) => {
+type AppProviderProps = {
+  children: React.ReactNode;
+  organizationId: string;
+  personId: string;
+  roles: PersonRole[];
+  capabilities?: Capability[];
+  assignedLocationIds: string[];
+};
+
+export const AppProvider: React.FC<AppProviderProps> = ({ children, organizationId, personId, roles, capabilities, assignedLocationIds }) => {
   const [organization, setOrganization] = useState<Organization>({ id: organizationId, name: '', code: '' });
   const [locations, setLocations] = useState<Location[]>([]);
   const [spaces, setSpaces] = useState<Space[]>([]);
@@ -131,9 +140,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode; organizationId: 
   }, [organizationId]);
 
   const activeLocation = useMemo(() => locations.find((item) => item.id === currentLocationId) ?? null, [locations, currentLocationId]);
-  const currentUser = useMemo(() => people.find((item) => item.id === currentUserId) ?? people.find((item) => item.id === personId) ?? ({
-    id: personId, organizationId, name: 'Current user', phone: '', email: '', status: 'active', assignedLocationIds: [], roles: ['owner'], createdAt: '', updatedAt: '',
-  } as Person), [people, currentUserId, personId, organizationId]);
+  const currentUser = useMemo(() => {
+    const stored = people.find((item) => item.id === currentUserId) ?? people.find((item) => item.id === personId);
+    return {
+      ...(stored ?? { id: personId, organizationId, name: 'Current user', phone: '', email: '', status: 'active', createdAt: '', updatedAt: '' }),
+      id: personId,
+      organizationId,
+      roles,
+      capabilities,
+      assignedLocationIds,
+    } as Person;
+  }, [people, currentUserId, personId, organizationId, roles, capabilities, assignedLocationIds]);
 
   const resetToDemoData = async () => { setCurrentLocationId(null); };
 
