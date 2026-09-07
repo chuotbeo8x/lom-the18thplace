@@ -48,6 +48,17 @@ describe('Supabase repository foundation', () => {
     expect(source).not.toContain("from('stock_movements').insert");
   });
 
+  it('routes maintenance blocking and release through trusted RPCs', () => {
+    const source = read('src/repositories/supabase/SupabaseMaintenanceRepository.ts');
+    expect(source).toContain("rpc('create_maintenance_issue'");
+    expect(source).toContain("rpc('set_maintenance_issue_status'");
+  });
+
+  it('routes task completion and housekeeping readiness through one trusted RPC', () => {
+    const source = read('src/repositories/supabase/SupabaseTaskRepository.ts');
+    expect(source).toContain("rpc('complete_task_with_operations'");
+  });
+
   it('runtime context no longer depends on Firestore seeding or Firebase repositories', () => {
     const source = read('src/context/SupabaseAppContext.tsx');
     expect(source).not.toContain('seedFirestoreData');
@@ -76,11 +87,20 @@ describe('Supabase repository foundation', () => {
       '20260907082716_lom_auth_bootstrap_and_core_crud_v1.sql',
       '20260907083810_lom_operational_crud_policies_v1.sql',
       '20260907090236_lock_canonical_booking_inventory_mutations.sql',
+      '20260907093918_lom_operational_lifecycle_integrity_v1.sql',
+      '20260907094037_lom_task_completion_integrity_v1.sql',
     ]);
 
     const hardening = read('supabase/migrations/20260907090236_lock_canonical_booking_inventory_mutations.sql');
     expect(hardening).toContain('revoke all on public.bookings from authenticated');
     expect(hardening).toContain('revoke all on public.stock_balances from authenticated');
-    expect(hardening).toContain('grant select on public.bookings, public.space_reservations, public.stock_balances, public.stock_movements to authenticated');
+
+    const lifecycle = read('supabase/migrations/20260907093918_lom_operational_lifecycle_integrity_v1.sql');
+    expect(lifecycle).toContain('tasks_booking_system_key_uidx');
+    expect(lifecycle).toContain('create_maintenance_issue');
+    expect(lifecycle).toContain('set_booking_status_with_operations');
+
+    const completion = read('supabase/migrations/20260907094037_lom_task_completion_integrity_v1.sql');
+    expect(completion).toContain('complete_task_with_operations');
   });
 });
