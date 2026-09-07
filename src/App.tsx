@@ -57,7 +57,13 @@ export default function App() {
   return (
     <RuntimeGate>
       {(identity) => (
-        <AppProvider organizationId={identity.organizationId} personId={identity.personId}>
+        <AppProvider
+          organizationId={identity.organizationId}
+          personId={identity.personId}
+          roles={identity.roles}
+          capabilities={identity.capabilities}
+          assignedLocationIds={identity.assignedLocationIds}
+        >
           <MainRouter />
         </AppProvider>
       )}
