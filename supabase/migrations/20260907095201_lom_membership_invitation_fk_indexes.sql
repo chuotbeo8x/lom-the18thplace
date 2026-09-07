@@ -1,0 +1,2 @@
+create index membership_invitations_created_by_user_idx on public.membership_invitations(created_by_user_id) where created_by_user_id is not null;
+create index membership_invitations_accepted_by_user_idx on public.membership_invitations(accepted_by_user_id) where accepted_by_user_id is not null;
