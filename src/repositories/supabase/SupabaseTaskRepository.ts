@@ -3,9 +3,9 @@ import { Task } from '../../types';
 import { ITaskRepository } from '../types';
 import { getOrganizationLocationIds } from './helpers';
 
-const toTask = (row: any): Task => ({
+const toTask = (row: any, organizationId = ''): Task => ({
   id: row.id,
-  organizationId: row.organization_id ?? '',
+  organizationId,
   locationId: row.location_id,
   spaceId: row.space_id ?? undefined,
   bookingId: row.booking_id ?? undefined,
@@ -35,13 +35,24 @@ export class SupabaseTaskRepository implements ITaskRepository {
     if (locationIds.length === 0) return [];
     const { data, error } = await supabase.from('tasks').select(this.selection).in('location_id', locationIds);
     if (error) throw error;
-    return (data ?? []).map((row: any) => ({ ...toTask(row), organizationId: orgId }));
+    return (data ?? []).map((row: any) => toTask(row, orgId));
   }
 
   async getByLocation(locationId: string): Promise<Task[]> {
-    const { data, error } = await supabase.from('tasks').select(this.selection).eq('location_id', locationId);
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*, locations!inner(organization_id), task_checklist_items(id,text,completed,sort_order)')
+      .eq('location_id', locationId);
     if (error) throw error;
-    return (data ?? []).map(toTask);
+    return (data ?? []).map((row: any) => toTask(row, row.locations?.organization_id ?? ''));
+  }
+
+  async completeTrusted(taskId: string, note?: string): Promise<{ success: boolean; error?: string }> {
+    const { error } = await supabase.rpc('complete_task_with_operations', {
+      p_task_id: taskId,
+      p_note: note ?? null,
+    });
+    return error ? { success: false, error: error.message } : { success: true };
   }
 
   async save(task: Task): Promise<void> {
