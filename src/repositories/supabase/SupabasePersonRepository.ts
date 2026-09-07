@@ -49,6 +49,10 @@ export class SupabasePersonRepository implements IPersonRepository {
       updated_at: new Date().toISOString(),
     });
     if (error) throw error;
+
+    if (person.roles.length > 0) {
+      await this.setAccess(person.id, person.email, person.roles, person.assignedLocationIds);
+    }
   }
 
   async setAccess(personId: string, email: string, roles: PersonRole[], assignedLocationIds: string[]): Promise<'active' | 'pending'> {
