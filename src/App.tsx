@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { SupabaseAppProvider } from './context/SupabaseAppProvider';
 import { AppShell } from './components/layout/AppShell';
 import { TodayView } from './components/views/TodayView';
 import { LocationsView } from './components/views/LocationsView';
@@ -14,9 +15,11 @@ import { PeopleView } from './components/views/PeopleView';
 import { ActivityView } from './components/views/ActivityView';
 import { LocationOverview } from './components/views/LocationOverview';
 
+export const DATA_BACKEND = import.meta.env.VITE_DATA_BACKEND === 'supabase' ? 'supabase' : 'firebase';
+
 function MainRouter() {
   const [currentTab, setCurrentTab] = useState<string>('today');
-  const { currentLocationId, setCurrentLocationId } = useApp();
+  const { setCurrentLocationId } = useApp();
 
   const handleOpenWorkspace = (locId: string) => {
     setCurrentLocationId(locId);
@@ -70,9 +73,10 @@ function MainRouter() {
 }
 
 export default function App() {
+  const Provider = DATA_BACKEND === 'supabase' ? SupabaseAppProvider : AppProvider;
   return (
-    <AppProvider>
+    <Provider>
       <MainRouter />
-    </AppProvider>
+    </Provider>
   );
 }
