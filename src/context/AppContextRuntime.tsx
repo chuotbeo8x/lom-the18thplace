@@ -44,8 +44,6 @@ export interface AppContextType {
   currentUser: Person;
   activeLocation: Location | null;
   setCurrentLocationId: (id: string | null) => void;
-  setCurrentUserId: (id: string) => void;
-  resetToDemoData: () => Promise<void>;
   addLocation: (location: Omit<Location, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateLocation: (location: Location) => Promise<void>;
   addSpace: (space: Omit<Space, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
@@ -78,6 +76,6 @@ export const AppRuntimeContext = createContext<AppContextType | undefined>(undef
 
 export const useApp = () => {
   const context = useContext(AppRuntimeContext);
-  if (!context) throw new Error('useApp must be used within an application backend provider');
+  if (!context) throw new Error('useApp must be used within SupabaseAppProvider');
   return context;
 };
