@@ -1,89 +1,53 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { FirebaseBookingRepository } from '../repositories/firebase/FirebaseBookingRepository';
-import { FirebaseLocationRepository } from '../repositories/firebase/FirebaseLocationRepository';
-import { FirebaseSpaceRepository } from '../repositories/firebase/FirebaseSpaceRepository';
-import { Booking } from '../types';
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  SupabaseBookingRepository,
+  SupabaseLocationRepository,
+  SupabaseSpaceRepository,
+  SupabaseTaskRepository,
+  SupabaseAssetRepository,
+  SupabaseMaintenanceRepository,
+} from '../repositories/supabase';
 
-describe('Firebase Repositories & Data Persistence Foundation', () => {
-  it('instantiates all repository implementations cleanly', () => {
-    const bookingRepo = new FirebaseBookingRepository();
-    const locRepo = new FirebaseLocationRepository();
-    const spaceRepo = new FirebaseSpaceRepository();
+const read = (relativePath: string) => fs.readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
 
-    expect(bookingRepo).toBeDefined();
-    expect(locRepo).toBeDefined();
-    expect(spaceRepo).toBeDefined();
+describe('Supabase repository foundation', () => {
+  it('instantiates core repository implementations', () => {
+    expect(new SupabaseBookingRepository()).toBeDefined();
+    expect(new SupabaseLocationRepository()).toBeDefined();
+    expect(new SupabaseSpaceRepository()).toBeDefined();
+    expect(new SupabaseTaskRepository()).toBeDefined();
+    expect(new SupabaseAssetRepository()).toBeDefined();
+    expect(new SupabaseMaintenanceRepository()).toBeDefined();
   });
 
-  describe('Booking Concurrency Validation Logic', () => {
-    it('detects booking input errors prior to transaction', async () => {
-      const bookingRepo = new FirebaseBookingRepository();
-
-      // Empty spaceIds
-      const result1 = await bookingRepo.createWithConcurrencyCheck({
-        organizationId: 'org-nexus',
-        locationId: 'loc-saigon',
-        spaceIds: [],
-        customer: { name: 'Test', email: 'test@nexus.vn', phone: '0901234567' },
-        guestCount: 2,
-        startDateTime: '2026-08-15T14:00:00Z',
-        endDateTime: '2026-08-17T12:00:00Z',
-        type: 'overnight',
-        source: 'direct',
-        bookingStatus: 'confirmed',
-        paymentStatus: 'paid',
-        pricing: { baseAmount: 1000, totalAmount: 1000, currency: 'VND' },
-        createdBy: 'p-owner',
-      });
-
-      expect(result1.success).toBe(false);
-      expect(result1.error).toContain('ít nhất một không gian');
-
-      // Invalid start/end times
-      const result2 = await bookingRepo.createWithConcurrencyCheck({
-        organizationId: 'org-nexus',
-        locationId: 'loc-saigon',
-        spaceIds: ['sp-101'],
-        customer: { name: 'Test', email: 'test@nexus.vn', phone: '0901234567' },
-        guestCount: 2,
-        startDateTime: '2026-08-17T14:00:00Z',
-        endDateTime: '2026-08-15T12:00:00Z',
-        type: 'overnight',
-        source: 'direct',
-        bookingStatus: 'confirmed',
-        paymentStatus: 'paid',
-        pricing: { baseAmount: 1000, totalAmount: 1000, currency: 'VND' },
-        createdBy: 'p-owner',
-      });
-
-      expect(result2.success).toBe(false);
-      expect(result2.error).toContain('trước thời gian trả phòng');
-    });
+  it('routes booking mutations through trusted RPCs', () => {
+    const source = read('src/repositories/supabase/SupabaseBookingRepository.ts');
+    expect(source).toContain("rpc('create_booking_with_spaces'");
+    expect(source).toContain("rpc('update_booking_with_spaces'");
+    expect(source).toContain("rpc('set_booking_status'");
+    expect(source).not.toContain('spaceLocks');
+    expect(source).not.toContain('runTransaction');
   });
 
-  describe('Tenant & Location Scoping Rules', () => {
-    it('verifies organizationId presence on all seeded entities', () => {
-      const mockBooking: Booking = {
-        id: 'bk-test-1',
-        organizationId: 'org-nexus',
-        locationId: 'loc-saigon',
-        spaceIds: ['sp-sgn-101'],
-        customer: { name: 'Lê Văn A', email: 'a@nexus.vn', phone: '0901234567' },
-        guestCount: 2,
-        startDateTime: '2026-08-20T14:00:00Z',
-        endDateTime: '2026-08-22T12:00:00Z',
-        type: 'overnight',
-        source: 'direct',
-        bookingStatus: 'confirmed',
-        paymentStatus: 'paid',
-        pricing: { baseAmount: 2000000, totalAmount: 2000000, currency: 'VND' },
-        createdBy: 'p-owner',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
+  it('keeps browser Supabase config publishable-only', () => {
+    const source = read('src/lib/supabase.ts');
+    expect(source).toContain('VITE_SUPABASE_PUBLISHABLE_KEY');
+    expect(source).not.toContain('service_role');
+    expect(source).not.toContain('SUPABASE_SECRET');
+  });
 
-      expect(mockBooking.organizationId).toBe('org-nexus');
-      expect(mockBooking.locationId).toBe('loc-saigon');
-    });
+  it('routes inventory mutations through the trusted stock movement RPC', () => {
+    const source = read('src/services/supabaseInventoryService.ts');
+    expect(source).toContain("rpc('record_stock_movement'");
+    expect(source).not.toContain("from('stock_balances').update");
+  });
+
+  it('runtime context no longer depends on Firestore seeding or Firebase repositories', () => {
+    const source = read('src/context/SupabaseAppContext.tsx');
+    expect(source).not.toContain('seedFirestoreData');
+    expect(source).not.toContain('Firebase');
+    expect(source).not.toContain('INITIAL_');
   });
 });
