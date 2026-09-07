@@ -41,6 +41,18 @@ export const supabaseAuthService = {
     if (error) throw error;
   },
 
+  async claimMembershipInvitation() {
+    const { data, error } = await supabase.rpc('claim_membership_invitation');
+    if (error) throw error;
+    return data as { organization_id: string; person_id: string; membership_id: string } | null;
+  },
+
+  async canBootstrapOrganization() {
+    const { data, error } = await supabase.rpc('can_bootstrap_organization');
+    if (error) throw error;
+    return Boolean(data);
+  },
+
   async bootstrapFirstOrganization(input: BootstrapOrganizationInput) {
     const { data, error } = await supabase.rpc('bootstrap_first_organization', {
       p_organization_name: input.organizationName,
