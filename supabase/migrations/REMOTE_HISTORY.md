@@ -25,6 +25,10 @@ Applied order:
 17. `20260907105825_lom_integrity_layer_v1_tightening`
 18. `20260907105923_fix_booking_task_uuid_aggregation`
 19. `20260907113209_lom_booking_realtime_publication_v1`
+20. `20260907181933_lom_operational_realtime_publication_v1`
+21. `20260907182410_lom_task_trusted_write_boundary_v1`
+22. `20260907182601_harden_public_table_non_dml_grants`
+23. `20260907182637_lom_maintenance_trusted_write_boundary_v1`
 
 ## Merge gate
 
