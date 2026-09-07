@@ -120,6 +120,7 @@ describe('Supabase repository foundation', () => {
       '20260907094658_lom_activity_trust_boundary_v1.sql',
       '20260907094829_lom_membership_invitation_lifecycle_v1.sql',
       '20260907094841_lom_bootstrap_availability_v1.sql',
+      '20260907095201_lom_membership_invitation_fk_indexes.sql',
     ]);
 
     const hardening = read('supabase/migrations/20260907090236_lock_canonical_booking_inventory_mutations.sql');
