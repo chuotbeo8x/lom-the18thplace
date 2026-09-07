@@ -20,7 +20,7 @@ describe('Supabase cutover boundaries', () => {
   it('lazy-loads the legacy Firebase backend instead of statically importing it', () => {
     const app = read('App.tsx');
 
-    expect(app).toContain("lazy(() =>");
+    expect(app).toContain('lazy(() =>');
     expect(app).toContain("import('./context/FirebaseBackendProvider')");
     expect(app).not.toMatch(/import\s+\{[^}]*FirebaseBackendProvider[^}]*\}\s+from/);
   });
@@ -48,8 +48,8 @@ describe('Supabase cutover boundaries', () => {
     const actions = read('services/supabaseOperationalActions.ts');
 
     expect(completion).toContain("rpc('complete_task_with_operations'");
-    expect(actions).toContain("rpc('create_task'");
-    expect(actions).toContain("rpc('update_task'");
+    expect(actions).toContain("rpc('create_task_with_checklist'");
+    expect(actions).toContain("rpc('update_task_core'");
     expect(actions).toContain("rpc('set_task_checklist_item_completed'");
     expect(actions).not.toMatch(/from\('tasks'\)\s*\.(insert|update|delete)\(/s);
     expect(actions).not.toMatch(/from\('task_checklist_items'\)\s*\.(insert|update|delete)\(/s);
