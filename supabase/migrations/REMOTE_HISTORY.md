@@ -2,7 +2,7 @@
 
 Project: `nuqvsubteppsopuubgza` (The 18th Place Project)
 
-This file records the migration versions currently applied to the connected Supabase project. All 23 applied migrations are now materialized in this repository using the exact SQL stored in `supabase_migrations.schema_migrations` for versions 1-16 and the integration-owned SQL for versions 17-23. The remote database is no longer the sole schema source of truth for this migration chain.
+This file records the migration versions currently applied to the connected Supabase project. All 23 applied migrations are materialized in this repository using the exact SQL stored in `supabase_migrations.schema_migrations` for versions 1-16 and the integration-owned SQL for versions 17-23. The remote database is no longer the sole schema source of truth for this migration chain.
 
 Applied order:
 
@@ -32,4 +32,4 @@ Applied order:
 
 ## Merge gate
 
-Migration source control is complete for the current remote history. Before merge, generate/update `bun.lock` using a real Bun install and run TypeScript/build/tests in an execution environment. Then perform the final branch diff review and re-run Supabase advisors.
+Migration source control is complete for the current remote history. The previous `bun.lock` was intentionally removed because it represented the obsolete Firebase dependency graph and did not contain the pinned Supabase client. Before merge, run a real Bun install to generate a fresh lockfile from the Supabase-only `package.json`, then run TypeScript, tests, and the production build in an execution environment. Do not hand-edit or synthesize the lockfile. After runtime validation, perform the final branch diff review; Supabase Security Advisor currently reports zero findings.
