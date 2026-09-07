@@ -15,6 +15,7 @@ export interface SupabaseBootstrapData {
   organization: Organization;
   membership: OrganizationMembership;
   person: Person | null;
+  people: Person[];
   locations: Location[];
   spaces: Space[];
   bookings: Booking[];
@@ -39,6 +40,33 @@ async function claimPendingInvitation(): Promise<void> {
   const client = requireSupabase();
   const { error } = await client.rpc('claim_membership_invitation');
   if (error) throw error;
+}
+
+async function loadPeopleWithAccess(organizationId: string): Promise<Person[]> {
+  const client = requireSupabase();
+  const [{ data: peopleRows, error: peopleError }, { data: membershipRows, error: membershipsError }] = await Promise.all([
+    client.from('people').select('*').eq('organization_id', organizationId).order('name'),
+    client.from('organization_memberships')
+      .select('*, membership_locations(location_id)')
+      .eq('organization_id', organizationId)
+      .eq('status', 'active'),
+  ]);
+  if (peopleError) throw peopleError;
+  if (membershipsError) throw membershipsError;
+
+  const membershipByPersonId = new Map<string, OrganizationMembership>();
+  for (const row of membershipRows ?? []) {
+    if (!row.person_id) continue;
+    membershipByPersonId.set(
+      row.person_id,
+      mapMembershipRow(
+        row,
+        (row.membership_locations ?? []).map((assignment: { location_id: string }) => assignment.location_id)
+      )
+    );
+  }
+
+  return (peopleRows ?? []).map((row) => mapPersonRow(row, membershipByPersonId.get(row.id)));
 }
 
 export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> {
@@ -72,18 +100,18 @@ export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> 
   if (personError) throw personError;
 
   const orgId = membership.organizationId;
-  const [locations, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
+  const [people, locations, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
     inventoryItems, stockLocations, stockBalances, stockMovements, locationInventorySettings] = await Promise.all([
-    new SupabaseLocationReader().getAll(orgId), new SupabaseSpaceReader().getAll(orgId), new SupabaseBookingRepository().getAll(orgId),
-    SupabaseOperationalReader.tasks(orgId), SupabaseOperationalReader.assets(orgId), SupabaseOperationalReader.maintenance(orgId),
-    SupabaseOperationalReader.activity(orgId), SupabaseOperationalReader.inventoryCategories(orgId), SupabaseOperationalReader.inventoryItems(orgId),
-    SupabaseOperationalReader.stockLocations(orgId), SupabaseOperationalReader.stockBalances(orgId), SupabaseOperationalReader.stockMovements(orgId),
-    SupabaseOperationalReader.inventorySettings(orgId),
+    loadPeopleWithAccess(orgId), new SupabaseLocationReader().getAll(orgId), new SupabaseSpaceReader().getAll(orgId),
+    new SupabaseBookingRepository().getAll(orgId), SupabaseOperationalReader.tasks(orgId), SupabaseOperationalReader.assets(orgId),
+    SupabaseOperationalReader.maintenance(orgId), SupabaseOperationalReader.activity(orgId), SupabaseOperationalReader.inventoryCategories(orgId),
+    SupabaseOperationalReader.inventoryItems(orgId), SupabaseOperationalReader.stockLocations(orgId), SupabaseOperationalReader.stockBalances(orgId),
+    SupabaseOperationalReader.stockMovements(orgId), SupabaseOperationalReader.inventorySettings(orgId),
   ]);
 
   return { state: 'ready', data: {
     userId: user.id, organization: mapOrganizationRow(organizationRow), membership,
-    person: personRow ? mapPersonRow(personRow, membership) : null,
+    person: personRow ? mapPersonRow(personRow, membership) : null, people,
     locations, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
     inventoryItems, stockLocations, stockBalances, stockMovements, locationInventorySettings,
   }};
