@@ -2,7 +2,7 @@
 
 Project: `nuqvsubteppsopuubgza` (The 18th Place Project)
 
-This file records the migration versions currently applied to the connected Supabase project. The latest integration-owned migrations are materialized beside this file. Earlier migrations predate the repository migration directory and must be pulled/materialized before this branch is considered merge-ready; do not treat the remote database as the sole long-term schema source of truth.
+This file records the migration versions currently applied to the connected Supabase project. All 23 applied migrations are now materialized in this repository using the exact SQL stored in `supabase_migrations.schema_migrations` for versions 1-16 and the integration-owned SQL for versions 17-23. The remote database is no longer the sole schema source of truth for this migration chain.
 
 Applied order:
 
@@ -32,4 +32,4 @@ Applied order:
 
 ## Merge gate
 
-Before merge, materialize versions 1-16 using the exact SQL stored in `supabase_migrations.schema_migrations`, verify migration ordering against the connected project, generate/update `bun.lock` using a real Bun install, and run TypeScript/build/tests when an execution environment is available.
+Migration source control is complete for the current remote history. Before merge, generate/update `bun.lock` using a real Bun install and run TypeScript/build/tests in an execution environment. Then perform the final branch diff review and re-run Supabase advisors.
