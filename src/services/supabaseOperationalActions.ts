@@ -18,6 +18,10 @@ function compact<T extends Record<string, unknown>>(value: T): T {
 export async function createTask(
   task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
+  if (task.status === 'completed') {
+    throw new Error('Create the task first, then complete it through the trusted task lifecycle.');
+  }
+
   const client = requireSupabase();
   const { data, error } = await client
     .from('tasks')
@@ -34,8 +38,8 @@ export async function createTask(
       assigned_to_person_id: task.assignedTo ?? null,
       due_at: task.dueAt || null,
       status: task.status,
-      completion_note: task.completionNote ?? null,
-      completed_at: task.completedAt ?? null,
+      completion_note: null,
+      completed_at: null,
     })
     .select('id')
     .single();
@@ -57,6 +61,10 @@ export async function createTask(
 }
 
 export async function updateTask(task: Task): Promise<void> {
+  if (task.status === 'completed') {
+    throw new Error('Task completion must use complete_task_with_operations.');
+  }
+
   const client = requireSupabase();
   const { error } = await client
     .from('tasks')
@@ -72,8 +80,6 @@ export async function updateTask(task: Task): Promise<void> {
       assigned_to_person_id: task.assignedTo ?? null,
       due_at: task.dueAt || null,
       status: task.status,
-      completion_note: task.completionNote ?? null,
-      completed_at: task.completedAt ?? null,
       updated_at: new Date().toISOString(),
     })
     .eq('id', task.id)
