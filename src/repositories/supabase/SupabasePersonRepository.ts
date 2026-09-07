@@ -2,31 +2,36 @@ import { supabase } from '../../lib/supabase';
 import { Person } from '../../types';
 import { IPersonRepository } from '../types';
 
-const toPerson = (row: any): Person => ({
-  id: row.id,
-  organizationId: row.organization_id,
-  name: row.name,
-  avatar: row.avatar_url ?? undefined,
-  phone: row.phone ?? '',
-  email: row.email ?? '',
-  status: row.status,
-  assignedLocationIds: [],
-  roles: [],
-  capabilities: undefined,
-  availabilityNote: row.availability_note ?? undefined,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-});
+const selection = '*, organization_memberships(roles,capability_overrides,status,membership_locations(location_id))';
+
+const toPerson = (row: any): Person => {
+  const membership = (row.organization_memberships ?? []).find((item: any) => item.status === 'active');
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    name: row.name,
+    avatar: row.avatar_url ?? undefined,
+    phone: row.phone ?? '',
+    email: row.email ?? '',
+    status: row.status,
+    assignedLocationIds: (membership?.membership_locations ?? []).map((item: any) => item.location_id),
+    roles: membership?.roles ?? [],
+    capabilities: membership?.capability_overrides?.length ? membership.capability_overrides : undefined,
+    availabilityNote: row.availability_note ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+};
 
 export class SupabasePersonRepository implements IPersonRepository {
   async getAll(orgId: string): Promise<Person[]> {
-    const { data, error } = await supabase.from('people').select('*').eq('organization_id', orgId);
+    const { data, error } = await supabase.from('people').select(selection).eq('organization_id', orgId);
     if (error) throw error;
     return (data ?? []).map(toPerson);
   }
 
   async getById(id: string): Promise<Person | null> {
-    const { data, error } = await supabase.from('people').select('*').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('people').select(selection).eq('id', id).maybeSingle();
     if (error) throw error;
     return data ? toPerson(data) : null;
   }
@@ -46,18 +51,16 @@ export class SupabasePersonRepository implements IPersonRepository {
     if (error) throw error;
   }
 
-  async saveAll(people: Person[]): Promise<void> {
-    for (const person of people) await this.save(person);
-  }
+  async saveAll(people: Person[]): Promise<void> { for (const person of people) await this.save(person); }
 
   subscribe(orgId: string, onData: (people: Person[]) => void): () => void {
     const refresh = async () => onData(await this.getAll(orgId));
     void refresh();
-    const channel = supabase.channel(`people:${orgId}`).on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'people', filter: `organization_id=eq.${orgId}` },
-      () => { void refresh(); }
-    ).subscribe();
+    const channel = supabase.channel(`people:${orgId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'people', filter: `organization_id=eq.${orgId}` }, () => { void refresh(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'organization_memberships', filter: `organization_id=eq.${orgId}` }, () => { void refresh(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'membership_locations' }, () => { void refresh(); })
+      .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }
 }
