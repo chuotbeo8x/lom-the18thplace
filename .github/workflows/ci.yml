@@ -13,7 +13,26 @@ jobs:
     runs-on: [self-hosted, Windows, X64, the18thplace]
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Bun in runner temp
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zipPath = Join-Path $env:RUNNER_TEMP 'bun-windows-x64.zip'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'bun-ci'
+          if (Test-Path $installRoot) {
+            Remove-Item $installRoot -Recurse -Force
+          }
+          Invoke-WebRequest -Uri 'https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip' -OutFile $zipPath
+          Expand-Archive -Path $zipPath -DestinationPath $installRoot -Force
+          $bunDir = Join-Path $installRoot 'bun-windows-x64'
+          $bunExe = Join-Path $bunDir 'bun.exe'
+          if (-not (Test-Path $bunExe)) {
+            throw "bun.exe was not found at $bunExe"
+          }
+          $bunDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & $bunExe --version
+
       - run: bun install
       - run: bun run lint
       - run: bun test
