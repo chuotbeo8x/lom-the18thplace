@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createBootstrapRefresh } from '../services/bootstrapRefresh';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { Person } from '../types';
 import type { RecordStockMovementParams } from '../repositories/types';
 import { AppContext, type AppContextType } from './AppContext';
@@ -200,30 +201,78 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [data, setData] = useState<SupabaseBootstrapData | null>(null);
   const [currentLocationId, setCurrentLocationId] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const result = await loadSupabaseBootstrap();
-      setGateState(result.state);
-      setError(undefined);
-      if (result.state === 'ready' && result.data) {
-        setData(result.data);
-        setCurrentLocationId((current) =>
-          current && result.data!.locations.some((location) => location.id === current) ? current : null
-        );
-      } else {
-        setData(null);
-      }
-    } catch (refreshError) {
-      setData(null);
-      setGateState('error');
-      setError(refreshError instanceof Error ? refreshError.message : 'Không thể tải dữ liệu Supabase.');
-    }
-  }, []);
+  const refreshRef = useRef<ReturnType<typeof createBootstrapRefresh<SupabaseBootstrapResult>> | null>(null);
+  const refresh = useCallback(async () => { await refreshRef.current?.refresh(); }, []);
 
   useEffect(() => {
-    void refresh();
-    return subscribeSupabaseAuth(() => void refresh());
-  }, [refresh]);
+    const controller = createBootstrapRefresh(loadSupabaseBootstrap, (result) => {
+      setGateState(result.state);
+      setError(undefined);
+      setData(result.state === 'ready' ? result.data ?? null : null);
+      setCurrentLocationId(current => result.state === 'ready' && result.data?.locations.some(l => l.id === current) ? current : null);
+    }, (failure) => {
+      setData(null);
+      setCurrentLocationId(null);
+      setGateState('error');
+      setError(failure instanceof Error ? failure.message : 'Không thể tải dữ liệu Supabase.');
+    });
+    refreshRef.current = controller;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let userId: string | null | undefined;
+    let unsubscribe = () => {};
+    try { unsubscribe = subscribeSupabaseAuth((event, state) => {
+      if (state.user?.id !== userId || event === 'SIGNED_OUT') {
+        controller.invalidate();
+        setData(null);
+        setCurrentLocationId(null);
+        setGateState(state.user ? 'loading' : 'signed_out');
+      }
+      userId = state.user?.id;
+      if (timer) clearTimeout(timer);
+      // Leave the Supabase auth callback before calling its client again.
+      timer = setTimeout(() => void controller.refresh(), 0);
+    }); } catch { void controller.refresh(); }
+    return () => {
+      controller.stop();
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+      refreshRef.current = null;
+    };
+  }, []);
+
+  // RLS may suppress the very event that revokes access. Revalidate the small
+  // membership snapshot on focus and periodically while this tab is visible.
+  useEffect(() => {
+    if (gateState !== 'ready' || !data) return;
+    let active = true;
+    let checking = false;
+    const expected = JSON.stringify({ roles: data.membership.roles, locations: [...data.membership.assignedLocationIds].sort() });
+    const check = async () => {
+      if (checking || document.visibilityState === 'hidden') return;
+      checking = true;
+      try {
+        const { data: member, error: accessError } = await requireSupabase().from('organization_memberships')
+          .select('roles,membership_locations(location_id)').eq('id', data.membership.id)
+          .eq('user_id', data.userId).eq('status', 'active').maybeSingle();
+        if (!active) return;
+        const actual = member && JSON.stringify({ roles: member.roles, locations: (member.membership_locations ?? []).map((l: { location_id: string }) => l.location_id).sort() });
+        if (accessError || !member || actual !== expected) {
+          refreshRef.current?.invalidate();
+          setData(null);
+          setCurrentLocationId(null);
+          setGateState('loading');
+          await refresh();
+        }
+      } finally { checking = false; }
+    };
+    const tick = () => { void check().catch(() => {
+      if (active) { refreshRef.current?.invalidate(); setData(null); setGateState('error'); }
+    }); };
+    const timer = setInterval(tick, 30000);
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', tick); document.removeEventListener('visibilitychange', tick); };
+  }, [data?.userId, data?.membership.id, JSON.stringify(data?.membership.roles), JSON.stringify(data?.membership.assignedLocationIds), gateState, refresh]);
 
   useEffect(() => {
     if (gateState !== 'ready' || !data) return;
@@ -245,7 +294,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (refreshTimer) clearTimeout(refreshTimer);
       void client.removeChannel(channel);
     };
-  }, [data?.organization.id, gateState, refresh]);
+  }, [data?.organization.id, data?.userId, gateState, refresh]);
 
   const currentUser = useMemo<Person | null>(() => {
     if (!data) return null;
@@ -352,7 +401,6 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     const result = await bookingRepository.updateWithConcurrencyCheck(booking);
     if (result.success) {
-      await logActivity('booking', booking.id, 'BOOKING_UPDATED', `Cập nhật chi tiết đơn đặt phòng #${booking.id}`, booking.locationId);
       await refresh();
     }
     return result;
@@ -408,11 +456,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const updateIssueStatus: AppContextType['updateIssueStatus'] = async (issueId, status, resolution) => {
-    const issue = data.maintenanceIssues.find((candidate) => candidate.id === issueId);
     await setMaintenanceIssueStatus(issueId, status, resolution);
-    if (issue) {
-      await logActivity('issue', issueId, 'ISSUE_STATUS_CHANGED', `Changed maintenance issue status to ${status.toUpperCase()}`, issue.locationId);
-    }
     await refresh();
   };
 
@@ -429,14 +473,12 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const addPerson: AppContextType['addPerson'] = async (person) => {
-    const id = await createPerson({ ...person, organizationId: data.organization.id });
-    await logActivity('person', id, 'PERSON_ADDED', `Added personnel ${person.name}`);
+    await createPerson({ ...person, organizationId: data.organization.id });
     await refresh();
   };
 
   const updatePersonAction: AppContextType['updatePerson'] = async (person) => {
     await updatePerson(person);
-    await logActivity('person', person.id, 'PERSON_UPDATED', `Updated profile/roles for ${person.name}`);
     await refresh();
   };
 
@@ -542,5 +584,5 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     logActivity,
   };
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return <AppContext.Provider key={`${data.userId}:${data.membership.id}:${data.membership.roles.join(',')}:${data.membership.assignedLocationIds.join(',')}`} value={value}>{children}</AppContext.Provider>;
 };

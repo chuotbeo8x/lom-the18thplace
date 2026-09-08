@@ -194,7 +194,7 @@ If a payment-status issue is reproduced, trace call sites and define a trusted c
 
 The historical `bun.lock` was removed because it represented the Firebase-era dependency graph and did not contain the correct Supabase dependency state.
 
-A real Bun environment must regenerate it:
+The post-merge audit regenerated and committed a real `bun.lock` for the Supabase dependency graph. Use the repository's Bun workflow:
 
 ```bash
 bun install

@@ -1,3 +1,5 @@
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -18,7 +20,7 @@ import {
 import { MaintenanceIssue, IssueSeverity, IssueStatus } from '../../types';
 
 export const MaintenanceView: React.FC = () => {
-  const {
+  const { organization, currentUser,
     maintenanceIssues,
     locations,
     spaces,
@@ -29,6 +31,8 @@ export const MaintenanceView: React.FC = () => {
     updateIssueStatus,
     addTask,
   } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterSeverity, setFilterSeverity] = useState<string>('all');
@@ -76,51 +80,36 @@ export const MaintenanceView: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!formData.description) return;
 
-    addIssue({
-      organizationId: 'org-nexus',
+    await addIssue({
+      organizationId: organization.id,
       locationId: formData.locationId,
       spaceId: formData.spaceId || undefined,
       assetId: formData.assetId || undefined,
-      reportedBy: 'p-sarah',
+      reportedBy: currentUser.name,
       assignedTo: formData.assignedTo || undefined,
       severity: formData.severity,
       description: formData.description,
       status: 'reported',
     });
 
-    // Auto generate a maintenance task
-    addTask({
-      organizationId: 'org-nexus',
-      locationId: formData.locationId,
-      spaceId: formData.spaceId || undefined,
-      assetId: formData.assetId || undefined,
-      title: `Khắc phục sự cố: ${formData.description.slice(0, 40)}...`,
-      description: formData.description,
-      type: 'maintenance',
-      priority: formData.severity === 'critical' ? 'urgent' : formData.severity === 'high' ? 'high' : 'normal',
-      assignedTo: formData.assignedTo || undefined,
-      dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      status: 'todo',
-      checklist: [{ id: '1', text: 'Chẩn đoán sự cố & tiến hành sửa chữa', completed: false }],
-    });
-
     setIsModalOpen(false);
-  };
+  });
 
-  const handleResolveSubmit = () => {
+  const handleResolveSubmit = () => runMutation(async () => {
     if (selectedIssueForResolve) {
-      updateIssueStatus(selectedIssueForResolve.id, 'resolved', resolutionText);
+      await updateIssueStatus(selectedIssueForResolve.id, 'resolved', resolutionText);
       setSelectedIssueForResolve(null);
       setResolutionText('');
     }
-  };
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div>
@@ -130,7 +119,7 @@ export const MaintenanceView: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={handleOpenCreateModal}
+          disabled={mutationPending || !(locations.some(l => hasCapabilityWithLocation(currentUser, 'manageMaintenance', l.id)))} onClick={handleOpenCreateModal}
           className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" /> {vi.maintenance.reportIssue}
@@ -240,7 +229,7 @@ export const MaintenanceView: React.FC = () => {
 
                 {issue.status !== 'resolved' && issue.status !== 'closed' && (
                   <button
-                    onClick={() => {
+                    disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageMaintenance', issue.locationId)} onClick={() => {
                       setSelectedIssueForResolve(issue);
                       setResolutionText('');
                     }}
@@ -302,6 +291,7 @@ export const MaintenanceView: React.FC = () => {
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.location}</label>
@@ -406,7 +396,7 @@ export const MaintenanceView: React.FC = () => {
               {vi.common.cancel}
             </button>
             <button
-              type="submit"
+              disabled={mutationPending} type="submit"
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
             >
               {vi.common.save}

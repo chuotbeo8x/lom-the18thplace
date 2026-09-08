@@ -1,3 +1,5 @@
+import { signOutSupabase } from '../../services/supabaseAuthService';
+import { useMutation } from '../../hooks/useMutation';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { vi, getLocalizedStatus } from '../../locales/vi';
@@ -35,6 +37,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     activeLocation,
     currentUser,
   } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
@@ -175,6 +178,8 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             </div>
           </div>
 
+          <button disabled={mutationPending} onClick={() => void runMutation(signOutSupabase)} className="px-2 py-1 text-xs text-slate-600">Đăng xuất</button>
+          {mutationError && <span role="alert" className="text-xs text-red-600">{mutationError}</span>}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="md:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"

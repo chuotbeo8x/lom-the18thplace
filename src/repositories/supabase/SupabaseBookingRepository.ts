@@ -55,6 +55,7 @@ export class SupabaseBookingRepository implements IBookingRepository {
         p_location_id: bookingData.locationId,
         p_space_ids: bookingData.spaceIds,
         p_customer_name: bookingData.customer.name,
+        p_customer_identification: bookingData.customer.identification || null,
         p_start_at: bookingData.startDateTime,
         p_end_at: bookingData.endDateTime,
         p_type: bookingData.type,

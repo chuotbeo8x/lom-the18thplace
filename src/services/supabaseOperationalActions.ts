@@ -155,64 +155,24 @@ export async function updateAsset(asset: Asset): Promise<void> {
   if (error) throw error;
 }
 
-export async function createPerson(
-  person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'>
-): Promise<string> {
-  const client = requireSupabase();
-  const { data, error } = await client
-    .from('people')
-    .insert({
-      organization_id: person.organizationId,
-      name: person.name,
-      email: person.email || null,
-      phone: person.phone || null,
-      avatar_url: person.avatar ?? null,
-      status: person.status,
-      availability_note: person.availabilityNote ?? null,
-    })
-    .select('id')
-    .single();
+async function savePerson(person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'>, personId: string | null): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('save_person_profile', {
+    p_organization_id: person.organizationId, p_person_id: personId,
+    p_name: person.name, p_email: person.email || null, p_phone: person.phone || null,
+    p_avatar_url: person.avatar ?? null, p_status: person.status,
+    p_availability_note: person.availabilityNote ?? null,
+    p_roles: person.roles, p_location_ids: person.assignedLocationIds,
+  });
   if (error) throw error;
+  return String(data);
+}
 
-  if (person.email && person.roles.length > 0) {
-    const { error: accessError } = await client.rpc('set_person_access', {
-      p_person_id: data.id,
-      p_email: person.email,
-      p_roles: person.roles,
-      p_location_ids: person.assignedLocationIds,
-    });
-    if (accessError) throw accessError;
-  }
-
-  return data.id;
+export async function createPerson(person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
+  return savePerson(person, null);
 }
 
 export async function updatePerson(person: Person): Promise<void> {
-  const client = requireSupabase();
-  const { error } = await client
-    .from('people')
-    .update({
-      name: person.name,
-      email: person.email || null,
-      phone: person.phone || null,
-      avatar_url: person.avatar ?? null,
-      status: person.status,
-      availability_note: person.availabilityNote ?? null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', person.id)
-    .eq('organization_id', person.organizationId);
-  if (error) throw error;
-
-  if (person.email && person.roles.length > 0) {
-    const { error: accessError } = await client.rpc('set_person_access', {
-      p_person_id: person.id,
-      p_email: person.email,
-      p_roles: person.roles,
-      p_location_ids: person.assignedLocationIds,
-    });
-    if (accessError) throw accessError;
-  }
+  await savePerson(person, person.id);
 }
 
 export async function createInventoryCategory(

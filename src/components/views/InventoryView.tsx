@@ -1,3 +1,5 @@
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -26,10 +28,9 @@ import {
   InventoryCategory,
 } from '../../types';
 import { InventoryService } from '../../services/inventoryService';
-import { hasCapabilityWithLocation } from '../../services/permissionService';
 
 export const InventoryView: React.FC = () => {
-  const {
+  const { organization,
     inventoryCategories,
     inventoryItems,
     stockLocations,
@@ -46,6 +47,8 @@ export const InventoryView: React.FC = () => {
     recordStockMovement,
     updateLocationInventorySetting,
   } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   // Active Sub-tab
   const [activeTab, setActiveTab] = useState<'overview' | 'locations' | 'movements' | 'settings'>('overview');
@@ -204,7 +207,7 @@ export const InventoryView: React.FC = () => {
   };
 
   // Submit Stock Movement
-  const handleSubmitMovement = async (e: React.FormEvent) => {
+  const handleSubmitMovement = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     setMovementError(null);
     setMovementSuccess(null);
@@ -217,7 +220,7 @@ export const InventoryView: React.FC = () => {
       return;
     }
 
-    const locId = currentLocationId || locations[0]?.id || 'loc-saigon';
+    const locId = currentLocationId || locations[0]?.id || '';
 
     const result = await recordStockMovement({
       locationId: locId,
@@ -243,14 +246,15 @@ export const InventoryView: React.FC = () => {
     } else {
       setMovementError(result.error || 'Thao tác thất bại.');
     }
-  };
+  });
 
   // Submit New Item
-  const handleCreateItem = async (e: React.FormEvent) => {
+  const handleCreateItem = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!newItemData.name || !newItemData.code) return;
 
     await addInventoryItem({
+      organizationId: organization.id,
       categoryId: newItemData.categoryId || inventoryCategories[0]?.id || 'cat-other',
       name: newItemData.name.trim(),
       code: newItemData.code.trim().toUpperCase(),
@@ -269,14 +273,15 @@ export const InventoryView: React.FC = () => {
       baseUnit: 'chai',
       minimumStock: 10,
     });
-  };
+  });
 
   // Submit New Category
-  const handleCreateCategory = async (e: React.FormEvent) => {
+  const handleCreateCategory = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!newCatData.name) return;
 
     await addInventoryCategory({
+      organizationId: organization.id,
       name: newCatData.name.trim(),
       description: newCatData.description.trim(),
       active: true,
@@ -284,14 +289,15 @@ export const InventoryView: React.FC = () => {
 
     setIsNewCategoryModalOpen(false);
     setNewCatData({ name: '', description: '' });
-  };
+  });
 
   // Submit New Stock Location
-  const handleCreateStockLocation = async (e: React.FormEvent) => {
+  const handleCreateStockLocation = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!newStockLocData.name || !newStockLocData.code) return;
 
     await addStockLocation({
+      organizationId: organization.id,
       locationId: newStockLocData.locationId,
       name: newStockLocData.name.trim(),
       code: newStockLocData.code.trim().toUpperCase(),
@@ -306,10 +312,11 @@ export const InventoryView: React.FC = () => {
       code: '',
       description: '',
     });
-  };
+  });
 
   return (
     <div className="space-y-6 pb-12">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs">
         <div className="flex items-center gap-3.5">
@@ -497,7 +504,7 @@ export const InventoryView: React.FC = () => {
                 <option value="out_of_stock">🚨 Hết hàng</option>
               </select>
 
-              {canManageItems && (
+              {hasCapability(currentUser, 'manageOrganization') && (
                 <button
                   onClick={() => setIsNewCategoryModalOpen(true)}
                   className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs rounded-lg transition-colors whitespace-nowrap cursor-pointer"
@@ -838,14 +845,17 @@ export const InventoryView: React.FC = () => {
                           <input
                             type="number"
                             min="0"
-                            value={minVal}
-                            onChange={async (e) => {
+                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageStockLocations', loc.id)} value={minVal}
+                            onChange={(e) => {
                               const val = Number(e.target.value);
+                              void runMutation(async () => {
                               await updateLocationInventorySetting({
+      organizationId: organization.id,
                                 locationId: loc.id,
                                 inventoryItemId: item.id,
                                 minimumStock: val,
                                 active: true,
+                              });
                               });
                             }}
                             className="w-16 px-2 py-0.5 text-center font-mono text-xs font-bold border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -879,11 +889,12 @@ export const InventoryView: React.FC = () => {
               </div>
               <div>
                 <h3 className="font-bold text-slate-900 text-lg">Ghi nhận Biến động kho</h3>
-                <p className="text-xs text-slate-500">Thao tác được thực hiện qua Firestore Transaction an toàn</p>
+                <p className="text-xs text-slate-500">Số dư được kiểm tra và cập nhật cùng giao dịch kho.</p>
               </div>
             </div>
 
             <form onSubmit={handleSubmitMovement} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
               {movementError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-medium">
                   {movementError}
@@ -935,8 +946,8 @@ export const InventoryView: React.FC = () => {
                   <option value="stock_out">📤 Xuất kho (Stock Out)</option>
                   <option value="consumption">🧹 Sử dụng buồng phòng / vận hành (Consumption)</option>
                   <option value="transfer">🔄 Chuyển kho nội bộ (Transfer)</option>
-                  <option value="adjustment_in">📈 Điều chỉnh tăng (Adjustment In)</option>
-                  <option value="adjustment_out">📉 Điều chỉnh giảm (Adjustment Out)</option>
+                  <option disabled={!hasCapabilityWithLocation(currentUser, 'adjustStock', currentLocationId || locations[0]?.id)} value="adjustment_in">📈 Điều chỉnh tăng (Adjustment In)</option>
+                  <option disabled={!hasCapabilityWithLocation(currentUser, 'adjustStock', currentLocationId || locations[0]?.id)} value="adjustment_out">📉 Điều chỉnh giảm (Adjustment Out)</option>
                   <option value="damaged">⚠️ Ghi nhận hư hỏng (Damaged)</option>
                   <option value="lost">🚨 Ghi nhận thất thoát (Lost)</option>
                 </select>
@@ -1032,8 +1043,7 @@ export const InventoryView: React.FC = () => {
                 </button>
 
                 <button
-                  type="submit"
-                  disabled={isSubmittingMovement}
+                  disabled={mutationPending || isSubmittingMovement} type="submit"
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium text-sm rounded-xl transition-colors cursor-pointer shadow-2xs"
                 >
                   {isSubmittingMovement ? 'Đang xử lý...' : 'Xác nhận giao dịch'}
@@ -1058,6 +1068,7 @@ export const InventoryView: React.FC = () => {
             <h3 className="font-bold text-slate-900 text-lg mb-4">Đăng ký Vật tư Tiêu hao Mới</h3>
 
             <form onSubmit={handleCreateItem} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Tên vật tư <span className="text-rose-500">*</span></label>
                 <input
@@ -1145,7 +1156,7 @@ export const InventoryView: React.FC = () => {
                 </button>
 
                 <button
-                  type="submit"
+                  disabled={mutationPending} type="submit"
                   className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl transition-colors cursor-pointer shadow-2xs"
                 >
                   Lưu vật tư
@@ -1170,6 +1181,7 @@ export const InventoryView: React.FC = () => {
             <h3 className="font-bold text-slate-900 text-lg mb-4">Tạo Danh mục Vật tư Mới</h3>
 
             <form onSubmit={handleCreateCategory} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Tên danh mục <span className="text-rose-500">*</span></label>
                 <input
@@ -1203,7 +1215,7 @@ export const InventoryView: React.FC = () => {
                 </button>
 
                 <button
-                  type="submit"
+                  disabled={mutationPending} type="submit"
                   className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl transition-colors cursor-pointer shadow-2xs"
                 >
                   Tạo danh mục
@@ -1228,6 +1240,7 @@ export const InventoryView: React.FC = () => {
             <h3 className="font-bold text-slate-900 text-lg mb-4">Tạo Vị trí / Kho Lưu trữ Mới</h3>
 
             <form onSubmit={handleCreateStockLocation} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Cơ sở vật chất <span className="text-rose-500">*</span></label>
                 <select
@@ -1288,7 +1301,7 @@ export const InventoryView: React.FC = () => {
                 </button>
 
                 <button
-                  type="submit"
+                  disabled={mutationPending} type="submit"
                   className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl transition-colors cursor-pointer shadow-2xs"
                 >
                   Tạo vị trí kho

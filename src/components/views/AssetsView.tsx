@@ -1,3 +1,5 @@
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -16,7 +18,9 @@ import {
 import { Asset, AssetCondition } from '../../types';
 
 export const AssetsView: React.FC = () => {
-  const { assets, locations, spaces, currentLocationId, addAsset, updateAsset } = useApp();
+  const { organization, currentUser, assets, locations, spaces, currentLocationId, addAsset, updateAsset } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCondition, setFilterCondition] = useState<string>('all');
@@ -97,19 +101,19 @@ export const AssetsView: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!formData.name || !formData.code) return;
 
     if (editingAsset) {
-      updateAsset({
+      await updateAsset({
         ...editingAsset,
         ...formData,
         spaceId: formData.spaceId || undefined,
       });
     } else {
-      addAsset({
-        organizationId: 'org-nexus',
+      await addAsset({
+        organizationId: organization.id,
         locationId: formData.locationId,
         spaceId: formData.spaceId || undefined,
         code: formData.code,
@@ -125,10 +129,11 @@ export const AssetsView: React.FC = () => {
       });
     }
     setIsModalOpen(false);
-  };
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div>
@@ -138,7 +143,7 @@ export const AssetsView: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={handleOpenCreateModal}
+          disabled={mutationPending || !(locations.some(l => hasCapabilityWithLocation(currentUser, 'manageAssets', l.id)))} onClick={handleOpenCreateModal}
           className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" /> {vi.assets.addAsset}
@@ -219,7 +224,7 @@ export const AssetsView: React.FC = () => {
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                 <span>Giá trị: {formatCurrency(asset.purchasePrice || 0)}</span>
                 <button
-                  onClick={() => handleOpenEditModal(asset)}
+                  disabled={mutationPending || !(hasCapabilityWithLocation(currentUser, 'manageAssets', asset.locationId))} onClick={() => handleOpenEditModal(asset)}
                   className="text-xs text-indigo-600 font-semibold hover:underline flex items-center gap-1"
                 >
                   <Edit2 className="w-3 h-3" /> Chỉnh sửa
@@ -239,6 +244,7 @@ export const AssetsView: React.FC = () => {
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.assets.modal.location}</label>
@@ -357,7 +363,7 @@ export const AssetsView: React.FC = () => {
               {vi.common.cancel}
             </button>
             <button
-              type="submit"
+              disabled={mutationPending} type="submit"
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
             >
               {vi.common.save}

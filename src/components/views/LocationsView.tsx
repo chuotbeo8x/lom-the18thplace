@@ -1,3 +1,5 @@
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -21,7 +23,9 @@ import { Location } from '../../types';
 export const LocationsView: React.FC<{
   onOpenWorkspace: (locationId: string) => void;
 }> = ({ onOpenWorkspace }) => {
-  const { locations, spaces, people, addLocation, updateLocation } = useApp();
+  const { organization, currentUser, locations, spaces, people, addLocation, updateLocation } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -94,25 +98,27 @@ export const LocationsView: React.FC<{
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!formData.name || !formData.code) return;
 
     if (editingLocation) {
-      updateLocation({
+      await updateLocation({
         ...editingLocation,
         ...formData,
       });
     } else {
-      addLocation({
+      await addLocation({
+      organizationId: organization.id,
         ...formData,
       });
     }
     setIsModalOpen(false);
-  };
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div>
@@ -122,7 +128,7 @@ export const LocationsView: React.FC<{
           </p>
         </div>
         <button
-          onClick={handleOpenCreateModal}
+          disabled={mutationPending || !(hasCapability(currentUser, 'manageOrganization'))} onClick={handleOpenCreateModal}
           className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" /> {vi.locations.addLocation}
@@ -226,7 +232,7 @@ export const LocationsView: React.FC<{
               {/* Footer Actions */}
               <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
                 <button
-                  onClick={() => handleOpenEditModal(loc)}
+                  disabled={mutationPending || !(hasCapabilityWithLocation(currentUser, 'manageLocations', loc.id))} onClick={() => handleOpenEditModal(loc)}
                   className="px-2.5 py-1.5 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded-lg flex items-center gap-1 transition-colors"
                 >
                   <Edit2 className="w-3.5 h-3.5" /> Chỉnh sửa
@@ -252,6 +258,7 @@ export const LocationsView: React.FC<{
         maxWidth="2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.locations.modal.name}</label>
@@ -377,7 +384,7 @@ export const LocationsView: React.FC<{
               {vi.common.cancel}
             </button>
             <button
-              type="submit"
+              disabled={mutationPending} type="submit"
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
             >
               {editingLocation ? vi.common.save : vi.locations.addLocation}

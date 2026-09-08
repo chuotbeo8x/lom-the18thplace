@@ -116,6 +116,7 @@ export interface ChecklistItem {
 }
 
 export interface Task {
+  readonly systemKey?: string;
   id: string;
   organizationId: string;
   locationId: string;

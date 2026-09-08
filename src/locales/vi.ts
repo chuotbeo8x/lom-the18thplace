@@ -5,8 +5,6 @@ export const vi = {
     subtitle: 'Trụ sở Doanh nghiệp',
     allLocations: 'Tất cả cơ sở (Toàn hệ thống)',
     switchUser: 'Đổi tài khoản người dùng',
-    resetDemo: 'Khôi phục dữ liệu mẫu',
-    resetConfirm: 'Bạn có chắc chắn muốn khôi phục dữ liệu mẫu ban đầu? Mọi dữ liệu đã chỉnh sửa sẽ bị xóa.',
   },
 
   // Navigation Tabs

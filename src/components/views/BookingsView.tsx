@@ -1,3 +1,5 @@
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -28,7 +30,7 @@ import {
 } from '../../types';
 
 export const BookingsView: React.FC = () => {
-  const {
+  const { organization, currentUser,
     bookings,
     spaces,
     locations,
@@ -36,6 +38,8 @@ export const BookingsView: React.FC = () => {
     createBooking,
     updateBookingStatus,
   } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -56,8 +60,8 @@ export const BookingsView: React.FC = () => {
     endDateTime: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
     type: 'overnight' as BookingType,
     source: 'Truc tiep',
-    bookingStatus: 'confirmed' as BookingStatus,
-    paymentStatus: 'paid' as PaymentStatus,
+    bookingStatus: 'pending' as BookingStatus,
+    paymentStatus: 'unpaid' as PaymentStatus,
     baseAmount: 500,
     cleaningFee: 50,
     notes: '',
@@ -97,8 +101,8 @@ export const BookingsView: React.FC = () => {
       endDateTime: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
       type: 'overnight',
       source: 'Truc tiep',
-      bookingStatus: 'confirmed',
-      paymentStatus: 'paid',
+      bookingStatus: 'pending',
+      paymentStatus: 'unpaid',
       baseAmount: 500,
       cleaningFee: 50,
       notes: '',
@@ -117,7 +121,7 @@ export const BookingsView: React.FC = () => {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     setConflictError(null);
 
@@ -128,8 +132,8 @@ export const BookingsView: React.FC = () => {
 
     const totalAmount = Number(formData.baseAmount) + Number(formData.cleaningFee || 0);
 
-    const result = createBooking({
-      organizationId: 'org-nexus',
+    const result = await createBooking({
+      organizationId: organization.id,
       locationId: formData.locationId,
       spaceIds: formData.spaceIds,
       customer: {
@@ -153,7 +157,7 @@ export const BookingsView: React.FC = () => {
       },
       notes: formData.notes,
       specialRequests: formData.specialRequests,
-      createdBy: 'p-sarah',
+      createdBy: currentUser.id,
     });
 
     if (!result.success) {
@@ -161,19 +165,20 @@ export const BookingsView: React.FC = () => {
     } else {
       setIsModalOpen(false);
     }
-  };
+  });
 
-  const handleStatusChange = (bookingId: string, status: BookingStatus) => {
-    const res = updateBookingStatus(bookingId, status);
+  const handleStatusChange = (bookingId: string, status: BookingStatus) => runMutation(async () => {
+    const res = await updateBookingStatus(bookingId, status);
     if (!res.success) {
       alert(`Không thể cập nhật trạng thái: ${res.error}`);
     } else if (res.warnings && res.warnings.length > 0) {
       alert(`Lưu ý: ${res.warnings.join('; ')}`);
     }
-  };
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div>
@@ -183,7 +188,7 @@ export const BookingsView: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={handleOpenCreateModal}
+          disabled={mutationPending || !(locations.some(l => hasCapabilityWithLocation(currentUser, 'manageBookings', l.id)))} onClick={handleOpenCreateModal}
           className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" /> {vi.bookings.newBooking}
@@ -292,9 +297,12 @@ export const BookingsView: React.FC = () => {
                         <Badge status={bk.paymentStatus} size="sm" />
                       </td>
                       <td className="py-3 px-4 text-right space-x-1">
+                        {bk.bookingStatus === 'pending' && (
+                          <button disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'confirmed')} className="text-xs font-semibold text-indigo-600">Xác nhận</button>
+                        )}
                         {bk.bookingStatus === 'confirmed' && (
                           <button
-                            onClick={() => handleStatusChange(bk.id, 'checked_in')}
+                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'checked_in')}
                             className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-semibold text-[11px]"
                           >
                             {vi.today.checkInAction}
@@ -302,15 +310,15 @@ export const BookingsView: React.FC = () => {
                         )}
                         {bk.bookingStatus === 'checked_in' && (
                           <button
-                            onClick={() => handleStatusChange(bk.id, 'checked_out')}
+                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'checked_out')}
                             className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded font-semibold text-[11px]"
                           >
                             {vi.today.checkOutAction}
                           </button>
                         )}
-                        {bk.bookingStatus !== 'cancelled' && bk.bookingStatus !== 'checked_out' && (
+                        {['draft','inquiry','pending','confirmed'].includes(bk.bookingStatus) && (
                           <button
-                            onClick={() => handleStatusChange(bk.id, 'cancelled')}
+                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'cancelled')}
                             className="px-2 py-1 bg-slate-100 hover:bg-rose-100 text-rose-700 rounded text-[11px]"
                           >
                             Hủy
@@ -335,6 +343,7 @@ export const BookingsView: React.FC = () => {
         maxWidth="2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           {conflictError && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
@@ -508,7 +517,7 @@ export const BookingsView: React.FC = () => {
               {vi.common.cancel}
             </button>
             <button
-              type="submit"
+              disabled={mutationPending} type="submit"
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
             >
               Xác nhận tạo đặt chỗ
