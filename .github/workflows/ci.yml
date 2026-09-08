@@ -6,7 +6,7 @@ on:
 
 jobs:
   validate:
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows, X64, the18thplace]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
