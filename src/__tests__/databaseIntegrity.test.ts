@@ -48,6 +48,16 @@ beforeEach(async () => { await db.exec('begin'); await asUser(1); });
 afterEach(async () => { await db.exec('rollback'); });
 
 describe('Post-merge database integrity', () => {
+  it('returns a newly inserted location to its authorized owner', async () => {
+    const created = await rows(`insert into public.locations(organization_id,name,code) values(${q(11)},'New location','new-location') returning id,organization_id`);
+    expect(created).toHaveLength(1);
+    expect(created[0].organization_id).toBe(id(11));
+  });
+  it('does not let staff create locations or read unassigned locations', async () => {
+    await asUser(2);
+    expect((await rows(`select id from public.locations where id=${q(22)}`))).toHaveLength(0);
+    await expect(db.exec(`insert into public.locations(organization_id,name,code) values(${q(11)},'Forbidden','forbidden') returning id`)).rejects.toThrow();
+  });
   it('rejects NaN stock quantities without poisoning balances or history', async () => {
     await move('stock_in', null, 81, 10);
     await db.exec('savepoint invalid_quantity');
