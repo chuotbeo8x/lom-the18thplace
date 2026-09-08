@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: [self-hosted, Windows, X64, the18thplace]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reuse or install Bun
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $installRoot = Join-Path $env:RUNNER_TOOL_CACHE 'lom-bun'
+          $bunDir = Join-Path $installRoot 'bun-windows-x64'
+          $bunExe = Join-Path $bunDir 'bun.exe'
+          $packageCache = Join-Path $env:RUNNER_TOOL_CACHE 'lom-bun-package-cache'
+
+          if (-not (Test-Path $bunExe)) {
+            New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
+            $zipPath = Join-Path $env:RUNNER_TEMP 'bun-windows-x64.zip'
+            Invoke-WebRequest -Uri 'https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip' -OutFile $zipPath
+            Expand-Archive -Path $zipPath -DestinationPath $installRoot -Force
+          }
+
+          if (-not (Test-Path $bunExe)) {
+            throw "bun.exe was not found at $bunExe"
+          }
+
+          New-Item -ItemType Directory -Force -Path $packageCache | Out-Null
+          $bunDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "BUN_INSTALL_CACHE_DIR=$packageCache" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & $bunExe --version
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Test
+        run: bun test
+
+      - name: Build
+        run: bun run build
+        env:
+          VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW

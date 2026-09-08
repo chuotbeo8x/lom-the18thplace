@@ -83,7 +83,7 @@ export interface Booking {
   spaceIds: string[];
   customer: CustomerGuest;
   guestCount: number;
-  startDateTime: string; // ISO date or string YYYY-MM-DDTHH:mm
+  startDateTime: string;
   endDateTime: string;
   type: BookingType;
   source: string;
@@ -127,7 +127,7 @@ export interface Task {
   description: string;
   type: TaskType;
   priority: TaskPriority;
-  assignedTo?: string; // Person ID
+  assignedTo?: string;
   dueAt: string;
   status: TaskStatus;
   checklist: ChecklistItem[];
@@ -217,8 +217,8 @@ export interface MaintenanceIssue {
   locationId: string;
   spaceId?: string;
   assetId?: string;
-  reportedBy: string; // Person ID or name
-  assignedTo?: string; // Person ID
+  reportedBy: string;
+  assignedTo?: string;
   severity: IssueSeverity;
   description: string;
   images?: string[];
@@ -253,8 +253,8 @@ export interface Organization {
 }
 
 export interface OrganizationMembership {
-  id: string; // ${userId}_${organizationId}
-  userId: string; // Firebase Auth UID or persona ID
+  id: string;
+  userId: string; // Supabase Auth user ID
   organizationId: string;
   personId: string;
   roles: PersonRole[];
@@ -264,23 +264,6 @@ export interface OrganizationMembership {
   createdAt: string;
   updatedAt: string;
 }
-
-export interface SpaceReservationInterval {
-  bookingId: string;
-  startDateTime: string;
-  endDateTime: string;
-  status: BookingStatus;
-}
-
-export interface SpaceLock {
-  spaceId: string;
-  organizationId: string;
-  locationId: string;
-  intervals: SpaceReservationInterval[];
-  updatedAt: string;
-}
-
-// --- INVENTORY DOMAIN MODELS (v1.1-M1) ---
 
 export interface InventoryCategory {
   id: string;
@@ -300,7 +283,7 @@ export interface InventoryItem {
   code: string;
   description?: string;
   baseUnit: string;
-  minimumStock: number; // Organization level default minimum
+  minimumStock: number;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -320,7 +303,7 @@ export interface StockLocation {
 }
 
 export interface LocationInventorySetting {
-  id: string; // ${locationId}_${inventoryItemId}
+  id: string;
   organizationId: string;
   locationId: string;
   inventoryItemId: string;
@@ -330,7 +313,7 @@ export interface LocationInventorySetting {
 }
 
 export interface StockBalance {
-  id: string; // ${inventoryItemId}_${stockLocationId}
+  id: string;
   organizationId: string;
   locationId: string;
   inventoryItemId: string;
@@ -363,7 +346,7 @@ export interface StockMovement {
   note?: string;
   referenceType?: 'booking' | 'task' | 'space' | 'issue' | 'manual';
   referenceId?: string;
-  performedBy: string; // Person ID or name
+  performedBy: string;
   createdAt: string;
 }
 
@@ -375,4 +358,3 @@ export interface ItemStockSummary {
   minimumStock: number;
   status: LowStockStatus;
 }
-

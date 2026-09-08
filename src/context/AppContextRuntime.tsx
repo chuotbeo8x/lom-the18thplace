@@ -1,0 +1,81 @@
+import React, { createContext, useContext } from 'react';
+import type {
+  ActivityLog,
+  Asset,
+  Booking,
+  BookingStatus,
+  InventoryCategory,
+  InventoryItem,
+  IssueStatus,
+  Location,
+  LocationInventorySetting,
+  MaintenanceIssue,
+  Organization,
+  PaymentStatus,
+  Person,
+  Space,
+  SpaceHousekeepingStatus,
+  SpaceOccupancyStatus,
+  SpaceOperationalStatus,
+  StockBalance,
+  StockLocation,
+  StockMovement,
+  Task,
+} from '../types';
+import type { RecordStockMovementParams } from '../repositories/types';
+
+export interface AppContextType {
+  organization: Organization;
+  locations: Location[];
+  spaces: Space[];
+  bookings: Booking[];
+  tasks: Task[];
+  people: Person[];
+  assets: Asset[];
+  maintenanceIssues: MaintenanceIssue[];
+  activityLogs: ActivityLog[];
+  inventoryCategories: InventoryCategory[];
+  inventoryItems: InventoryItem[];
+  stockLocations: StockLocation[];
+  stockBalances: StockBalance[];
+  stockMovements: StockMovement[];
+  locationInventorySettings: LocationInventorySetting[];
+  currentLocationId: string | null;
+  currentUser: Person;
+  activeLocation: Location | null;
+  setCurrentLocationId: (id: string | null) => void;
+  addLocation: (location: Omit<Location, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateLocation: (location: Location) => Promise<void>;
+  addSpace: (space: Omit<Space, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateSpace: (space: Space) => Promise<void>;
+  updateSpaceStatuses: (spaceId: string, operational?: SpaceOperationalStatus, occupancy?: SpaceOccupancyStatus, housekeeping?: SpaceHousekeepingStatus) => Promise<void>;
+  createBooking: (bookingData: Omit<Booking, 'id' | 'createdAt' | 'updatedAt'>) => Promise<{ success: boolean; error?: string; booking?: Booking }>;
+  updateBooking: (booking: Booking) => Promise<{ success: boolean; error?: string }>;
+  updateBookingStatus: (bookingId: string, newStatus: BookingStatus, paymentStatus?: PaymentStatus) => Promise<{ success: boolean; warnings?: string[]; error?: string }>;
+  addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateTask: (task: Task) => Promise<void>;
+  toggleChecklistItem: (taskId: string, checklistItemId: string) => Promise<void>;
+  completeTask: (taskId: string, note?: string) => Promise<void>;
+  addIssue: (issue: Omit<MaintenanceIssue, 'id' | 'reportedAt'>) => Promise<void>;
+  updateIssueStatus: (issueId: string, status: IssueStatus, resolution?: string) => Promise<void>;
+  addAsset: (asset: Omit<Asset, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateAsset: (asset: Asset) => Promise<void>;
+  addPerson: (person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updatePerson: (person: Person) => Promise<void>;
+  addInventoryCategory: (category: Omit<InventoryCategory, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  addInventoryItem: (item: Omit<InventoryItem, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateInventoryItem: (item: InventoryItem) => Promise<void>;
+  addStockLocation: (stockLoc: Omit<StockLocation, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateStockLocation: (stockLoc: StockLocation) => Promise<void>;
+  recordStockMovement: (params: Omit<RecordStockMovementParams, 'organizationId' | 'performedBy' | 'actorName'>) => Promise<{ success: boolean; error?: string }>;
+  updateLocationInventorySetting: (setting: Omit<LocationInventorySetting, 'id' | 'updatedAt'>) => Promise<void>;
+  logActivity: (entityType: ActivityLog['entityType'], entityId: string, action: string, description: string, locationId?: string) => Promise<void>;
+}
+
+export const AppRuntimeContext = createContext<AppContextType | undefined>(undefined);
+
+export const useApp = () => {
+  const context = useContext(AppRuntimeContext);
+  if (!context) throw new Error('useApp must be used within SupabaseAppProvider');
+  return context;
+};

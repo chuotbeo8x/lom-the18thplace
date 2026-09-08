@@ -1,0 +1,17 @@
+alter publication supabase_realtime add table public.organizations;
+alter publication supabase_realtime add table public.organization_memberships;
+alter publication supabase_realtime add table public.membership_locations;
+alter publication supabase_realtime add table public.locations;
+alter publication supabase_realtime add table public.spaces;
+alter publication supabase_realtime add table public.people;
+alter publication supabase_realtime add table public.tasks;
+alter publication supabase_realtime add table public.task_checklist_items;
+alter publication supabase_realtime add table public.assets;
+alter publication supabase_realtime add table public.maintenance_issues;
+alter publication supabase_realtime add table public.inventory_categories;
+alter publication supabase_realtime add table public.inventory_items;
+alter publication supabase_realtime add table public.stock_locations;
+alter publication supabase_realtime add table public.location_inventory_settings;
+alter publication supabase_realtime add table public.stock_balances;
+alter publication supabase_realtime add table public.stock_movements;
+alter publication supabase_realtime add table public.activity_logs;

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import { useApp } from './context/AppContext';
+import { SupabaseAppProvider } from './context/SupabaseAppProvider';
 import { AppShell } from './components/layout/AppShell';
 import { TodayView } from './components/views/TodayView';
 import { LocationsView } from './components/views/LocationsView';
@@ -16,7 +17,7 @@ import { LocationOverview } from './components/views/LocationOverview';
 
 function MainRouter() {
   const [currentTab, setCurrentTab] = useState<string>('today');
-  const { currentLocationId, setCurrentLocationId } = useApp();
+  const { setCurrentLocationId } = useApp();
 
   const handleOpenWorkspace = (locId: string) => {
     setCurrentLocationId(locId);
@@ -71,8 +72,8 @@ function MainRouter() {
 
 export default function App() {
   return (
-    <AppProvider>
+    <SupabaseAppProvider>
       <MainRouter />
-    </AppProvider>
+    </SupabaseAppProvider>
   );
 }
