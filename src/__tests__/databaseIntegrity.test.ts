@@ -48,6 +48,30 @@ beforeEach(async () => { await db.exec('begin'); await asUser(1); });
 afterEach(async () => { await db.exec('rollback'); });
 
 describe('Post-merge database integrity', () => {
+  it('rejects NaN stock quantities without poisoning balances or history', async () => {
+    await move('stock_in', null, 81, 10);
+    await db.exec('savepoint invalid_quantity');
+    await expect(db.exec(`select public.record_stock_movement(${q(21)},${q(51)},'stock_in','NaN'::numeric,'unit',null,${q(81)})`)).rejects.toThrow();
+    await db.exec('rollback to invalid_quantity');
+    expect(Number((await rows('select quantity from public.stock_balances'))[0].quantity)).toBe(10);
+    expect((await rows('select * from public.stock_movements')).length).toBe(1);
+  });
+  it.each(['base_amount', 'cleaning_fee', 'tax_amount', 'discount_amount', 'total_amount', 'deposit_amount'])('rejects NaN booking %s through the trusted create RPC', async (field) => {
+    await db.exec('savepoint invalid_price');
+    await expect(db.exec(`select public.create_booking_with_spaces(${q(21)},array[${q(31)}::uuid],'Guest','2030-01-01','2030-01-02',p_${field}=>'NaN'::numeric)`)).rejects.toThrow();
+    await db.exec('rollback to invalid_price');
+    expect((await rows('select * from public.bookings')).length).toBe(0);
+    expect((await rows('select * from public.space_reservations')).length).toBe(0);
+  });
+  it('rejects NaN minimum stock through authorized catalog CRUD', async () => {
+    await expect(db.exec(`update public.inventory_items set minimum_stock='NaN' where id=${q(51)}`)).rejects.toThrow(/inventory_items_finite_minimum/);
+  });
+  it('rejects NaN location stock thresholds through authorized CRUD', async () => {
+    await expect(db.exec(`insert into public.location_inventory_settings(location_id,inventory_item_id,minimum_stock) values(${q(21)},${q(51)},'NaN')`)).rejects.toThrow(/location_inventory_settings_finite_minimum/);
+  });
+  it('rejects NaN asset value through authorized CRUD', async () => {
+    await expect(db.exec(`insert into public.assets(location_id,code,name,category,purchase_price) values(${q(21)},'asset','Asset','Other','NaN')`)).rejects.toThrow(/assets_finite_purchase_price/);
+  });
   it('keeps overlap protection on booking updates and rolls back failed replacements', async () => {
     await booking(); const b=await booking(32);
     await db.exec('savepoint conflict');
