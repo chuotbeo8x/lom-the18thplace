@@ -29,25 +29,34 @@ export const StatCard: React.FC<StatCardProps> = ({
     slate: 'bg-slate-50 text-slate-600 border-slate-200',
   };
 
-  return (
-    <div
-      onClick={onClick}
-      className={`p-4 rounded-xl border bg-white shadow-xs transition-all ${
-        onClick ? 'cursor-pointer hover:border-slate-300 hover:shadow-md' : ''
-      } ${active ? 'ring-2 ring-indigo-500 border-indigo-500' : 'border-slate-200'}`}
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">{title}</span>
+  const className = `min-w-0 rounded-xl border bg-white p-4 text-left shadow-xs transition-all ${
+    onClick ? 'w-full cursor-pointer hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2' : ''
+  } ${active ? 'ring-2 ring-indigo-500 border-indigo-500' : 'border-slate-200'}`;
+
+  const content = (
+    <>
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <span className="min-w-0 break-words text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</span>
         {Icon && (
-          <div className={`p-2 rounded-lg border ${colorMap[color]}`}>
+          <div className={`shrink-0 p-2 rounded-lg border ${colorMap[color]}`}>
             <Icon className="w-4 h-4" />
           </div>
         )}
       </div>
-      <div className="mt-2 flex items-baseline gap-2">
+      <div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-2">
         <span className="text-2xl font-bold text-slate-900 tracking-tight">{value}</span>
-        {subtitle && <span className="text-xs text-slate-500">{subtitle}</span>}
+        {subtitle && <span className="min-w-0 break-words text-xs text-slate-500">{subtitle}</span>}
       </div>
-    </div>
+    </>
   );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={className}>
+        {content}
+      </button>
+    );
+  }
+
+  return <div className={className}>{content}</div>;
 };

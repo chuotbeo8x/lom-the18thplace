@@ -116,57 +116,57 @@ export const TodayView: React.FC<{
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
+      {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
       {/* Top Banner / Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.today.title}</h1>
-            <span className="bg-indigo-50 text-indigo-700 text-xs font-semibold px-2.5 py-0.5 rounded-full border border-indigo-100">
+      <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">{vi.today.title}</h1>
+            <span className="rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
               Trực tiếp (Thời gian thực)
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="mt-1 break-words text-xs text-slate-500">
             {formatDate(new Date())} • {currentLocationId ? locations.find((l) => l.id === currentLocationId)?.name : vi.app.allLocations}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:flex sm:w-auto sm:items-center">
           <button
             onClick={() => onNavigate(currentLocationId ? 'loc_bookings' : 'bookings')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto"
           >
-            <Plus className="w-4 h-4" /> {vi.today.quickBooking}
+            <Plus className="h-4 w-4" /> {vi.today.quickBooking}
           </button>
           <button
             onClick={() => onNavigate(currentLocationId ? 'loc_tasks' : 'tasks')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto"
           >
-            <Plus className="w-4 h-4" /> {vi.tasks.createTask}
+            <Plus className="h-4 w-4" /> {vi.tasks.createTask}
           </button>
         </div>
       </div>
 
       {/* Critical Operational Attention Bar */}
       {(overdueTasks.length > 0 || criticalIssues.length > 0 || dirtySpaces.length > 0) && (
-        <div className="bg-rose-50/80 border border-rose-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="p-2 bg-rose-100 text-rose-700 rounded-lg shrink-0">
-              <ShieldAlert className="w-5 h-5" />
+        <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50/80 p-4 md:flex-row md:items-center">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="shrink-0 rounded-lg bg-rose-100 p-2 text-rose-700">
+              <ShieldAlert className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-rose-900">Cảnh báo vận hành cần xử lý ngay</h3>
-              <p className="text-xs text-rose-700 mt-0.5">
+              <p className="mt-0.5 break-words text-xs text-rose-700">
                 {overdueTasks.length} nhiệm vụ trễ hạn • {criticalIssues.length} sự cố bảo trì nghiêm trọng •{' '}
                 {dirtySpaces.length} không gian chưa vệ sinh
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 self-end md:self-auto">
+          <div className="w-full md:w-auto">
             {overdueTasks.length > 0 && (
               <button
                 onClick={() => onNavigate(currentLocationId ? 'loc_tasks' : 'tasks')}
-                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-medium transition-colors"
+                className="min-h-11 w-full rounded-lg bg-rose-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-rose-700 md:w-auto"
               >
                 Xử lý nhiệm vụ quá hạn ({overdueTasks.length})
               </button>
@@ -176,7 +176,7 @@ export const TodayView: React.FC<{
       )}
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard
           title={vi.today.arrivalsToday}
           value={todayArrivals.length}
@@ -220,30 +220,30 @@ export const TodayView: React.FC<{
       </div>
 
       {/* Main Grid: Arrivals & Departures + Space Readiness */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Arrivals & Departures Box */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base font-semibold text-slate-900">Lượt Nhận phòng & Trả phòng hôm nay</h2>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+          <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
+            <div className="flex min-w-0 items-start gap-2">
+              <Calendar className="mt-px h-5 w-5 shrink-0 text-indigo-600" />
+              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">Lượt Nhận phòng & Trả phòng hôm nay</h2>
             </div>
             <button
               onClick={() => onNavigate(currentLocationId ? 'loc_bookings' : 'bookings')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+              className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              {vi.common.viewAll} <ArrowRight className="w-3.5 h-3.5" />
+              {vi.common.viewAll} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           <div className="space-y-4">
             {/* Arrivals */}
             <div>
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">
                 {vi.today.arrivalsToday} ({todayArrivals.length})
               </span>
               {todayArrivals.length === 0 ? (
-                <div className="p-3 bg-slate-50 rounded-lg text-xs text-slate-500 text-center">
+                <div className="rounded-lg bg-slate-50 p-3 text-center text-xs text-slate-500">
                   Không có lượt nhận phòng dự kiến hôm nay.
                 </div>
               ) : (
@@ -256,30 +256,30 @@ export const TodayView: React.FC<{
                     return (
                       <div
                         key={bk.id}
-                        className="p-3 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/50 flex items-center justify-between gap-3"
+                        className="flex flex-col items-stretch gap-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3 hover:border-slate-300 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-900 text-sm truncate">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="min-w-0 break-words text-sm font-semibold text-slate-900">
                               {bk.customer.name}
                             </span>
                             <Badge status={bk.bookingStatus} size="sm" />
                             {isDirty && (
-                              <span className="text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded border border-rose-200">
+                              <span className="rounded border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
                                 PHÒNG CHƯA DỌN
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-500 mt-0.5 truncate">
+                          <p className="mt-0.5 break-words text-xs text-slate-500">
                             {assignedSpaces.map((s) => s.name).join(', ') || 'Chưa gán phòng'} • {loc?.name}
                           </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p className="mt-0.5 text-[11px] text-slate-400">
                             Giờ dự kiến: {new Date(bk.startDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {bk.guestCount} khách
                           </p>
                         </div>
                         <button
                           disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleCheckInSubmit(bk)}
-                          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shrink-0 shadow-2xs transition-colors"
+                          className="min-h-11 w-full shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 min-[430px]:w-auto"
                         >
                           {vi.today.checkInAction}
                         </button>
@@ -292,11 +292,11 @@ export const TodayView: React.FC<{
 
             {/* Departures */}
             <div>
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">
                 {vi.today.departuresToday} ({todayDepartures.length})
               </span>
               {todayDepartures.length === 0 ? (
-                <div className="p-3 bg-slate-50 rounded-lg text-xs text-slate-500 text-center">
+                <div className="rounded-lg bg-slate-50 p-3 text-center text-xs text-slate-500">
                   Không có khách trả phòng trong ngày hôm nay.
                 </div>
               ) : (
@@ -306,25 +306,25 @@ export const TodayView: React.FC<{
                     return (
                       <div
                         key={bk.id}
-                        className="p-3 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/50 flex items-center justify-between gap-3"
+                        className="flex flex-col items-stretch gap-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3 hover:border-slate-300 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-900 text-sm truncate">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="min-w-0 break-words text-sm font-semibold text-slate-900">
                               {bk.customer.name}
                             </span>
                             <Badge status={bk.bookingStatus} size="sm" />
                           </div>
-                          <p className="text-xs text-slate-500 mt-0.5 truncate">
+                          <p className="mt-0.5 break-words text-xs text-slate-500">
                             {assignedSpaces.map((s) => s.name).join(', ')}
                           </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p className="mt-0.5 text-[11px] text-slate-400">
                             Hạn trả phòng: {new Date(bk.endDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
                         <button
                           disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleCheckOutSubmit(bk)}
-                          className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shrink-0 shadow-2xs transition-colors"
+                          className="min-h-11 w-full shrink-0 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-amber-700 min-[430px]:w-auto"
                         >
                           {vi.today.checkOutAction}
                         </button>
@@ -338,34 +338,34 @@ export const TodayView: React.FC<{
         </div>
 
         {/* Space Readiness & Housekeeping Matrix */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base font-semibold text-slate-900">{vi.today.housekeepingAlerts}</h2>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+          <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
+            <div className="flex min-w-0 items-start gap-2">
+              <Sparkles className="mt-px h-5 w-5 shrink-0 text-indigo-600" />
+              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.today.housekeepingAlerts}</h2>
             </div>
             <button
               onClick={() => onNavigate(currentLocationId ? 'loc_spaces' : 'spaces')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+              className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              Tất cả không gian <ArrowRight className="w-3.5 h-3.5" />
+              Tất cả không gian <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
+          <div className="grid max-h-[380px] grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
             {scopeSpaces.map((space) => {
               const loc = locations.find((l) => l.id === space.locationId);
               return (
                 <div
                   key={space.id}
-                  className="p-3 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-all space-y-2"
+                  className="min-w-0 space-y-2 rounded-lg border border-slate-200 bg-white p-3 transition-all hover:border-slate-300"
                 >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h4 className="font-semibold text-slate-900 text-xs">{space.name}</h4>
-                      <p className="text-[11px] text-slate-400 truncate">{loc?.name}</p>
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="break-words text-xs font-semibold text-slate-900">{space.name}</h4>
+                      <p className="break-words text-[11px] text-slate-400">{loc?.name}</p>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-400">{space.code}</span>
+                    <span className="max-w-[40%] shrink-0 break-all text-right font-mono text-[10px] text-slate-400">{space.code}</span>
                   </div>
 
                   <div className="flex flex-wrap gap-1">
@@ -381,42 +381,42 @@ export const TodayView: React.FC<{
       </div>
 
       {/* Tasks & Maintenance Issues Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Today Tasks */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base font-semibold text-slate-900">Nhiệm vụ hôm nay ({todayDueTasks.length})</h2>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+          <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
+            <div className="flex min-w-0 items-start gap-2">
+              <Clock className="mt-px h-5 w-5 shrink-0 text-indigo-600" />
+              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">Nhiệm vụ hôm nay ({todayDueTasks.length})</h2>
             </div>
             <button
               onClick={() => onNavigate(currentLocationId ? 'loc_tasks' : 'tasks')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+              className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              Bảng công việc <ArrowRight className="w-3.5 h-3.5" />
+              Bảng công việc <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           <div className="space-y-3">
             {todayDueTasks.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">Không có nhiệm vụ nào cần làm hôm nay.</p>
+              <p className="py-4 text-center text-xs text-slate-500">Không có nhiệm vụ nào cần làm hôm nay.</p>
             ) : (
               todayDueTasks.slice(0, 5).map((task) => {
                 const isOverdue = new Date(task.dueAt).getTime() < Date.now();
                 return (
                   <div
                     key={task.id}
-                    className={`p-3 rounded-lg border ${
+                    className={`rounded-lg border p-3 ${
                       isOverdue ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200 bg-white'
-                    } flex items-start justify-between gap-3`}
+                    } flex flex-col items-stretch gap-3 min-[430px]:flex-row min-[430px]:items-start min-[430px]:justify-between`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-900 text-xs truncate">{task.title}</span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="min-w-0 break-words text-xs font-semibold text-slate-900">{task.title}</span>
                         <Badge status={task.priority} size="sm" />
                         <Badge status={task.status} size="sm" />
                       </div>
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-1">{task.description}</p>
+                      <p className="mt-1 break-words text-xs text-slate-500">{task.description}</p>
 
                       {/* Checklist Quick Progress */}
                       {task.checklist && task.checklist.length > 0 && (
@@ -424,15 +424,15 @@ export const TodayView: React.FC<{
                           {task.checklist.map((chk) => (
                             <label
                               key={chk.id}
-                              className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer hover:text-slate-900"
+                              className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded px-1 text-[11px] text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                             >
                               <input
                                 type="checkbox"
                                 checked={chk.completed}
                                 onChange={() => toggleChecklistItem(task.id, chk.id)}
-                                className="rounded text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                                className="h-4 w-4 shrink-0 rounded text-indigo-600 focus:ring-indigo-500"
                               />
-                              <span className={chk.completed ? 'line-through text-slate-400' : ''}>
+                              <span className={`min-w-0 break-words ${chk.completed ? 'line-through text-slate-400' : ''}`}>
                                 {chk.text}
                               </span>
                             </label>
@@ -443,7 +443,7 @@ export const TodayView: React.FC<{
 
                     <button
                       onClick={() => setSelectedTaskForDetail(task)}
-                      className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold shrink-0"
+                      className="min-h-11 w-full shrink-0 rounded bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 min-[430px]:w-auto"
                     >
                       {vi.tasks.complete}
                     </button>
@@ -455,37 +455,37 @@ export const TodayView: React.FC<{
         </div>
 
         {/* Maintenance Issues */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2">
-              <Wrench className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base font-semibold text-slate-900">{vi.today.openMaintenance} ({scopeIssues.length})</h2>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+          <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
+            <div className="flex min-w-0 items-start gap-2">
+              <Wrench className="mt-px h-5 w-5 shrink-0 text-indigo-600" />
+              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.today.openMaintenance} ({scopeIssues.length})</h2>
             </div>
             <button
               onClick={() => onNavigate(currentLocationId ? 'loc_maintenance' : 'maintenance')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+              className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              {vi.common.viewAll} <ArrowRight className="w-3.5 h-3.5" />
+              {vi.common.viewAll} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           <div className="space-y-3">
             {scopeIssues.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">Không có sự cố bảo trì nào.</p>
+              <p className="py-4 text-center text-xs text-slate-500">Không có sự cố bảo trì nào.</p>
             ) : (
               scopeIssues.map((iss) => (
                 <div
                   key={iss.id}
-                  className="p-3 rounded-lg border border-slate-200 bg-white hover:border-slate-300 space-y-2"
+                  className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 hover:border-slate-300"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-900 text-xs">{iss.id}</span>
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <span className="min-w-0 break-all text-xs font-semibold text-slate-900">{iss.id}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Badge status={iss.severity} size="sm" />
                       <Badge status={iss.status} size="sm" />
                     </div>
                   </div>
-                  <p className="text-xs text-slate-700">{iss.description}</p>
+                  <p className="break-words text-xs text-slate-700">{iss.description}</p>
                   <p className="text-[11px] text-slate-400">
                     Báo cáo ngày {formatDate(iss.reportedAt)}
                   </p>
@@ -506,19 +506,19 @@ export const TodayView: React.FC<{
         >
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.completionNote}</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.tasks.completionNote}</label>
               <textarea
                 rows={3}
                 value={taskCompletionNote}
                 onChange={(e) => setTaskCompletionNote(e.target.value)}
                 placeholder="Ví dụ: Đã kiểm tra không gian, thay ga giường, tất cả thiết bị hoạt động tốt."
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end">
               <button
                 onClick={() => setSelectedTaskForDetail(null)}
-                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 min-[430px]:w-auto"
               >
                 {vi.common.cancel}
               </button>
@@ -528,7 +528,7 @@ export const TodayView: React.FC<{
                   setSelectedTaskForDetail(null);
                   setTaskCompletionNote('');
                 })}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
+                className="min-h-11 w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 min-[430px]:w-auto"
               >
                 {vi.tasks.finalize}
               </button>
@@ -539,4 +539,3 @@ export const TodayView: React.FC<{
     </div>
   );
 };
-
