@@ -40,7 +40,6 @@ export const BookingsView: React.FC = () => {
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
 
-
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterPayment, setFilterPayment] = useState<string>('all');
@@ -176,12 +175,14 @@ export const BookingsView: React.FC = () => {
     }
   });
 
+  const fieldClass = 'min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500';
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
-        <div>
+      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.bookings.title}</h1>
           <p className="text-xs text-slate-500 mt-1">
             {vi.bookings.subtitle} ({filteredBookings.length} đơn đặt)
@@ -189,31 +190,31 @@ export const BookingsView: React.FC = () => {
         </div>
         <button
           disabled={mutationPending || !(locations.some(l => hasCapabilityWithLocation(currentUser, 'manageBookings', l.id)))} onClick={handleOpenCreateModal}
-          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
+          className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto"
         >
           <Plus className="w-4 h-4" /> {vi.bookings.newBooking}
         </button>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" />
             <input
               type="text"
               placeholder={vi.bookings.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-slate-50/50"
+              className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
+              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">Tất cả trạng thái đặt chỗ</option>
               <option value="confirmed">Đã xác nhận</option>
@@ -226,7 +227,7 @@ export const BookingsView: React.FC = () => {
             <select
               value={filterPayment}
               onChange={(e) => setFilterPayment(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
+              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">Tất cả trạng thái thanh toán</option>
               <option value="paid">Đã thanh toán</option>
@@ -237,10 +238,10 @@ export const BookingsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Booking List Table / Cards */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+      {/* Booking List Table */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="overflow-x-auto overscroll-x-contain">
+          <table className="min-w-[980px] w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
                 <th className="py-3 px-4">{vi.bookings.table.id}</th>
@@ -267,17 +268,17 @@ export const BookingsView: React.FC = () => {
                   return (
                     <tr key={bk.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-slate-900">{bk.id}</td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-900">{bk.customer.name}</div>
-                        <div className="text-[11px] text-slate-400">
+                      <td className="py-3 px-4 max-w-56">
+                        <div className="font-semibold text-slate-900 break-words">{bk.customer.name}</div>
+                        <div className="text-[11px] text-slate-400 break-words">
                           {bk.customer.phone} • {bk.guestCount} {vi.today.guests}
                         </div>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="font-medium text-slate-800">
+                      <td className="py-3 px-4 max-w-64">
+                        <div className="font-medium text-slate-800 break-words">
                           {assignedSpaces.map((s) => s.name).join(', ') || 'Chưa gán không gian'}
                         </div>
-                        <div className="text-[11px] text-slate-400">{loc?.name}</div>
+                        <div className="text-[11px] text-slate-400 break-words">{loc?.name}</div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="text-slate-900 font-medium">
@@ -291,39 +292,41 @@ export const BookingsView: React.FC = () => {
                         <Badge status={bk.bookingStatus} />
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900">
+                        <div className="font-bold text-slate-900 whitespace-nowrap">
                           ${bk.pricing.totalAmount} {bk.pricing.currency}
                         </div>
                         <Badge status={bk.paymentStatus} size="sm" />
                       </td>
-                      <td className="py-3 px-4 text-right space-x-1">
-                        {bk.bookingStatus === 'pending' && (
-                          <button disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'confirmed')} className="text-xs font-semibold text-indigo-600">Xác nhận</button>
-                        )}
-                        {bk.bookingStatus === 'confirmed' && (
-                          <button
-                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'checked_in')}
-                            className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-semibold text-[11px]"
-                          >
-                            {vi.today.checkInAction}
-                          </button>
-                        )}
-                        {bk.bookingStatus === 'checked_in' && (
-                          <button
-                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'checked_out')}
-                            className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded font-semibold text-[11px]"
-                          >
-                            {vi.today.checkOutAction}
-                          </button>
-                        )}
-                        {['draft','inquiry','pending','confirmed'].includes(bk.bookingStatus) && (
-                          <button
-                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'cancelled')}
-                            className="px-2 py-1 bg-slate-100 hover:bg-rose-100 text-rose-700 rounded text-[11px]"
-                          >
-                            Hủy
-                          </button>
-                        )}
+                      <td className="py-3 px-4">
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                          {bk.bookingStatus === 'pending' && (
+                            <button disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'confirmed')} className="min-h-10 rounded-md px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Xác nhận</button>
+                          )}
+                          {bk.bookingStatus === 'confirmed' && (
+                            <button
+                              disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'checked_in')}
+                              className="min-h-10 rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700"
+                            >
+                              {vi.today.checkInAction}
+                            </button>
+                          )}
+                          {bk.bookingStatus === 'checked_in' && (
+                            <button
+                              disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'checked_out')}
+                              className="min-h-10 rounded-md bg-amber-600 px-3 text-[11px] font-semibold text-white hover:bg-amber-700"
+                            >
+                              {vi.today.checkOutAction}
+                            </button>
+                          )}
+                          {['draft','inquiry','pending','confirmed'].includes(bk.bookingStatus) && (
+                            <button
+                              disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'cancelled')}
+                              className="min-h-10 rounded-md bg-slate-100 px-3 text-[11px] text-rose-700 hover:bg-rose-100"
+                            >
+                              Hủy
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -347,7 +350,7 @@ export const BookingsView: React.FC = () => {
           {conflictError && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
-              <div>
+              <div className="min-w-0 break-words">
                 <span className="font-bold block">Xung đột lịch đặt phòng:</span>
                 {conflictError}
               </div>
@@ -367,7 +370,7 @@ export const BookingsView: React.FC = () => {
                     spaceIds: [],
                   })
                 }
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               >
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
@@ -382,7 +385,7 @@ export const BookingsView: React.FC = () => {
               <select
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               >
                 <option value="overnight">Lưu trú qua đêm</option>
                 <option value="day_use">Sử dụng theo giờ / ngày</option>
@@ -398,22 +401,24 @@ export const BookingsView: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               {vi.bookings.modal.selectSpaces} ({formData.spaceIds.length} đã chọn)
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-36 overflow-y-auto border border-slate-200 rounded-lg p-2 bg-slate-50/50">
+            <div className="grid max-h-44 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/50 p-2 min-[390px]:grid-cols-2 sm:grid-cols-3">
               {availableSpaces.map((sp) => {
                 const isSelected = formData.spaceIds.includes(sp.id);
                 return (
-                  <div
+                  <button
                     key={sp.id}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => handleSpaceToggle(sp.id)}
-                    className={`p-2 rounded border text-xs cursor-pointer flex items-center justify-between transition-all ${
+                    className={`flex min-h-11 min-w-0 items-center justify-between gap-2 rounded border p-2 text-left text-xs transition-all ${
                       isSelected
                         ? 'bg-indigo-50 border-indigo-500 text-indigo-900 font-semibold'
                         : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                     }`}
                   >
-                    <span className="truncate">{sp.name}</span>
-                    <span className="text-[10px] font-mono text-slate-400">{sp.code}</span>
-                  </div>
+                    <span className="min-w-0 flex-1 break-words">{sp.name}</span>
+                    <span className="shrink-0 text-[10px] font-mono text-slate-400">{sp.code}</span>
+                  </button>
                 );
               })}
             </div>
@@ -427,7 +432,7 @@ export const BookingsView: React.FC = () => {
                 required
                 value={formData.startDateTime}
                 onChange={(e) => setFormData({ ...formData, startDateTime: e.target.value })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               />
             </div>
             <div>
@@ -437,7 +442,7 @@ export const BookingsView: React.FC = () => {
                 required
                 value={formData.endDateTime}
                 onChange={(e) => setFormData({ ...formData, endDateTime: e.target.value })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               />
             </div>
           </div>
@@ -452,7 +457,7 @@ export const BookingsView: React.FC = () => {
                 value={formData.customerName}
                 onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
                 placeholder="Ví dụ: Nguyễn Văn An"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               />
             </div>
             <div>
@@ -462,7 +467,7 @@ export const BookingsView: React.FC = () => {
                 value={formData.customerEmail}
                 onChange={(e) => setFormData({ ...formData, customerEmail: e.target.value })}
                 placeholder="email@example.com"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               />
             </div>
             <div>
@@ -472,7 +477,7 @@ export const BookingsView: React.FC = () => {
                 value={formData.customerPhone}
                 onChange={(e) => setFormData({ ...formData, customerPhone: e.target.value })}
                 placeholder="0901234567"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               />
             </div>
           </div>
@@ -485,7 +490,7 @@ export const BookingsView: React.FC = () => {
                 min={1}
                 value={formData.guestCount}
                 onChange={(e) => setFormData({ ...formData, guestCount: Number(e.target.value) })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               />
             </div>
             <div>
@@ -494,7 +499,7 @@ export const BookingsView: React.FC = () => {
                 type="number"
                 value={formData.baseAmount}
                 onChange={(e) => setFormData({ ...formData, baseAmount: Number(e.target.value) })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               />
             </div>
             <div>
@@ -503,22 +508,22 @@ export const BookingsView: React.FC = () => {
                 type="number"
                 value={formData.cleaningFee}
                 onChange={(e) => setFormData({ ...formData, cleaningFee: Number(e.target.value) })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+          <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:w-auto"
             >
               {vi.common.cancel}
             </button>
             <button
               disabled={mutationPending} type="submit"
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
+              className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 sm:w-auto"
             >
               Xác nhận tạo đặt chỗ
             </button>
@@ -528,4 +533,3 @@ export const BookingsView: React.FC = () => {
     </div>
   );
 };
-
