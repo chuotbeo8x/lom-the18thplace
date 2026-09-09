@@ -160,18 +160,18 @@ export const PeopleView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
+      {mutationError && <p role="alert" className="text-sm text-red-600 break-words">{mutationError}</p>}
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-2xs">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.people.title}</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1 break-words">
             Quản lý đội ngũ nhân sự, phân công địa điểm và vai trò vận hành ({filteredPeople.length} nhân sự)
           </p>
         </div>
         <button
           disabled={mutationPending || !(hasCapability(currentUser, 'managePeople'))} onClick={handleOpenCreateModal}
-          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0 sm:w-auto"
         >
           <Plus className="w-4 h-4" /> {vi.people.addPerson}
         </button>
@@ -181,13 +181,13 @@ export const PeopleView: React.FC = () => {
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder={vi.people.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-slate-50/50"
+              className="min-h-11 w-full pl-9 pr-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-slate-50/50"
             />
           </div>
 
@@ -195,7 +195,7 @@ export const PeopleView: React.FC = () => {
             <select
               value={filterRole}
               onChange={(e) => setFilterRole(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
+              className="min-h-11 w-full px-3 py-2 text-base sm:w-auto sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
             >
               <option value="all">Tất cả vai trò</option>
               {allRoles.map((r) => (
@@ -209,31 +209,31 @@ export const PeopleView: React.FC = () => {
       </div>
 
       {/* People Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {filteredPeople.map((person) => {
           const assignedLocs = locations.filter((l) => person.assignedLocationIds.includes(l.id));
 
           return (
             <div
               key={person.id}
-              className="bg-white rounded-xl border border-slate-200 shadow-2xs p-5 flex flex-col justify-between hover:border-slate-300 transition-all space-y-4"
+              className="min-w-0 bg-white rounded-xl border border-slate-200 shadow-2xs p-4 sm:p-5 flex flex-col justify-between hover:border-slate-300 transition-all space-y-4"
             >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
+              <div className="min-w-0 space-y-3">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     {person.avatar ? (
-                      <img src={person.avatar} className="w-10 h-10 rounded-full object-cover border border-slate-200" />
+                      <img src={person.avatar} alt="" className="w-10 h-10 shrink-0 rounded-full object-cover border border-slate-200" />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center">
+                      <div className="w-10 h-10 shrink-0 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center">
                         {person.name[0]}
                       </div>
                     )}
-                    <div>
-                      <h3 className="font-bold text-slate-900 text-sm leading-tight">{person.name}</h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5">{person.email}</p>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-slate-900 text-sm leading-tight break-words">{person.name}</h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5 break-all">{person.email}</p>
                     </div>
                   </div>
-                  <Badge status={person.status} size="sm" />
+                  <div className="shrink-0"><Badge status={person.status} size="sm" /></div>
                 </div>
 
                 {/* Roles Tags */}
@@ -249,12 +249,12 @@ export const PeopleView: React.FC = () => {
                 </div>
 
                 {/* Contact & Availability */}
-                <div className="text-xs text-slate-600 space-y-1 pt-1">
-                  <div className="flex items-center gap-1.5 text-slate-500">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" /> {person.phone}
+                <div className="min-w-0 text-xs text-slate-600 space-y-1 pt-1">
+                  <div className="flex min-w-0 items-start gap-1.5 text-slate-500">
+                    <Phone className="w-3.5 h-3.5 shrink-0 mt-px text-slate-400" /> <span className="min-w-0 break-all">{person.phone}</span>
                   </div>
                   {person.availabilityNote && (
-                    <div className="text-[11px] text-slate-500 italic bg-slate-50 p-2 rounded">
+                    <div className="text-[11px] text-slate-500 italic bg-slate-50 p-2 rounded break-words">
                       "{person.availabilityNote}"
                     </div>
                   )}
@@ -267,7 +267,7 @@ export const PeopleView: React.FC = () => {
                   </span>
                   <div className="flex flex-wrap gap-1">
                     {assignedLocs.map((loc) => (
-                      <span key={loc.id} className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                      <span key={loc.id} className="max-w-full break-words text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
                         {loc.name}
                       </span>
                     ))}
@@ -279,9 +279,9 @@ export const PeopleView: React.FC = () => {
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end">
                 <button
                   disabled={mutationPending || !(hasCapability(currentUser, 'managePeople') && (currentUser.roles.includes('owner') || !person.roles.some(r => r === 'owner' || r === 'admin')))} onClick={() => handleOpenEditModal(person)}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
+                  className="min-h-11 w-full px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-colors sm:w-auto"
                 >
-                  <Edit2 className="w-3.5 h-3.5" /> Chỉnh sửa hồ sơ & vai trò
+                  <Edit2 className="w-3.5 h-3.5 shrink-0" /> <span>Chỉnh sửa hồ sơ & vai trò</span>
                 </button>
               </div>
             </div>
@@ -298,7 +298,7 @@ export const PeopleView: React.FC = () => {
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
+          {mutationError && <p role="alert" className="text-sm text-red-600 break-words">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.people.modal.fullName}</label>
@@ -308,7 +308,7 @@ export const PeopleView: React.FC = () => {
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Ví dụ: Nguyễn Văn A"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
               />
             </div>
 
@@ -320,7 +320,7 @@ export const PeopleView: React.FC = () => {
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder="nguyenvana@nexusops.com"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
               />
             </div>
           </div>
@@ -333,7 +333,7 @@ export const PeopleView: React.FC = () => {
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 placeholder="0901 234 567"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
               />
             </div>
 
@@ -342,7 +342,7 @@ export const PeopleView: React.FC = () => {
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
               >
                 <option value="active">Đang hoạt động</option>
                 <option value="inactive">Tạm ngưng</option>
@@ -352,16 +352,16 @@ export const PeopleView: React.FC = () => {
           </div>
 
           <div className="space-y-2 border border-slate-200 rounded-lg p-3">
-            <label className="flex items-center gap-2 text-xs font-semibold">
-              <input type="checkbox" checked={loginEnabled} disabled={mutationPending} onChange={e => {setLoginEnabled(e.target.checked); setTemporaryPassword('');}} />
-              Cho phép đăng nhập {editingPerson ? '(cấp mới / khôi phục quyền)' : ''}
+            <label className="flex min-h-10 items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input type="checkbox" checked={loginEnabled} disabled={mutationPending} onChange={e => {setLoginEnabled(e.target.checked); setTemporaryPassword('');}} className="h-5 w-5 shrink-0" />
+              <span className="break-words">Cho phép đăng nhập {editingPerson ? '(cấp mới / khôi phục quyền)' : ''}</span>
             </label>
             {(loginEnabled || editingPerson) && <>
               <label htmlFor="staff-password" className="block text-xs">Mật khẩu tạm{!loginEnabled ? ' (chỉ nhập khi đặt lại)' : ''}</label>
-              <input id="staff-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required={loginEnabled} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg" />
-              <p className="text-xs text-slate-500">Từ 12 ký tự. Bạn tự giao email và mật khẩu cho nhân sự; không cần email kích hoạt.</p>
+              <input id="staff-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required={loginEnabled} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden" />
+              <p className="text-xs text-slate-500 break-words">Từ 12 ký tự. Bạn tự giao email và mật khẩu cho nhân sự; không cần email kích hoạt.</p>
             </>}
-            {editingPerson && <button type="button" disabled={mutationPending || temporaryPassword.length < 12} onClick={() => runMutation(async () => { await resetStaffPassword(editingPerson, temporaryPassword); setTemporaryPassword(''); setIsModalOpen(false); })} className="text-xs font-semibold text-indigo-700 disabled:opacity-50">Đặt lại mật khẩu tài khoản đã liên kết</button>}
+            {editingPerson && <button type="button" disabled={mutationPending || temporaryPassword.length < 12} onClick={() => runMutation(async () => { await resetStaffPassword(editingPerson, temporaryPassword); setTemporaryPassword(''); setIsModalOpen(false); })} className="min-h-11 w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-indigo-700 disabled:opacity-50 sm:w-auto">Đặt lại mật khẩu tài khoản đã liên kết</button>}
           </div>
 
           {(editingPerson || loginEnabled) && <>
@@ -378,7 +378,7 @@ export const PeopleView: React.FC = () => {
                     key={role}
                     type="button"
                     disabled={!currentUser.roles.includes('owner') && (role === 'owner' || role === 'admin')} onClick={() => handleRoleToggle(role)}
-                    className={`px-2.5 py-1 text-xs rounded-md font-semibold border transition-all ${
+                    className={`min-h-10 px-2.5 py-2 sm:min-h-0 sm:py-1 text-xs rounded-md font-semibold border transition-all ${
                       isSelected
                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
                         : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
@@ -394,18 +394,18 @@ export const PeopleView: React.FC = () => {
           {/* Assigned Locations Selector */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.people.modal.assignedLocations}</label>
-            <div className="space-y-1.5 p-2 border border-slate-200 rounded-lg max-h-32 overflow-y-auto bg-slate-50/50">
+            <div className="space-y-1.5 p-2 border border-slate-200 rounded-lg max-h-40 overflow-y-auto overscroll-contain bg-slate-50/50">
               {locations.map((loc) => {
                 const isAssigned = formData.assignedLocationIds.includes(loc.id);
                 return (
-                  <label key={loc.id} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <label key={loc.id} className="flex min-h-10 items-center gap-2 rounded px-2 text-xs text-slate-700 cursor-pointer hover:bg-white">
                     <input
                       type="checkbox"
                       checked={isAssigned}
                       onChange={() => handleLocationToggle(loc.id)}
-                      className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                      className="rounded text-indigo-600 focus:ring-indigo-500 w-5 h-5 shrink-0"
                     />
-                    <span>{loc.name} ({loc.code})</span>
+                    <span className="min-w-0 break-words">{loc.name} ({loc.code})</span>
                   </label>
                 );
               })}
@@ -421,21 +421,21 @@ export const PeopleView: React.FC = () => {
               value={formData.availabilityNote}
               onChange={(e) => setFormData({ ...formData, availabilityNote: e.target.value })}
               placeholder="Ví dụ: Có mặt Thứ 2 - Thứ 5 tại Villa Pinecrest"
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+              className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+          <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 pb-1 pt-3 backdrop-blur-sm sm:static sm:mx-0 sm:flex-row sm:justify-end sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4 sm:backdrop-blur-none">
             <button
               type="button"
               onClick={closeModal}
-              className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="min-h-11 w-full px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 sm:w-auto"
             >
               {vi.common.cancel}
             </button>
             <button
               disabled={mutationPending} type="submit"
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
+              className="min-h-11 w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs disabled:opacity-50 sm:w-auto"
             >
               {vi.common.save}
             </button>
@@ -445,4 +445,3 @@ export const PeopleView: React.FC = () => {
     </div>
   );
 };
-
