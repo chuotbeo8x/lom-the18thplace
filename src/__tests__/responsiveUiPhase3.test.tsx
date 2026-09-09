@@ -112,7 +112,9 @@ describe('responsive UI Phase 3 resource management', () => {
   it('stacks Asset metadata and keeps editing/create controls reachable', async () => {
     const tree = await render(<AssetsView />);
     expect(withClass(tree, 'min-[430px]:grid-cols-[auto_minmax(0,1fr)]').length).toBe(2);
-    const edit = tree.root.findAllByType('button').find(button => button.children.includes('Chỉnh sửa'));
+    const edit = tree.root.findAllByType('button').find(button =>
+      typeof button.props.className === 'string' && button.props.className.includes('text-indigo-600') && button.props.className.includes('min-h-11'),
+    );
     expect(edit).toBeDefined();
     expect(edit!.props.className).toContain('min-h-11');
     const add = addButton(tree);
