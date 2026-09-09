@@ -43,6 +43,7 @@
 
   .space-y-6.pb-12 > .fixed.inset-0 {
     align-items: stretch;
+    overflow-y: hidden;
     padding: 0.5rem;
   }
 
@@ -51,6 +52,7 @@
     margin-block: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding-bottom: 6rem;
     padding: 1rem;
   }
 
