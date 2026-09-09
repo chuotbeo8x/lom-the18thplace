@@ -61,6 +61,10 @@ jobs:
           VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
       - name: Native PostgreSQL audit (temporary)
         timeout-minutes: 8
         shell: pwsh
