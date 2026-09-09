@@ -40,6 +40,30 @@ jobs:
           "BUN_INSTALL_CACHE_DIR=$packageCache" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           & $bunExe --version
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Native PostgreSQL concurrency
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $auditTools = Join-Path $env:RUNNER_TEMP ('lom-native-tools-' + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $auditTools | Out-Null
+          try {
+            Set-Content -Path (Join-Path $auditTools 'package.json') -Value '{"private":true,"trustedDependencies":["embedded-postgres","@embedded-postgres/windows-x64"]}'
+            bun add --cwd $auditTools embedded-postgres@17.10.0-beta.17 @embedded-postgres/windows-x64@17.10.0-beta.17
+            if ($LASTEXITCODE -ne 0) { throw 'Native PostgreSQL tooling install failed' }
+            Copy-Item scripts/native-concurrency-audit.mjs (Join-Path $auditTools 'audit.mjs')
+            $env:LOM_AUDIT_REPO = $env:GITHUB_WORKSPACE
+            bun (Join-Path $auditTools 'audit.mjs')
+            if ($LASTEXITCODE -ne 0) { throw 'Native PostgreSQL verification failed' }
+          } finally {
+            Remove-Item -Recurse -Force $auditTools -ErrorAction SilentlyContinue
+            if (Test-Path $auditTools) { throw 'Native audit tooling cleanup failed' }
+          }
+
       - name: Install dependencies
         run: bun install
 
@@ -48,6 +72,12 @@ jobs:
 
       - name: Test
         run: bun test
+
+      - name: Vitest
+        run: bun run test
+
+      - name: Dependency audit
+        run: bun audit
 
       - name: Build
         run: bun run build

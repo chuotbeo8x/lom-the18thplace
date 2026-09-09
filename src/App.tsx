@@ -17,7 +17,7 @@ import { LocationOverview } from './components/views/LocationOverview';
 
 function MainRouter() {
   const [currentTab, setCurrentTab] = useState<string>('today');
-  const { setCurrentLocationId } = useApp();
+  const { setCurrentLocationId, currentLocationId } = useApp();
 
   const handleOpenWorkspace = (locId: string) => {
     setCurrentLocationId(locId);
@@ -65,7 +65,7 @@ function MainRouter() {
 
   return (
     <AppShell currentTab={currentTab} onSelectTab={(tab) => setCurrentTab(tab)}>
-      {renderContent()}
+      <React.Fragment key={currentLocationId ?? 'all'}>{renderContent()}</React.Fragment>
     </AppShell>
   );
 }

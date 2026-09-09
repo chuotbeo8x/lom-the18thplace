@@ -49,7 +49,6 @@ export const ROLE_CAPABILITIES: Record<PersonRole, Capability[]> = {
     'manageTasks',
     'assignTasks',
     'manageMaintenance',
-    'managePeople',
     'viewReports',
     'manageSettings',
     'viewInventory',
@@ -108,11 +107,7 @@ export const ROLE_CAPABILITIES: Record<PersonRole, Capability[]> = {
 export function getPersonCapabilities(person: Person): Set<Capability> {
   const caps = new Set<Capability>();
   
-  // Custom overrides
-  if (person.capabilities && person.capabilities.length > 0) {
-    person.capabilities.forEach((c) => caps.add(c));
-  }
-
+  // The database authorizes roles, not capability_overrides.
   // Capabilities from roles
   person.roles.forEach((role) => {
     const roleCaps = ROLE_CAPABILITIES[role] || [];
@@ -142,9 +137,7 @@ export function hasCapabilityWithLocation(
   // Location scoping
   if (
     targetLocationId &&
-    person.assignedLocationIds &&
-    person.assignedLocationIds.length > 0 &&
-    !person.assignedLocationIds.includes(targetLocationId)
+    !person.assignedLocationIds?.includes(targetLocationId)
   ) {
     return false;
   }

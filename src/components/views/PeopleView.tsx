@@ -1,3 +1,5 @@
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -17,7 +19,9 @@ import {
 import { Person, PersonRole } from '../../types';
 
 export const PeopleView: React.FC = () => {
-  const { people, locations, currentLocationId, addPerson, updatePerson } = useApp();
+  const { organization, currentUser, people, locations, currentLocationId, addPerson, updatePerson } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRole, setFilterRole] = useState<string>('all');
@@ -126,26 +130,27 @@ export const PeopleView: React.FC = () => {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!formData.name || !formData.email) return;
 
     if (editingPerson) {
-      updatePerson({
+      await updatePerson({
         ...editingPerson,
         ...formData,
       });
     } else {
-      addPerson({
-        organizationId: 'org-nexus',
+      await addPerson({
+        organizationId: organization.id,
         ...formData,
       });
     }
     setIsModalOpen(false);
-  };
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div>
@@ -155,7 +160,7 @@ export const PeopleView: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={handleOpenCreateModal}
+          disabled={mutationPending || !(hasCapability(currentUser, 'managePeople'))} onClick={handleOpenCreateModal}
           className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" /> {vi.people.addPerson}
@@ -263,7 +268,7 @@ export const PeopleView: React.FC = () => {
               {/* Action Footer */}
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end">
                 <button
-                  onClick={() => handleOpenEditModal(person)}
+                  disabled={mutationPending || !(hasCapability(currentUser, 'managePeople') && (currentUser.roles.includes('owner') || !person.roles.some(r => r === 'owner' || r === 'admin')))} onClick={() => handleOpenEditModal(person)}
                   className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
                 >
                   <Edit2 className="w-3.5 h-3.5" /> Chỉnh sửa hồ sơ & vai trò
@@ -283,6 +288,7 @@ export const PeopleView: React.FC = () => {
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.people.modal.fullName}</label>
@@ -347,7 +353,7 @@ export const PeopleView: React.FC = () => {
                   <button
                     key={role}
                     type="button"
-                    onClick={() => handleRoleToggle(role)}
+                    disabled={!currentUser.roles.includes('owner') && (role === 'owner' || role === 'admin')} onClick={() => handleRoleToggle(role)}
                     className={`px-2.5 py-1 text-xs rounded-md font-semibold border transition-all ${
                       isSelected
                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
@@ -402,7 +408,7 @@ export const PeopleView: React.FC = () => {
               {vi.common.cancel}
             </button>
             <button
-              type="submit"
+              disabled={mutationPending} type="submit"
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
             >
               {vi.common.save}

@@ -1,3 +1,4 @@
+import type { Task, Booking } from '../types';
 import { requireSupabase } from '../lib/supabase';
 
 export async function completeTaskWithOperations(
@@ -18,4 +19,9 @@ export async function completeTaskWithOperations(
       error: error instanceof Error ? error.message : 'Task completion failed.',
     };
   }
+}
+
+export function canCompleteTask(task: Task, bookings: Booking[]): boolean {
+  return !['completed', 'cancelled'].includes(task.status) &&
+    (task.systemKey !== 'booking_post_checkout' || bookings.some(b => b.id === task.bookingId && b.bookingStatus === 'checked_out'));
 }

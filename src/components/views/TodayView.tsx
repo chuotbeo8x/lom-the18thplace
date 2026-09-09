@@ -1,3 +1,6 @@
+import { canCompleteTask } from '../../services/supabaseTaskService';
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
@@ -23,7 +26,7 @@ import { Booking, Task, MaintenanceIssue } from '../../types';
 export const TodayView: React.FC<{
   onNavigate: (tab: string, extra?: any) => void;
 }> = ({ onNavigate }) => {
-  const {
+  const { organization, currentUser,
     bookings,
     spaces,
     tasks,
@@ -34,6 +37,8 @@ export const TodayView: React.FC<{
     locations,
     currentLocationId,
   } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   const [selectedBookingForCheckIn, setSelectedBookingForCheckIn] = useState<Booking | null>(null);
   const [selectedTaskForDetail, setSelectedTaskForDetail] = useState<Task | null>(null);
@@ -88,10 +93,10 @@ export const TodayView: React.FC<{
     (i) => (i.severity === 'critical' || i.severity === 'high') && i.status !== 'closed' && i.status !== 'resolved'
   );
 
-  const handleCheckInSubmit = (booking: Booking) => {
+  const handleCheckInSubmit = (booking: Booking) => runMutation(async () => {
     setCheckInError(null);
     setCheckInWarning(null);
-    const result = updateBookingStatus(booking.id, 'checked_in');
+    const result = await updateBookingStatus(booking.id, 'checked_in');
     if (!result.success) {
       setCheckInError(result.error || 'Nhận phòng thất bại');
     } else {
@@ -100,17 +105,18 @@ export const TodayView: React.FC<{
       }
       setSelectedBookingForCheckIn(null);
     }
-  };
+  });
 
-  const handleCheckOutSubmit = (booking: Booking) => {
-    const result = updateBookingStatus(booking.id, 'checked_out');
+  const handleCheckOutSubmit = (booking: Booking) => runMutation(async () => {
+    const result = await updateBookingStatus(booking.id, 'checked_out');
     if (!result.success) {
       alert(result.error);
     }
-  };
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Top Banner / Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div>
@@ -272,7 +278,7 @@ export const TodayView: React.FC<{
                           </p>
                         </div>
                         <button
-                          onClick={() => handleCheckInSubmit(bk)}
+                          disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleCheckInSubmit(bk)}
                           className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shrink-0 shadow-2xs transition-colors"
                         >
                           {vi.today.checkInAction}
@@ -317,7 +323,7 @@ export const TodayView: React.FC<{
                           </p>
                         </div>
                         <button
-                          onClick={() => handleCheckOutSubmit(bk)}
+                          disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleCheckOutSubmit(bk)}
                           className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shrink-0 shadow-2xs transition-colors"
                         >
                           {vi.today.checkOutAction}
@@ -517,11 +523,11 @@ export const TodayView: React.FC<{
                 {vi.common.cancel}
               </button>
               <button
-                onClick={() => {
-                  completeTask(selectedTaskForDetail.id, taskCompletionNote);
+                disabled={mutationPending || !canCompleteTask(selectedTaskForDetail, bookings) || !hasCapabilityWithLocation(currentUser, 'manageTasks', selectedTaskForDetail.locationId)} onClick={() => void runMutation(async () => {
+                  await completeTask(selectedTaskForDetail.id, taskCompletionNote);
                   setSelectedTaskForDetail(null);
                   setTaskCompletionNote('');
-                }}
+                })}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
               >
                 {vi.tasks.finalize}

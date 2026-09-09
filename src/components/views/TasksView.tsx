@@ -1,3 +1,6 @@
+import { canCompleteTask } from '../../services/supabaseTaskService';
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -20,8 +23,9 @@ import {
 import { Task, TaskPriority, TaskStatus, TaskType } from '../../types';
 
 export const TasksView: React.FC = () => {
-  const {
+  const { organization, currentUser,
     tasks,
+    bookings,
     locations,
     spaces,
     people,
@@ -31,6 +35,8 @@ export const TasksView: React.FC = () => {
     toggleChecklistItem,
     completeTask,
   } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPriority, setFilterPriority] = useState<string>('all');
@@ -90,7 +96,7 @@ export const TasksView: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!formData.title) return;
 
@@ -101,14 +107,14 @@ export const TasksView: React.FC = () => {
       .map((text, idx) => ({ id: `${idx + 1}`, text, completed: false }));
 
     if (editingTask) {
-      updateTask({
+      await updateTask({
         ...editingTask,
         ...formData,
         dueAt: new Date(formData.dueAt).toISOString(),
       });
     } else {
-      addTask({
-        organizationId: 'org-nexus',
+      await addTask({
+        organizationId: organization.id,
         locationId: formData.locationId,
         spaceId: formData.spaceId || undefined,
         title: formData.title,
@@ -122,15 +128,15 @@ export const TasksView: React.FC = () => {
       });
     }
     setIsModalOpen(false);
-  };
+  });
 
-  const handleCompleteSubmit = () => {
+  const handleCompleteSubmit = () => runMutation(async () => {
     if (completingTask) {
-      completeTask(completingTask.id, completionNote);
+      await completeTask(completingTask.id, completionNote);
       setCompletingTask(null);
       setCompletionNote('');
     }
-  };
+  });
 
   const statusColumns: { id: TaskStatus; label: string }[] = [
     { id: 'todo', label: 'Cần làm' },
@@ -141,6 +147,7 @@ export const TasksView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div>
@@ -170,7 +177,7 @@ export const TasksView: React.FC = () => {
           </div>
 
           <button
-            onClick={handleOpenCreateModal}
+            disabled={mutationPending || !(locations.some(l => hasCapabilityWithLocation(currentUser, 'manageTasks', l.id)))} onClick={handleOpenCreateModal}
             className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" /> {vi.tasks.createTask}
@@ -282,7 +289,7 @@ export const TasksView: React.FC = () => {
                                 <input
                                   type="checkbox"
                                   checked={chk.completed}
-                                  onChange={() => toggleChecklistItem(task.id, chk.id)}
+                                  disabled={mutationPending || task.status === 'completed' || task.status === 'cancelled' || !hasCapabilityWithLocation(currentUser, 'manageTasks', task.locationId)} onChange={() => void runMutation(() => toggleChecklistItem(task.id, chk.id))}
                                   className="rounded text-indigo-600 focus:ring-indigo-500 w-3 h-3"
                                 />
                                 <span className={chk.completed ? 'line-through text-slate-400' : ''}>
@@ -305,7 +312,7 @@ export const TasksView: React.FC = () => {
 
                           {task.status !== 'completed' ? (
                             <button
-                              onClick={() => setCompletingTask(task)}
+                              disabled={mutationPending || !canCompleteTask(task, bookings) || !hasCapabilityWithLocation(currentUser, 'manageTasks', task.locationId)} onClick={() => setCompletingTask(task)}
                               className="text-xs text-indigo-600 font-semibold hover:underline"
                             >
                               {vi.tasks.complete}
@@ -362,7 +369,7 @@ export const TasksView: React.FC = () => {
                     <td className="py-3 px-4 text-right">
                       {t.status !== 'completed' && (
                         <button
-                          onClick={() => setCompletingTask(t)}
+                          disabled={mutationPending || !canCompleteTask(t, bookings) || !hasCapabilityWithLocation(currentUser, 'manageTasks', t.locationId)} onClick={() => setCompletingTask(t)}
                           className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-semibold text-[11px]"
                         >
                           {vi.tasks.complete}
@@ -423,6 +430,7 @@ export const TasksView: React.FC = () => {
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.location}</label>
@@ -561,7 +569,7 @@ export const TasksView: React.FC = () => {
               {vi.common.cancel}
             </button>
             <button
-              type="submit"
+              disabled={mutationPending} type="submit"
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
             >
               Tạo nhiệm vụ

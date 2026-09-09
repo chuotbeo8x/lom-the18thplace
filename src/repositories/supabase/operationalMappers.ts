@@ -25,7 +25,7 @@ export function mapTaskRow(row: Row): Task {
     assetId: row.asset_id ?? undefined, issueId: row.maintenance_issue_id ?? undefined,
     title: row.title, description: row.description ?? '', type: row.type,
     priority: row.priority, assignedTo: row.assigned_to_person_id ?? undefined,
-    dueAt: row.due_at, status: row.status,
+    dueAt: row.due_at, status: row.status, systemKey: row.system_key ?? undefined,
     checklist: (row.task_checklist_items ?? []).map((item: Row) => ({ id: item.id, text: item.text, completed: item.completed })),
     completionNote: row.completion_note ?? undefined, completedAt: row.completed_at ?? undefined,
     createdAt: row.created_at, updatedAt: row.updated_at,

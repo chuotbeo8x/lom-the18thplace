@@ -1,3 +1,5 @@
+import { useMutation } from '../../hooks/useMutation';
+import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -23,7 +25,7 @@ import {
 } from '../../types';
 
 export const SpacesView: React.FC = () => {
-  const {
+  const { organization, currentUser,
     spaces,
     locations,
     currentLocationId,
@@ -31,6 +33,8 @@ export const SpacesView: React.FC = () => {
     updateSpace,
     updateSpaceStatuses,
   } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
@@ -134,9 +138,9 @@ export const SpacesView: React.FC = () => {
     setIsStatusModalOpen(true);
   };
 
-  const handleSaveStatus = () => {
+  const handleSaveStatus = () => runMutation(async () => {
     if (selectedSpaceForStatus) {
-      updateSpaceStatuses(
+      await updateSpaceStatuses(
         selectedSpaceForStatus.id,
         statusForm.operational,
         statusForm.occupancy,
@@ -144,9 +148,9 @@ export const SpacesView: React.FC = () => {
       );
     }
     setIsStatusModalOpen(false);
-  };
+  });
 
-  const handleSpaceSubmit = (e: React.FormEvent) => {
+  const handleSpaceSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!spaceFormData.name || !spaceFormData.code) return;
 
@@ -156,22 +160,24 @@ export const SpacesView: React.FC = () => {
       .filter(Boolean);
 
     if (editingSpace) {
-      updateSpace({
+      await updateSpace({
         ...editingSpace,
         ...spaceFormData,
         amenities,
       });
     } else {
-      addSpace({
+      await addSpace({
+      organizationId: organization.id,
         ...spaceFormData,
         amenities,
       });
     }
     setIsSpaceModalOpen(false);
-  };
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div>
@@ -181,7 +187,7 @@ export const SpacesView: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={handleOpenCreateModal}
+          disabled={mutationPending || !(locations.some(l => hasCapabilityWithLocation(currentUser, 'manageSpaces', l.id)))} onClick={handleOpenCreateModal}
           className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" /> {vi.spaces.addSpace}
@@ -292,7 +298,7 @@ export const SpacesView: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold text-slate-900 text-sm">{space.name}</h3>
                     <button
-                      onClick={() => handleOpenEditModal(space)}
+                      disabled={mutationPending || !(hasCapabilityWithLocation(currentUser, 'manageSpaces', space.locationId))} onClick={() => handleOpenEditModal(space)}
                       className="p-1 text-slate-400 hover:text-slate-600 rounded"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
@@ -333,7 +339,7 @@ export const SpacesView: React.FC = () => {
               {/* Action Button: Quick Status Switcher */}
               <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end">
                 <button
-                  onClick={() => handleOpenStatusModal(space)}
+                  disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageSpaces', space.locationId)} onClick={() => handleOpenStatusModal(space)}
                   className="w-full py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" /> {vi.spaces.card.updateStatusBtn}
@@ -419,6 +425,7 @@ export const SpacesView: React.FC = () => {
         maxWidth="xl"
       >
         <form onSubmit={handleSpaceSubmit} className="space-y-4">
+          {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Địa điểm *</label>
@@ -538,7 +545,7 @@ export const SpacesView: React.FC = () => {
               {vi.common.cancel}
             </button>
             <button
-              type="submit"
+              disabled={mutationPending} type="submit"
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
             >
               {editingSpace ? vi.common.save : vi.spaces.addSpace}

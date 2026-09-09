@@ -10,6 +10,10 @@ const readSrc = (relativePath: string) => readFileSync(resolve(src, relativePath
 const readRoot = (relativePath: string) => readFileSync(resolve(root, relativePath), 'utf8');
 
 describe('Supabase-only backend boundaries', () => {
+  it('does not describe Firebase or demo reset in current product copy', () => {
+    expect(readSrc('components/views/InventoryView.tsx')).not.toMatch(/Firestore|Firebase/i);
+    expect(readSrc('locales/vi.ts')).not.toMatch(/resetDemo|resetConfirm/);
+  });
   it('uses Supabase as the only application provider', () => {
     const app = readSrc('App.tsx');
     const pkg = readRoot('package.json');
