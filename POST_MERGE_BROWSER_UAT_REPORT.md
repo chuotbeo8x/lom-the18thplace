@@ -88,22 +88,34 @@ Supported/not-supported UI action distinctions (for example cancel/no-show or tr
 
 All six required commands were attempted locally. Each was **ENVIRONMENT-BLOCKED** because `bun` is unavailable. An existing cached musl Bun binary cannot execute because its interpreter is absent; the cached glibc binary directory is empty. A package-registry fetch could not proceed because network approval was cancelled. No dependency or runtime workaround changes were committed.
 
-The unchanged repository CI already runs the six commands on the existing self-hosted Windows runner, plus its pre-existing isolated native PostgreSQL concurrency gate. A draft report PR will trigger that existing workflow. The workflow contains no deployment or hosted test-data mutation step.
+The unchanged repository CI already runs the six commands on the existing self-hosted Windows runner, plus its pre-existing isolated native PostgreSQL concurrency gate. Draft [PR #5](https://github.com/chuotbeo8x/lom-the18thplace/pull/5) triggered that existing workflow. The workflow contains no deployment or hosted test-data mutation step.
 
 | Required command | Local result | Fresh CI result |
 | --- | --- | --- |
-| `bun install` | ENVIRONMENT-BLOCKED | Pending draft PR CI |
-| `bun run lint` | ENVIRONMENT-BLOCKED | Pending draft PR CI |
-| `bun test` | ENVIRONMENT-BLOCKED | Pending draft PR CI |
-| `bun run test` | ENVIRONMENT-BLOCKED | Pending draft PR CI |
-| `bun run build` | ENVIRONMENT-BLOCKED | Pending draft PR CI |
-| `bun audit` | ENVIRONMENT-BLOCKED | Pending draft PR CI |
+| `bun install` | ENVIRONMENT-BLOCKED | PASS — CI #100 |
+| `bun run lint` | ENVIRONMENT-BLOCKED | PASS — CI #100 |
+| `bun test` | ENVIRONMENT-BLOCKED | PASS — CI #100 |
+| `bun run test` | ENVIRONMENT-BLOCKED | PASS — CI #100 |
+| `bun run build` | ENVIRONMENT-BLOCKED | PASS — CI #100 |
+| `bun audit` | ENVIRONMENT-BLOCKED | PASS — CI #100 |
 
-Fresh test total is not yet established by this report revision. The prior report records 115 tests under each runner; those are the same suite, not 230 distinct tests, and are not substituted for this round's execution. Exact fresh CI evidence will be recorded after the run.
+Fresh [CI #100](https://github.com/chuotbeo8x/lom-the18thplace/actions/runs/34333739979) completed successfully on report head `6c331d18665a1fe6b0f21b1a93d2c91684dc6de2`:
+- Bun 1.4.2 install succeeded; lint succeeded.
+- Bun: **115 passed, 0 failed**, 10 files.
+- Vitest: **115 passed**, 10 files. This is the same suite under a second runner, not 230 distinct tests.
+- Dependency audit: **0 vulnerabilities**, 336 packages checked.
+- Build succeeded; existing >500 kB chunk warning remains informational.
+- The unchanged CI native PostgreSQL 17.10 gate passed both booking contention and inventory deadlock/rollback scenarios, with `NATIVE_AUDIT_PASS`, `NATIVE_AUDIT_STOPPED` and `NATIVE_AUDIT_CLEANUP_VERIFIED`. These are isolated native tests, not hosted or browser UAT.
+
+Actions checked out PR merge commit `705689135457800d12fd8005124a576511cb409c`. Its tree `9bfe71a7f17b8f598038de6f7844df2c02d39257` was verified equal to the report head's tree, with exact starting main as the other parent. Therefore the tested source matches that head.
+
+Supplementary local TypeScript check using the installed Node runtime (`node node_modules/typescript/bin/tsc --noEmit`) also exited 0. It is not mislabeled as a successful local `bun run lint`.
+
+This closeout update changes only the report and triggers another normal PR CI run. The final branch SHA and that run's conclusion are supplied in the accompanying completion message/PR checks; CI #100 above remains the immutable logged evidence in this report.
 
 ## Cleanup
 
-No UAT users, identities, organizations, invitations or operational data were created. No invitation email/message was sent. Therefore no hosted deletion is necessary. Existing user data was not modified. Local test server processes are stopped at closeout.
+No UAT users, identities, organizations, invitations or operational data were created. No invitation email/message was sent. Therefore no hosted deletion is necessary. Existing user data was not modified. Both local Vite processes were stopped (exit 130).
 
 ## Deployment / UAT readiness
 
