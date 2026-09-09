@@ -110,7 +110,7 @@ describe('mounted Supabase provider lifecycle', () => {
     }));
     await mount(); await authEvent('staff'); await tick(0);
     await act(async () => { selectLocation?.('loc-a'); });
-    expect(text()).toContain('scope:assigned'); expect(text()).toContain('location:loc-a');
+    expect(text()).toContain('"assigned"'); expect(text()).toContain('"loc-a"');
 
     mocked(loadSupabaseBootstrap).mockResolvedValue(ready('staff', 'Scoped organization', {
       roles: ['security'], assignedLocationIds: [], locations: [],
@@ -121,9 +121,9 @@ describe('mounted Supabase provider lifecycle', () => {
     });
     await act(async () => { window.dispatchEvent(new Event('focus')); });
 
-    expect(text()).toContain('scope:none');
-    expect(text()).toContain('location:all');
-    expect(text()).not.toContain('location:loc-a');
+    expect(text()).toContain('"none"');
+    expect(text()).toContain('"all"');
+    expect(text()).not.toContain('"loc-a"');
   });
 
   it('does not preserve a previously successful snapshot when a refresh query fails', async () => {
