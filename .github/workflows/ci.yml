@@ -70,7 +70,7 @@ jobs:
           New-Item -ItemType Directory -Path $auditTools | Out-Null
           try {
             Set-Content -Path (Join-Path $auditTools 'package.json') -Value '{"private":true,"trustedDependencies":["embedded-postgres","@embedded-postgres/windows-x64"]}'
-            bun add --cwd $auditTools embedded-postgres@17.10.0-beta.17
+            bun add --cwd $auditTools embedded-postgres@17.10.0-beta.17 @embedded-postgres/windows-x64@17.10.0-beta.17
             if ($LASTEXITCODE -ne 0) { throw 'Native PostgreSQL tooling install failed' }
             Copy-Item scripts/native-concurrency-audit.mjs (Join-Path $auditTools 'audit.mjs')
             $env:LOM_AUDIT_REPO = $env:GITHUB_WORKSPACE
