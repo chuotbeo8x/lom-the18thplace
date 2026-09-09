@@ -1,6 +1,6 @@
 // Explicit standalone native-PostgreSQL verification. Dependencies live only in runner temp.
 import EmbeddedPostgres from 'embedded-postgres';
-import { readFileSync, readdirSync, mkdtempSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
@@ -70,5 +70,8 @@ try {
 } finally {
  await Promise.allSettled(clients.map(c=>c.end()));
  if(started) await server.stop();
+ rmSync(dir, { recursive: true, force: true });
+ assert(!existsSync(dir), 'Native audit directory survived cleanup');
  console.log('NATIVE_AUDIT_STOPPED');
+ console.log('NATIVE_AUDIT_CLEANUP_VERIFIED');
 }
