@@ -14,10 +14,44 @@ import { InventoryView } from './components/views/InventoryView';
 import { PeopleView } from './components/views/PeopleView';
 import { ActivityView } from './components/views/ActivityView';
 import { LocationOverview } from './components/views/LocationOverview';
+import { getLocationPresentationScope } from './services/locationPresentationScope';
+import { signOutSupabase } from './services/supabaseAuthService';
+import { useMutation } from './hooks/useMutation';
+
+function NoLocationAccess() {
+  const { runMutation, mutationPending, mutationError } = useMutation();
+
+  return (
+    <div className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
+      <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h1 className="text-lg font-bold text-slate-900">Tài khoản chưa được phân quyền cơ sở</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          Phiên đăng nhập vẫn hợp lệ nhưng hiện không có cơ sở nào được cấp quyền cho tài khoản này.
+        </p>
+        {mutationError && <p role="alert" className="mt-3 text-xs text-red-600">{mutationError}</p>}
+        <button
+          type="button"
+          disabled={mutationPending}
+          onClick={() => void runMutation(signOutSupabase)}
+          className="mt-5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+        >
+          Đăng xuất
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function MainRouter() {
   const [currentTab, setCurrentTab] = useState<string>('today');
-  const { setCurrentLocationId, currentLocationId } = useApp();
+  const { setCurrentLocationId, currentLocationId, currentUser, locations } = useApp();
+
+  // `locations` is already the backend/RLS-authorized snapshot. Keep the provider
+  // mounted so membership/location additions can revalidate, but never render an
+  // operational empty-state as if a restricted user still had a valid workspace.
+  if (getLocationPresentationScope(currentUser, locations) === 'none') {
+    return <NoLocationAccess />;
+  }
 
   const handleOpenWorkspace = (locId: string) => {
     setCurrentLocationId(locId);
