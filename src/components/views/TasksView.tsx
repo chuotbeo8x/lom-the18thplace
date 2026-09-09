@@ -37,7 +37,6 @@ export const TasksView: React.FC = () => {
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
 
-
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterAssignee, setFilterAssignee] = useState<string>('all');
@@ -145,40 +144,44 @@ export const TasksView: React.FC = () => {
     { id: 'completed', label: 'Đã hoàn thành' },
   ];
 
+  const fieldClass = 'min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500';
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
-        <div>
+      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.tasks.title}</h1>
           <p className="text-xs text-slate-500 mt-1">
             Quản lý công việc vệ sinh, bảo trì và kiểm tra chất lượng ({filteredTasks.length} nhiệm vụ)
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200 text-xs">
+        <div className="flex w-full flex-col gap-2 min-[430px]:flex-row lg:w-auto">
+          <div className="grid min-h-11 flex-1 grid-cols-2 items-center rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs lg:flex-none">
             <button
+              type="button"
               onClick={() => setViewMode('kanban')}
-              className={`px-2.5 py-1 rounded flex items-center gap-1 font-semibold ${
+              className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded px-2 py-1 font-semibold ${
                 viewMode === 'kanban' ? 'bg-white text-indigo-600 shadow-2xs' : 'text-slate-600'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" /> Bảng Kanban
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Bảng Kanban</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('list')}
-              className={`px-2.5 py-1 rounded flex items-center gap-1 font-semibold ${
+              className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded px-2 py-1 font-semibold ${
                 viewMode === 'list' ? 'bg-white text-indigo-600 shadow-2xs' : 'text-slate-600'
               }`}
             >
-              <List className="w-3.5 h-3.5" /> Danh sách
+              <List className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Danh sách</span>
             </button>
           </div>
 
           <button
             disabled={mutationPending || !(locations.some(l => hasCapabilityWithLocation(currentUser, 'manageTasks', l.id)))} onClick={handleOpenCreateModal}
-            className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0"
+            className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 min-[430px]:w-auto"
           >
             <Plus className="w-4 h-4" /> {vi.tasks.createTask}
           </button>
@@ -186,24 +189,24 @@ export const TasksView: React.FC = () => {
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" />
             <input
               type="text"
               placeholder={vi.tasks.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-slate-50/50"
+              className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
             <select
               value={filterPriority}
               onChange={(e) => setFilterPriority(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
+              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">Tất cả mức độ ưu tiên</option>
               <option value="urgent">Khẩn cấp</option>
@@ -215,7 +218,7 @@ export const TasksView: React.FC = () => {
             <select
               value={filterAssignee}
               onChange={(e) => setFilterAssignee(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
+              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">Tất cả người phụ trách</option>
               {people.map((p) => (
@@ -230,25 +233,25 @@ export const TasksView: React.FC = () => {
 
       {/* Kanban View */}
       {viewMode === 'kanban' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           {statusColumns.map((col) => {
             const colTasks = filteredTasks.filter((t) => t.status === col.id);
 
             return (
               <div
                 key={col.id}
-                className="bg-slate-100/70 p-3 rounded-xl border border-slate-200/80 flex flex-col min-h-[500px]"
+                className="flex min-h-0 min-w-0 flex-col rounded-xl border border-slate-200/80 bg-slate-100/70 p-3 md:min-h-[500px]"
               >
-                <div className="flex items-center justify-between mb-3 px-1">
-                  <span className="font-bold text-xs uppercase tracking-wider text-slate-600">
+                <div className="flex items-center justify-between mb-3 px-1 gap-2">
+                  <span className="min-w-0 break-words font-bold text-xs uppercase tracking-wider text-slate-600">
                     {col.label}
                   </span>
-                  <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded text-[10px] font-mono font-bold">
+                  <span className="shrink-0 bg-slate-200 text-slate-700 px-2 py-0.5 rounded text-[10px] font-mono font-bold">
                     {colTasks.length}
                   </span>
                 </div>
 
-                <div className="space-y-3 flex-1">
+                <div className="space-y-3 flex-1 min-w-0">
                   {colTasks.map((task) => {
                     const assignee = people.find((p) => p.id === task.assignedTo);
                     const space = spaces.find((s) => s.id === task.spaceId);
@@ -259,22 +262,22 @@ export const TasksView: React.FC = () => {
                     return (
                       <div
                         key={task.id}
-                        className={`p-3 bg-white rounded-lg border shadow-2xs space-y-2 hover:border-slate-300 transition-all ${
+                        className={`min-w-0 p-3 bg-white rounded-lg border shadow-2xs space-y-2 hover:border-slate-300 transition-all ${
                           isOverdue ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <h4 className="font-bold text-xs text-slate-900 leading-snug">
+                          <h4 className="min-w-0 break-words font-bold text-xs text-slate-900 leading-snug">
                             {task.title}
                           </h4>
-                          <Badge status={task.priority} size="sm" />
+                          <div className="shrink-0"><Badge status={task.priority} size="sm" /></div>
                         </div>
 
-                        <p className="text-xs text-slate-500 line-clamp-2">{task.description}</p>
+                        <p className="text-xs text-slate-500 line-clamp-2 break-words">{task.description}</p>
 
                         {space && (
-                          <div className="text-[10px] font-medium text-slate-500 flex items-center gap-1">
-                            <Layers className="w-3 h-3 text-indigo-500" /> {space.name}
+                          <div className="text-[10px] font-medium text-slate-500 flex items-start gap-1 min-w-0">
+                            <Layers className="w-3 h-3 text-indigo-500 shrink-0 mt-0.5" /> <span className="break-words">{space.name}</span>
                           </div>
                         )}
 
@@ -284,15 +287,15 @@ export const TasksView: React.FC = () => {
                             {task.checklist.map((chk) => (
                               <label
                                 key={chk.id}
-                                className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer"
+                                className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded px-1 text-[11px] text-slate-600 hover:bg-slate-50"
                               >
                                 <input
                                   type="checkbox"
                                   checked={chk.completed}
                                   disabled={mutationPending || task.status === 'completed' || task.status === 'cancelled' || !hasCapabilityWithLocation(currentUser, 'manageTasks', task.locationId)} onChange={() => void runMutation(() => toggleChecklistItem(task.id, chk.id))}
-                                  className="rounded text-indigo-600 focus:ring-indigo-500 w-3 h-3"
+                                  className="h-4 w-4 shrink-0 rounded text-indigo-600 focus:ring-indigo-500"
                                 />
-                                <span className={chk.completed ? 'line-through text-slate-400' : ''}>
+                                <span className={`min-w-0 break-words ${chk.completed ? 'line-through text-slate-400' : ''}`}>
                                   {chk.text}
                                 </span>
                               </label>
@@ -300,20 +303,21 @@ export const TasksView: React.FC = () => {
                           </div>
                         )}
 
-                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                          <div className="flex items-center gap-1">
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400">
+                          <div className="flex min-w-0 items-center gap-1">
                             {assignee?.avatar ? (
-                              <img src={assignee.avatar} className="w-4 h-4 rounded-full object-cover" />
+                              <img src={assignee.avatar} className="w-4 h-4 rounded-full object-cover shrink-0" />
                             ) : (
-                              <User className="w-3 h-3 text-slate-400" />
+                              <User className="w-3 h-3 text-slate-400 shrink-0" />
                             )}
-                            <span className="truncate">{assignee?.name || 'Chưa gán'}</span>
+                            <span className="min-w-0 break-words">{assignee?.name || 'Chưa gán'}</span>
                           </div>
 
                           {task.status !== 'completed' ? (
                             <button
+                              type="button"
                               disabled={mutationPending || !canCompleteTask(task, bookings) || !hasCapabilityWithLocation(currentUser, 'manageTasks', task.locationId)} onClick={() => setCompletingTask(task)}
-                              className="text-xs text-indigo-600 font-semibold hover:underline"
+                              className="min-h-10 shrink-0 rounded-md px-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
                             >
                               {vi.tasks.complete}
                             </button>
@@ -335,52 +339,55 @@ export const TasksView: React.FC = () => {
 
       {/* List View */}
       {viewMode === 'list' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px]">
-                <th className="py-3 px-4">{vi.tasks.modal.taskTitle}</th>
-                <th className="py-3 px-4">{vi.tasks.modal.taskType}</th>
-                <th className="py-3 px-4">{vi.tasks.modal.priority}</th>
-                <th className="py-3 px-4">Trạng thái</th>
-                <th className="py-3 px-4">{vi.tasks.modal.assignee}</th>
-                <th className="py-3 px-4">{vi.tasks.modal.dueDate}</th>
-                <th className="py-3 px-4 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredTasks.map((t) => {
-                const assignee = people.find((p) => p.id === t.assignedTo);
-                return (
-                  <tr key={t.id} className="hover:bg-slate-50">
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900">{t.title}</div>
-                      <div className="text-[11px] text-slate-400 line-clamp-1">{t.description}</div>
-                    </td>
-                    <td className="py-3 px-4 uppercase text-[10px] font-bold text-slate-500">{t.type}</td>
-                    <td className="py-3 px-4">
-                      <Badge status={t.priority} size="sm" />
-                    </td>
-                    <td className="py-3 px-4">
-                      <Badge status={t.status} size="sm" />
-                    </td>
-                    <td className="py-3 px-4">{assignee?.name || 'Chưa gán'}</td>
-                    <td className="py-3 px-4">{formatDate(t.dueAt)}</td>
-                    <td className="py-3 px-4 text-right">
-                      {t.status !== 'completed' && (
-                        <button
-                          disabled={mutationPending || !canCompleteTask(t, bookings) || !hasCapabilityWithLocation(currentUser, 'manageTasks', t.locationId)} onClick={() => setCompletingTask(t)}
-                          className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-semibold text-[11px]"
-                        >
-                          {vi.tasks.complete}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <div className="overflow-x-auto overscroll-x-contain">
+            <table className="min-w-[900px] w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px]">
+                  <th className="py-3 px-4">{vi.tasks.modal.taskTitle}</th>
+                  <th className="py-3 px-4">{vi.tasks.modal.taskType}</th>
+                  <th className="py-3 px-4">{vi.tasks.modal.priority}</th>
+                  <th className="py-3 px-4">Trạng thái</th>
+                  <th className="py-3 px-4">{vi.tasks.modal.assignee}</th>
+                  <th className="py-3 px-4">{vi.tasks.modal.dueDate}</th>
+                  <th className="py-3 px-4 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredTasks.map((t) => {
+                  const assignee = people.find((p) => p.id === t.assignedTo);
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50">
+                      <td className="py-3 px-4 max-w-80">
+                        <div className="font-semibold text-slate-900 break-words">{t.title}</div>
+                        <div className="text-[11px] text-slate-400 line-clamp-2 break-words">{t.description}</div>
+                      </td>
+                      <td className="py-3 px-4 uppercase text-[10px] font-bold text-slate-500">{t.type}</td>
+                      <td className="py-3 px-4">
+                        <Badge status={t.priority} size="sm" />
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge status={t.status} size="sm" />
+                      </td>
+                      <td className="py-3 px-4 max-w-48 break-words">{assignee?.name || 'Chưa gán'}</td>
+                      <td className="py-3 px-4 whitespace-nowrap">{formatDate(t.dueAt)}</td>
+                      <td className="py-3 px-4 text-right">
+                        {t.status !== 'completed' && (
+                          <button
+                            type="button"
+                            disabled={mutationPending || !canCompleteTask(t, bookings) || !hasCapabilityWithLocation(currentUser, 'manageTasks', t.locationId)} onClick={() => setCompletingTask(t)}
+                            className="min-h-10 whitespace-nowrap rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700"
+                          >
+                            {vi.tasks.complete}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -400,19 +407,22 @@ export const TasksView: React.FC = () => {
                 value={completionNote}
                 onChange={(e) => setCompletionNote(e.target.value)}
                 placeholder="Ví dụ: Đã kiểm tra không gian, thay ga giường, tất cả thiết bị hoạt động tốt."
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end">
               <button
+                type="button"
                 onClick={() => setCompletingTask(null)}
-                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 min-[430px]:w-auto"
               >
                 {vi.common.cancel}
               </button>
               <button
+                type="button"
+                disabled={mutationPending}
                 onClick={handleCompleteSubmit}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
+                className="min-h-11 w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 min-[430px]:w-auto"
               >
                 {vi.tasks.finalize}
               </button>
@@ -438,7 +448,7 @@ export const TasksView: React.FC = () => {
                 required
                 value={formData.locationId}
                 onChange={(e) => setFormData({ ...formData, locationId: e.target.value, spaceId: '' })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               >
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
@@ -453,7 +463,7 @@ export const TasksView: React.FC = () => {
               <select
                 value={formData.spaceId}
                 onChange={(e) => setFormData({ ...formData, spaceId: e.target.value })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               >
                 <option value="">Công việc chung tại địa điểm</option>
                 {availableSpaces.map((s) => (
@@ -473,7 +483,7 @@ export const TasksView: React.FC = () => {
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="Ví dụ: Vệ sinh tổng thể phòng Suite 101 sau khi trả phòng"
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+              className={fieldClass}
             />
           </div>
 
@@ -484,7 +494,7 @@ export const TasksView: React.FC = () => {
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               placeholder="Hướng dẫn chi tiết..."
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+              className="min-h-24 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
@@ -494,7 +504,7 @@ export const TasksView: React.FC = () => {
               <select
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               >
                 <option value="housekeeping">Vệ sinh / Dọn dẹp</option>
                 <option value="maintenance">Bảo trì</option>
@@ -510,7 +520,7 @@ export const TasksView: React.FC = () => {
               <select
                 value={formData.priority}
                 onChange={(e) => setFormData({ ...formData, priority: e.target.value as any })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               >
                 <option value="low">Thấp</option>
                 <option value="normal">Bình thường</option>
@@ -524,7 +534,7 @@ export const TasksView: React.FC = () => {
               <select
                 value={formData.assignedTo}
                 onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className={fieldClass}
               >
                 <option value="">Chưa phân công</option>
                 {people.map((p) => (
@@ -543,7 +553,7 @@ export const TasksView: React.FC = () => {
               required
               value={formData.dueAt}
               onChange={(e) => setFormData({ ...formData, dueAt: e.target.value })}
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+              className={fieldClass}
             />
           </div>
 
@@ -556,21 +566,21 @@ export const TasksView: React.FC = () => {
               value={formData.checklistStr}
               onChange={(e) => setFormData({ ...formData, checklistStr: e.target.value })}
               placeholder="Dọn phòng tắm, Thay ga giường, Kiểm tra tủ lạnh"
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+              className={fieldClass}
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+          <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:w-auto"
             >
               {vi.common.cancel}
             </button>
             <button
               disabled={mutationPending} type="submit"
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs"
+              className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 sm:w-auto"
             >
               Tạo nhiệm vụ
             </button>
@@ -580,4 +590,3 @@ export const TasksView: React.FC = () => {
     </div>
   );
 };
-

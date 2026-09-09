@@ -63,34 +63,39 @@ export const CalendarView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
-        <div>
+      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.calendar.title}</h1>
           <p className="text-xs text-slate-500 mt-1">
             Ma trận trực quan quản lý lịch đặt phòng, thời gian nhận phòng và lịch bảo trì
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <button
+            type="button"
+            aria-label="Lùi 7 ngày"
             onClick={() => moveDays(-7)}
-            className="p-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-slate-700 transition-colors"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
+            type="button"
             onClick={() => {
               const d = new Date();
               d.setHours(0, 0, 0, 0);
               setStartDate(d);
             }}
-            className="px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-xs font-semibold border border-indigo-100 transition-colors"
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 sm:flex-none"
           >
             Hôm nay
           </button>
           <button
+            type="button"
+            aria-label="Tiến 7 ngày"
             onClick={() => moveDays(7)}
-            className="p-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-slate-700 transition-colors"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -98,12 +103,12 @@ export const CalendarView: React.FC = () => {
       </div>
 
       {/* Calendar Matrix Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[900px]">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="overflow-x-auto overscroll-x-contain">
+          <table className="min-w-[760px] w-full text-left border-collapse sm:min-w-[900px]">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-xs">
-                <th className="py-3 px-4 w-60 border-r border-slate-200 sticky left-0 bg-slate-50 z-10">
+                <th className="sticky left-0 z-10 w-36 min-w-36 border-r border-slate-200 bg-slate-50 px-3 py-3 sm:w-60 sm:min-w-60 sm:px-4">
                   Không gian & Địa điểm
                 </th>
                 {days.map((day, idx) => {
@@ -111,7 +116,7 @@ export const CalendarView: React.FC = () => {
                   return (
                     <th
                       key={idx}
-                      className={`py-3 px-2 text-center border-r border-slate-100 text-[11px] min-w-[100px] ${
+                      className={`min-w-[80px] border-r border-slate-100 px-1.5 py-3 text-center text-[11px] sm:min-w-[100px] sm:px-2 ${
                         isToday ? 'bg-indigo-50/80 text-indigo-900 font-bold' : ''
                       }`}
                     >
@@ -131,10 +136,10 @@ export const CalendarView: React.FC = () => {
                 return (
                   <tr key={space.id} className="hover:bg-slate-50/50">
                     {/* Space Info Sticky Column */}
-                    <td className="py-3 px-4 border-r border-slate-200 sticky left-0 bg-white z-10">
-                      <div className="font-bold text-xs text-slate-900">{space.name}</div>
-                      <div className="text-[10px] text-slate-400 truncate">{loc?.name}</div>
-                      <div className="flex items-center gap-1 mt-1">
+                    <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-3 py-3 sm:px-4">
+                      <div className="break-words font-bold text-xs text-slate-900">{space.name}</div>
+                      <div className="mt-0.5 break-words text-[10px] text-slate-400">{loc?.name}</div>
+                      <div className="flex flex-wrap items-center gap-1 mt-1">
                         <Badge status={space.operationalStatus} size="sm" />
                       </div>
                     </td>
@@ -163,30 +168,31 @@ export const CalendarView: React.FC = () => {
                       return (
                         <td
                           key={dIdx}
-                          className="py-2 px-1 border-r border-slate-100 text-center align-top relative h-16"
+                          className="relative h-16 border-r border-slate-100 px-1 py-2 text-center align-top"
                         >
                           {activeBooking ? (
-                            <div
+                            <button
+                              type="button"
                               onClick={() => setSelectedBooking(activeBooking)}
-                              className={`p-1.5 rounded text-[11px] font-semibold text-left cursor-pointer transition-all shadow-2xs ${
+                              className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-[11px] font-semibold shadow-2xs transition-all ${
                                 activeBooking.bookingStatus === 'checked_in'
                                   ? 'bg-indigo-600 text-white hover:bg-indigo-700'
                                   : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300'
                               }`}
                             >
-                              <span className="block truncate leading-tight">
+                              <span className="block break-words leading-tight">
                                 {activeBooking.customer.name}
                               </span>
-                              <span className="block text-[9px] opacity-80 uppercase font-mono">
+                              <span className="block truncate text-[9px] opacity-80 uppercase font-mono">
                                 #{activeBooking.id}
                               </span>
-                            </div>
+                            </button>
                           ) : activeIssue && space.operationalStatus === 'maintenance' ? (
-                            <div className="p-1 rounded bg-rose-100 border border-rose-300 text-rose-900 text-[10px] font-semibold text-left">
+                            <div className="min-h-11 rounded bg-rose-100 border border-rose-300 p-1 text-left text-[10px] font-semibold text-rose-900">
                               <span className="flex items-center gap-1 font-bold">
                                 <Wrench className="w-3 h-3 text-rose-700 shrink-0" /> Khóa bảo trì
                               </span>
-                              <span className="block truncate opacity-80">{activeIssue.description}</span>
+                              <span className="block break-words opacity-80">{activeIssue.description}</span>
                             </div>
                           ) : (
                             <span className="text-[10px] text-slate-300 font-mono select-none hover:text-slate-500">
@@ -213,29 +219,29 @@ export const CalendarView: React.FC = () => {
           subtitle="Chi tiết đặt phòng & kiểm soát trạng thái"
         >
           <div className="space-y-4 text-xs text-slate-700">
-            <div className="grid grid-cols-2 gap-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
-              <div>
+            <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 min-[430px]:grid-cols-2">
+              <div className="min-w-0">
                 <span className="font-semibold text-slate-500 block">Thời gian nhận phòng</span>
-                <span className="font-bold text-slate-900">
+                <span className="font-bold text-slate-900 break-words">
                   {formatDateTime(selectedBooking.startDateTime)}
                 </span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="font-semibold text-slate-500 block">Thời gian trả phòng</span>
-                <span className="font-bold text-slate-900">
+                <span className="font-bold text-slate-900 break-words">
                   {formatDateTime(selectedBooking.endDateTime)}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-slate-500">Trạng thái đặt phòng:</span>
               <Badge status={selectedBooking.bookingStatus} />
-              <span className="font-semibold text-slate-500 ml-4">Thanh toán:</span>
+              <span className="font-semibold text-slate-500 sm:ml-2">Thanh toán:</span>
               <Badge status={selectedBooking.paymentStatus} />
             </div>
 
-            <div className="border-t border-slate-100 pt-3 space-y-1">
+            <div className="border-t border-slate-100 pt-3 space-y-1 break-words">
               <p>
                 <strong className="text-slate-900">Email liên hệ:</strong> {selectedBooking.customer.email}
               </p>
@@ -257,8 +263,9 @@ export const CalendarView: React.FC = () => {
 
             <div className="flex justify-end pt-3 border-t border-slate-100">
               <button
+                type="button"
                 onClick={() => setSelectedBooking(null)}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold"
+                className="min-h-11 w-full rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 sm:w-auto"
               >
                 {vi.common.close}
               </button>
@@ -269,4 +276,3 @@ export const CalendarView: React.FC = () => {
     </div>
   );
 };
-
