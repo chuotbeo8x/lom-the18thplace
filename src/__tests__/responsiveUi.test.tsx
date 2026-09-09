@@ -1,0 +1,99 @@
+import React from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppContext, type AppContextType } from '../context/AppContext';
+import { Modal } from '../components/common/Modal';
+import { AppShell } from '../components/layout/AppShell';
+import { PeopleView } from '../components/views/PeopleView';
+
+const originalWindow = (globalThis as any).window;
+const originalDocument = (globalThis as any).document;
+const originalAct = (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
+
+afterAll(() => {
+  for (const [key, value] of [['window', originalWindow], ['document', originalDocument], ['IS_REACT_ACT_ENVIRONMENT', originalAct]]) {
+    if (value === undefined) delete (globalThis as any)[key]; else (globalThis as any)[key] = value;
+  }
+});
+
+beforeAll(() => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  (globalThis as any).window = { addEventListener() {}, removeEventListener() {} };
+  (globalThis as any).document = { body: { style: { overflow: '' } } };
+});
+
+const base = {
+  organization: { id: 'org', name: 'The 18th Place', code: 'lom' },
+  currentUser: { id: 'owner', name: 'Owner', roles: ['owner'], assignedLocationIds: [] },
+  locations: [], spaces: [], people: [], bookings: [], currentLocationId: null, activeLocation: null,
+  setCurrentLocationId() {},
+} as unknown as AppContextType;
+
+async function render(node: React.ReactNode, value = base) {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<AppContext.Provider value={value}>{node}</AppContext.Provider>);
+  });
+  return tree;
+}
+
+const withClass = (tree: ReactTestRenderer, value: string) => tree.root.findAll(
+  node => typeof node.props.className === 'string' && node.props.className.includes(value),
+);
+
+describe('responsive UI foundation', () => {
+  it('keeps shared modal content inside the dynamic viewport with an internal scroll region', async () => {
+    const tree = await render(<Modal isOpen onClose={() => {}} title="Dialog">Content</Modal>);
+    const dialog = tree.root.findByProps({ role: 'dialog' });
+    expect(dialog.props.className).toContain('100dvh');
+    expect(dialog.props.className).toContain('min-h-0');
+    expect(withClass(tree, 'overflow-y-auto').length).toBe(1);
+    expect(withClass(tree, 'scroll-pb-24').length).toBe(1);
+    const close = tree.root.findByProps({ 'aria-label': 'Đóng' });
+    expect(close.props.className).toContain('min-h-11');
+    await act(async () => tree.unmount());
+  });
+
+  it('mounts a real mobile account menu instead of a dead menu toggle', async () => {
+    const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
+    const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-account-menu' });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    await act(async () => toggle.props.onClick());
+    expect(tree.root.findAllByProps({ id: 'mobile-account-menu' }).length).toBe(1);
+    expect(tree.root.findAllByProps({ id: 'mobile-account-menu' })[0].findAllByType('button').some(button => button.children.includes('Đăng xuất'))).toBe(true);
+    expect(withClass(tree, 'overflow-x-clip').length).toBe(1);
+    await act(async () => tree.unmount());
+  });
+
+  it('gives People provisioning controls mobile touch height and keeps actions reachable', async () => {
+    const tree = await render(<PeopleView />, {
+      ...base,
+      addPerson: async () => {},
+      updatePerson: async () => {},
+      provisionStaff: async () => {},
+      resetStaffPassword: async () => {},
+    });
+
+    const addButton = tree.root.findAllByType('button').find(button =>
+      typeof button.props.className === 'string' && button.props.className.includes('bg-indigo-600'),
+    );
+    expect(addButton).toBeDefined();
+    expect(addButton!.props.className).toContain('min-h-11');
+    await act(async () => addButton!.props.onClick());
+
+    const profileControls = tree.root.findAllByType('input').filter(input => input.props.type !== 'checkbox');
+    expect(profileControls.length).toBeGreaterThan(0);
+    expect(profileControls.every(input => input.props.className.includes('min-h-11'))).toBe(true);
+
+    const loginToggle = tree.root.findAllByType('input').find(input => input.props.type === 'checkbox');
+    expect(loginToggle).toBeDefined();
+    await act(async () => loginToggle!.props.onChange({ target: { checked: true } }));
+
+    const password = tree.root.findByProps({ id: 'staff-password' });
+    expect(password.props.className).toContain('min-h-11');
+    expect(withClass(tree, 'sticky bottom-0').length).toBe(1);
+    const actionButtons = withClass(tree, 'sticky bottom-0')[0].findAllByType('button');
+    expect(actionButtons.every(button => button.props.className.includes('min-h-11'))).toBe(true);
+    await act(async () => tree.unmount());
+  });
+});
