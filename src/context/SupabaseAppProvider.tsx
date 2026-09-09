@@ -1,3 +1,4 @@
+import { staffAccount } from '../services/staffAccountService';
 import { createBootstrapRefresh } from '../services/bootstrapRefresh';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { Person } from '../types';
@@ -572,6 +573,14 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     updateIssueStatus,
     addAsset,
     updateAsset: updateAssetAction,
+    provisionStaff: async (person, password) => {
+      await staffAccount('provision', { ...person, organizationId: data.organization.id }, password);
+      await refresh();
+    },
+    resetStaffPassword: async (person, password) => {
+      await staffAccount('reset', { ...person, organizationId: data.organization.id }, password);
+      await refresh();
+    },
     addPerson,
     updatePerson: updatePersonAction,
     addInventoryCategory,

@@ -62,6 +62,8 @@ export interface AppContextType {
   updateAsset: (asset: Asset) => Promise<void>;
   addPerson: (person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updatePerson: (person: Person) => Promise<void>;
+  provisionStaff: (person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'> & {id?: string}, password: string) => Promise<void>;
+  resetStaffPassword: (person: Person, password: string) => Promise<void>;
   addInventoryCategory: (category: Omit<InventoryCategory, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   addInventoryItem: (item: Omit<InventoryItem, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateInventoryItem: (item: InventoryItem) => Promise<void>;

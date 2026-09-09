@@ -19,9 +19,13 @@ import {
 import { Person, PersonRole } from '../../types';
 
 export const PeopleView: React.FC = () => {
-  const { organization, currentUser, people, locations, currentLocationId, addPerson, updatePerson } = useApp();
+  const { organization, currentUser, people, locations, currentLocationId, addPerson, updatePerson, provisionStaff, resetStaffPassword } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
 
+
+  const [loginEnabled, setLoginEnabled] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const closeModal = () => { if (!mutationPending) { setIsModalOpen(false); setTemporaryPassword(''); } };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRole, setFilterRole] = useState<string>('all');
@@ -80,6 +84,7 @@ export const PeopleView: React.FC = () => {
   });
 
   const handleOpenCreateModal = () => {
+    setLoginEnabled(false); setTemporaryPassword('');
     setEditingPerson(null);
     setFormData({
       name: '',
@@ -95,6 +100,7 @@ export const PeopleView: React.FC = () => {
   };
 
   const handleOpenEditModal = (p: Person) => {
+    setLoginEnabled(false); setTemporaryPassword('');
     setEditingPerson(p);
     setFormData({
       name: p.name,
@@ -132,9 +138,11 @@ export const PeopleView: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
-    if (!formData.name || !formData.email) return;
+    if (!formData.name || (loginEnabled && !formData.email)) return;
 
-    if (editingPerson) {
+    if (loginEnabled) {
+      await provisionStaff({organizationId: organization.id, ...formData, ...(editingPerson ? {id: editingPerson.id} : {})}, temporaryPassword);
+    } else if (editingPerson) {
       await updatePerson({
         ...editingPerson,
         ...formData,
@@ -143,8 +151,10 @@ export const PeopleView: React.FC = () => {
       await addPerson({
         organizationId: organization.id,
         ...formData,
+        roles: [], // Profile only: do not silently create an invitation.
       });
     }
+    setTemporaryPassword('');
     setIsModalOpen(false);
   });
 
@@ -282,7 +292,7 @@ export const PeopleView: React.FC = () => {
       {/* Modal: Add or Edit Personnel */}
       <Modal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={closeModal}
         title={editingPerson ? 'Chỉnh sửa hồ sơ nhân sự' : vi.people.addPerson}
         subtitle="Thiết lập thông tin liên hệ, vai trò và quyền truy cập địa điểm"
         maxWidth="lg"
@@ -303,10 +313,10 @@ export const PeopleView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.people.modal.email}</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">{loginEnabled ? 'Email đăng nhập' : vi.people.modal.email}</label>
               <input
                 type="email"
-                required
+                required={loginEnabled}
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder="nguyenvana@nexusops.com"
@@ -341,6 +351,20 @@ export const PeopleView: React.FC = () => {
             </div>
           </div>
 
+          <div className="space-y-2 border border-slate-200 rounded-lg p-3">
+            <label className="flex items-center gap-2 text-xs font-semibold">
+              <input type="checkbox" checked={loginEnabled} disabled={mutationPending} onChange={e => {setLoginEnabled(e.target.checked); setTemporaryPassword('');}} />
+              Cho phép đăng nhập {editingPerson ? '(cấp mới / khôi phục quyền)' : ''}
+            </label>
+            {(loginEnabled || editingPerson) && <>
+              <label htmlFor="staff-password" className="block text-xs">Mật khẩu tạm{!loginEnabled ? ' (chỉ nhập khi đặt lại)' : ''}</label>
+              <input id="staff-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required={loginEnabled} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg" />
+              <p className="text-xs text-slate-500">Từ 12 ký tự. Bạn tự giao email và mật khẩu cho nhân sự; không cần email kích hoạt.</p>
+            </>}
+            {editingPerson && <button type="button" disabled={mutationPending || temporaryPassword.length < 12} onClick={() => runMutation(async () => { await resetStaffPassword(editingPerson, temporaryPassword); setTemporaryPassword(''); setIsModalOpen(false); })} className="text-xs font-semibold text-indigo-700 disabled:opacity-50">Đặt lại mật khẩu tài khoản đã liên kết</button>}
+          </div>
+
+          {(editingPerson || loginEnabled) && <>
           {/* Roles Selector */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -388,6 +412,8 @@ export const PeopleView: React.FC = () => {
             </div>
           </div>
 
+          </>}
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Ghi chú ca làm việc / Lịch trình</label>
             <input
@@ -402,7 +428,7 @@ export const PeopleView: React.FC = () => {
           <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
+              onClick={closeModal}
               className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50"
             >
               {vi.common.cancel}

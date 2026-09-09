@@ -266,3 +266,75 @@ describe('Post-merge database integrity', () => {
     await expect(db.exec(`select public.set_task_checklist_item_completed('${item}',false)`)).rejects.toThrow(/terminal/);
   });
 });
+
+const staffProfile = async () => (await rows(`select public.save_person_profile(${q(11)},null,'New staff','new@example.test',null,null,'active',null,'{}','{}') id`))[0].id;
+const prepareStaff = (p:string|null,roles="array['security']",locations=`array[${q(21)}::uuid]`,reset=false,email='new@example.test') => rows(`select private.prepare_staff_account(${q(11)},${p?`'${p}'`:'null'},'${email}',${roles},${locations},${reset}) v`);
+const finishStaff = (p:string|null) => rows(`select private.finish_staff_account(${q(11)},${p?`'${p}'`:'null'},${q(4)},'new@example.test',array['security'],array[${q(21)}::uuid],'{"name":"New staff"}') id`);
+describe('staff provisioning database authorization and exact relationships',()=>{
+  it('creates one new profile and membership with exact roles and location; staff RLS is scoped',async()=>{
+    await db.exec('reset role'); await prepareStaff(null);
+    await db.exec(`insert into auth.users values(${q(4)},'new@example.test')`); // Auth boundary simulated, not an Auth login test.
+    const p=(await finishStaff(null))[0].id;
+    const m=(await rows(`select * from public.organization_memberships where user_id=${q(4)}`))[0];
+    expect(m.person_id).toBe(p);expect(m.roles).toEqual(['security']);expect(m.status).toBe('active');
+    expect((await rows(`select location_id from public.membership_locations where membership_id='${m.id}'`)).map(r=>r.location_id)).toEqual([id(21)]);
+    await asUser(4);expect((await rows('select id from public.locations')).map(r=>r.id)).toEqual([id(21)]);
+    expect((await rows(`select id from public.spaces where location_id=${q(22)}`))).toHaveLength(0);
+  });
+  it('links the exact existing Person without duplicating it and revokes its pending invitation',async()=>{
+    const p=await staffProfile();await db.exec(`select public.set_person_access('${p}','new@example.test',array['security'],array[${q(21)}::uuid])`);
+    await db.exec('reset role');await prepareStaff(p);await db.exec(`insert into auth.users values(${q(4)},'new@example.test')`);
+    expect((await finishStaff(p))[0].id).toBe(p);
+    expect((await rows("select * from public.people where email='new@example.test'"))).toHaveLength(1);
+    expect((await rows(`select status from public.membership_invitations where person_id='${p}'`))[0].status).toBe('revoked');
+    await asUser(4);expect((await rows('select public.claim_membership_invitation() v'))[0].v).toBe(null);
+  });
+  it('rejects authenticated access to the private privileged entrypoints even for Owner',async()=>{
+    await expect(prepareStaff(null)).rejects.toThrow(/permission denied/);
+  });
+  it('rechecks database actor privilege even through the server connection',async()=>{
+    await asUser(2);await db.exec('reset role');await expect(prepareStaff(null)).rejects.toThrow('staff_not_authorized');
+  });
+  it('Admin cannot grant Owner/Admin',async()=>{
+    await db.exec(`reset role;update public.organization_memberships set roles=array['admin'] where id=${q(72)}`);await asUser(2);await db.exec('reset role');
+    await expect(prepareStaff(null,"array['admin']")).rejects.toThrow('staff_owner_required');
+  });
+  it('rejects cross-organization locations',async()=>{
+    await db.exec('reset role');await expect(prepareStaff(null,"array['security']",`array[${q(23)}::uuid]`)).rejects.toThrow('staff_invalid_locations');
+  });
+  it('rejects an existing Auth email without taking over that account',async()=>{
+    await db.exec(`reset role;insert into auth.users values(${q(4)},'new@example.test')`);
+    await expect(prepareStaff(null)).rejects.toThrow('staff_email_exists');
+  });
+  it('rejects an email belonging to another Person',async()=>{
+    await staffProfile();await db.exec('reset role');await expect(prepareStaff(null)).rejects.toThrow('staff_email_other_person');
+  });
+  it('active membership must use reset; reset preserves exact membership and Person',async()=>{
+    const p=await staffProfile();await db.exec(`reset role;insert into auth.users values(${q(4)},'new@example.test')`);await finishStaff(p);
+    const before=await rows(`select * from public.organization_memberships where person_id='${p}'`);
+    const reset=(await prepareStaff(p,"'{}'","'{}'",true))[0].v;expect(reset.user_id).toBe(id(4));expect(reset.person_id).toBe(p);
+    expect(await rows(`select * from public.organization_memberships where person_id='${p}'`)).toEqual(before);
+    await expect(prepareStaff(p)).rejects.toThrow('staff_already_active');
+  });
+  it('reactivates an inactive membership without changing its identity',async()=>{
+    const p=await staffProfile();await db.exec(`reset role;insert into auth.users values(${q(4)},'new@example.test')`);await finishStaff(p);
+    const m=(await rows(`update public.organization_memberships set status='inactive' where person_id='${p}' returning id`))[0].id;
+    expect((await prepareStaff(p))[0].v.user_id).toBe(id(4));await finishStaff(p);
+    expect((await rows(`select id,status from public.organization_memberships where person_id='${p}'`))).toEqual([{id:m,status:'active'}]);
+  });
+  it('denies reset of global credentials linked to another organization',async()=>{
+    const p=await staffProfile();await db.exec(`reset role;insert into auth.users values(${q(4)},'new@example.test')`);await finishStaff(p);
+    await db.exec(`insert into public.organization_memberships(organization_id,user_id,roles) values(${q(12)},${q(4)},array['owner'])`);
+    await expect(prepareStaff(p,"'{}'","'{}'",true)).rejects.toThrow('staff_shared_account');
+  });
+  it('prevents a later invitation from rebinding a provisioned identity',async()=>{
+    const p=await staffProfile();await db.exec(`reset role;insert into auth.users values(${q(4)},'new@example.test')`);await finishStaff(p);
+    await expect(db.exec(`update public.organization_memberships set person_id=${q(61)} where user_id=${q(4)}`)).rejects.toThrow('staff_email_other_person');
+  });
+  it('has no application password columns or password arguments in provisioning SQL',async()=>{
+    await db.exec('reset role');
+    expect(await rows("select column_name from information_schema.columns where table_schema in ('public','private') and column_name ~* 'password|passwd' ")).toHaveLength(0);
+    const sql=readFileSync(resolve('supabase/migrations/20260909141924_admin_provision_staff_accounts.sql'),'utf8');
+    expect(sql).not.toMatch(/p_password|encrypted_password|crypt\(/i);
+  });
+});
