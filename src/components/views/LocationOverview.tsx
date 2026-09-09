@@ -52,37 +52,38 @@ export const LocationOverview: React.FC<{
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Banner */}
-      <div className="relative rounded-2xl bg-slate-900 overflow-hidden shadow-md text-white">
+      <div className="relative overflow-hidden rounded-2xl bg-slate-900 text-white shadow-md">
         <img
           src={
             activeLocation.coverImage ||
             'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=800&auto=format&fit=crop&q=80'
           }
           alt={activeLocation.name}
-          className="w-full h-52 object-cover opacity-35"
+          className="absolute inset-0 h-full w-full object-cover opacity-35"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/60 to-transparent" />
 
-        <div className="absolute bottom-6 left-6 right-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs bg-indigo-500/80 px-2 py-0.5 rounded font-bold uppercase">
+        <div className="relative flex min-h-52 flex-col justify-end gap-4 p-4 sm:p-6 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="max-w-full break-all rounded bg-indigo-500/80 px-2 py-0.5 font-mono text-xs font-bold uppercase">
                 {activeLocation.code}
               </span>
               <Badge status={activeLocation.status} />
             </div>
-            <h1 className="text-2xl font-extrabold mt-1 text-white leading-tight">
+            <h1 className="mt-1 break-words text-2xl font-extrabold leading-tight text-white">
               {activeLocation.name}
             </h1>
-            <p className="text-xs text-slate-300 mt-1 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-indigo-400" /> {activeLocation.address}
+            <p className="mt-1 flex min-w-0 items-start gap-1.5 text-xs text-slate-300">
+              <MapPin className="mt-px h-3.5 w-3.5 shrink-0 text-indigo-400" />
+              <span className="min-w-0 break-words">{activeLocation.address}</span>
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs bg-black/40 backdrop-blur-xs px-3 py-2 rounded-xl border border-white/10">
-            <Users className="w-4 h-4 text-indigo-400" />
-            <span>Quản lý:</span>
-            <span className="font-semibold text-white">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs backdrop-blur-xs md:max-w-[45%]">
+            <Users className="h-4 w-4 shrink-0 text-indigo-400" />
+            <span className="shrink-0">Quản lý:</span>
+            <span className="min-w-0 break-words font-semibold text-white">
               {locManagers.length > 0 ? locManagers.map((m) => m.name).join(', ') : 'Chưa phân công'}
             </span>
           </div>
@@ -90,7 +91,7 @@ export const LocationOverview: React.FC<{
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 gap-4 min-[430px]:grid-cols-3 lg:grid-cols-5">
         <StatCard
           title="Tổng không gian"
           value={locSpaces.length}
@@ -134,16 +135,16 @@ export const LocationOverview: React.FC<{
       </div>
 
       {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Spaces Matrix */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 className="text-base font-semibold text-slate-900">Danh sách không gian tại {activeLocation.name}</h2>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+          <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
+            <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">Danh sách không gian tại {activeLocation.name}</h2>
             <button
               onClick={() => onNavigate('loc_spaces')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+              className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              Tất cả không gian <ArrowRight className="w-3.5 h-3.5" />
+              Tất cả không gian <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -151,14 +152,14 @@ export const LocationOverview: React.FC<{
             {locSpaces.map((sp) => (
               <div
                 key={sp.id}
-                className="p-3 bg-slate-50/80 rounded-lg border border-slate-200 flex items-center justify-between gap-3"
+                className="flex min-w-0 flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/80 p-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between"
               >
-                <div>
-                  <div className="font-bold text-slate-900 text-xs">{sp.name}</div>
-                  <div className="text-[11px] text-slate-500 capitalize">{sp.type.replace('_', ' ')} • Sức chứa: {sp.capacity}</div>
+                <div className="min-w-0">
+                  <div className="break-words text-xs font-bold text-slate-900">{sp.name}</div>
+                  <div className="break-words text-[11px] capitalize text-slate-500">{sp.type.replace('_', ' ')} • Sức chứa: {sp.capacity}</div>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1 min-[430px]:shrink-0 min-[430px]:justify-end">
                   <Badge status={sp.operationalStatus} size="sm" />
                   <Badge status={sp.occupancyStatus} size="sm" />
                   <Badge status={sp.housekeepingStatus} size="sm" />
@@ -169,14 +170,14 @@ export const LocationOverview: React.FC<{
         </div>
 
         {/* Tasks & Maintenance */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 className="text-base font-semibold text-slate-900">Nhiệm vụ đang mở ({openTasks.length})</h2>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+          <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
+            <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">Nhiệm vụ đang mở ({openTasks.length})</h2>
             <button
               onClick={() => onNavigate('loc_tasks')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+              className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              Bảng nhiệm vụ <ArrowRight className="w-3.5 h-3.5" />
+              Bảng nhiệm vụ <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -184,13 +185,13 @@ export const LocationOverview: React.FC<{
             {openTasks.slice(0, 5).map((t) => (
               <div
                 key={t.id}
-                className="p-3 bg-white rounded-lg border border-slate-200 flex items-center justify-between gap-3"
+                className="flex min-w-0 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between"
               >
-                <div>
-                  <div className="font-semibold text-slate-900 text-xs">{t.title}</div>
+                <div className="min-w-0">
+                  <div className="break-words text-xs font-semibold text-slate-900">{t.title}</div>
                   <div className="text-[11px] text-slate-400">Hạn chót {formatDate(t.dueAt)}</div>
                 </div>
-                <Badge status={t.priority} size="sm" />
+                <div className="self-start min-[430px]:shrink-0 min-[430px]:self-auto"><Badge status={t.priority} size="sm" /></div>
               </div>
             ))}
           </div>
@@ -199,4 +200,3 @@ export const LocationOverview: React.FC<{
     </div>
   );
 };
-
