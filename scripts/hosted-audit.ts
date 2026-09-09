@@ -140,6 +140,17 @@ try {
     await data(owner.from('locations').update({ name: tag + '-rt2' }).eq('id', loc.id)); await eventually(() => re.events.length > 0);
     manifest.realtime = re;
   }).catch(e => { console.error('REALTIME_DIAGNOSTIC', e.message); process.exitCode = 1; });
+  await check('Hosted socket disconnect/reconnect restores event delivery', async () => {
+    const re = manifest.realtime;
+    assert(re, 'Successful Realtime baseline required');
+    await staff.realtime.disconnect();
+    assert(staff.realtime.connectionState() === 'closed', 'Socket did not close');
+    staff.realtime.connect();
+    await eventually(() => staff.realtime.isConnected() && re.channel.state === 'joined');
+    const count = re.events.length;
+    await data(owner.from('locations').update({ name: tag + '-socket-' + randomUUID() }).eq('id', loc.id).select('id').single());
+    await eventually(() => re.events.length > count);
+  }).catch(e => { console.error('SOCKET_DIAGNOSTIC', e.message); process.exitCode = 1; });
   await check('Role/location revocation rejects hosted reads and RPCs', async () => {
     await rpc(owner, 'set_person_access', { p_person_id: staffPerson, p_email: users[1].email, p_roles: ['accountant'], p_location_ids: [] });
     const rows = await data(staff.from('locations').select('*').eq('id', loc.id)); assert(rows.length === 0, 'Revoked location still readable');
