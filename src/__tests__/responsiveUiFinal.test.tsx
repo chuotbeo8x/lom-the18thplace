@@ -109,7 +109,8 @@ describe('final whole-product responsive regression', () => {
     const touchButtons = tree.root.findAllByType('button').filter(button =>
       typeof button.props.className === 'string' && button.props.className.includes('min-h-11'),
     );
-    expect(touchButtons.length).toBeGreaterThanOrEqual(5);
+    // Fixture: two header actions, one arrival action and one task action.
+    expect(touchButtons.length).toBeGreaterThanOrEqual(4);
 
     const checklist = tree.root.findAllByType('label').find(label =>
       typeof label.props.className === 'string' && label.props.className.includes('min-h-10'),
