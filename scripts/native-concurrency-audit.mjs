@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root = process.env.LOM_AUDIT_REPO;
 if (!root) throw new Error('Explicit LOM_AUDIT_REPO required');
 const dir = mkdtempSync(join(tmpdir(), 'lom-native-audit-'));
-const server = new EmbeddedPostgres({ databaseDir: join(dir, 'db'), user: 'postgres', password: randomBytes(32).toString('hex'), port: 15439, persistent: false, createPostgresUser: false, postgresFlags: ['-h', '127.0.0.1'], onLog: () => {}, onError: message => console.error(String(message)) });
+const server = new EmbeddedPostgres({ databaseDir: join(dir, 'db'), user: 'postgres', password: randomBytes(32).toString('hex'), port: 15439, persistent: false, createPostgresUser: false, initdbFlags: ['--encoding=UTF8', '--locale=C'], postgresFlags: ['-h', '127.0.0.1'], onLog: () => {}, onError: message => console.error(String(message)) });
 const clients = [];
 const connect = async () => { const c = server.getPgClient(); await c.connect(); clients.push(c); return c; };
 const id = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
