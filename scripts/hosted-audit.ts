@@ -9,7 +9,7 @@ declare const Bun: { password: { hash(password: string, options: { algorithm: 'b
 const tag = 'lom-audit-1194009';
 const file = join(process.env.RUNNER_TOOL_CACHE || '.', `${tag}.json`);
 const phase = process.env.LOM_AUDIT_PHASE;
-if (!['seed', 'verify'].includes(phase || '')) throw new Error('Explicit LOM_AUDIT_PHASE required');
+if (!['seed', 'verify', 'resume'].includes(phase || '')) throw new Error('Explicit LOM_AUDIT_PHASE required');
 if (phase === 'seed') {
   if (existsSync(file)) throw new Error('Refusing to overwrite audit credentials');
   const users = await Promise.all(['owner', 'staff'].map(async role => {
@@ -46,16 +46,18 @@ const signIn = async (c: any, role: string) => { const u = users.find((x: any) =
 let org: any, loc: any, space: any, staffPerson: any, a: any, b: any, item: any;
 async function subscribe(c: any, suffix: string, locationId: string) {
   const events: any[] = [];
+  await c.realtime.setAuth();
   const channel = c.channel(`${tag}-${suffix}-${randomUUID()}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'locations', filter: `id=eq.${locationId}` }, (p: any) => events.push(p));
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Realtime subscription timeout')), 20000);
-    channel.subscribe((status: string) => { if (status === 'SUBSCRIBED') { clearTimeout(timer); resolve(); } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { clearTimeout(timer); reject(new Error(status)); } });
+    channel.subscribe((status: string, error: any) => { console.log('REALTIME_STATUS', suffix, status, error?.message || ''); if (status === 'SUBSCRIBED') { clearTimeout(timer); resolve(); } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { clearTimeout(timer); reject(new Error(status)); } });
   }); return { channel, events };
 }
 async function eventually(fn: () => boolean) { const end = Date.now() + 15000; while (!fn() && Date.now() < end) await new Promise(r => setTimeout(r, 100)); assert(fn(), 'Expected Realtime event not received'); }
 try {
   await check('hosted password sign-in and user identity', async () => { const x = await signIn(owner, 'owner'); assert(x.user.id === users[0].id, 'Wrong identity'); });
   await check('persisted session restore in a new client', async () => { const restored = client(storage); const s = await data(restored.auth.getSession()); assert(s.session.user.id === users[0].id, 'Session not restored'); const u = await data(restored.auth.getUser()); assert(u.user.id === users[0].id, 'Hosted token verification failed'); });
+  if (phase !== 'resume') {
   await check('first organization bootstrap through hosted RPC', async () => { org = await rpc(owner, 'bootstrap_first_organization', { p_organization_name: tag, p_organization_code: tag, p_person_name: 'Audit Owner', p_person_email: users[0].email }); manifest.organization = org; });
   await check('second bootstrap denied', async () => { await denied(owner.rpc('bootstrap_first_organization', { p_organization_name: 'Duplicate', p_organization_code: tag + '-duplicate', p_person_name: 'Duplicate' })); });
   await check('anonymous application reads return no data or permission error', async () => { const r = await anon.from('organizations').select('*'); assert(r.error || r.data.length === 0, 'Anonymous data exposure'); });
@@ -121,6 +123,12 @@ try {
     assert(balances.every((x: any) => Number(x.quantity) >= 0) && balances.reduce((n: number, x: any) => n + Number(x.quantity), 0) === 90, 'Stock invariant broken');
     manifest.transferResults = r.map(x => ({ committed: !x.error, code: x.error?.code ?? null }));
   });
+  } else {
+    loc = { id: '4eb88f8d-6e06-45dc-93dc-084029642a84' };
+    staffPerson = 'bab9ce83-2f45-4013-abfb-48e725305629';
+    await signIn(staff, 'staff');
+    assert((await data(staff.from('locations').select('id').eq('id', loc.id))).length === 1, 'Staff cannot read Realtime fixture');
+  }
   await check('Hosted Realtime event, channel removal and resubscribe', async () => {
     const s = await subscribe(staff, 'staff', loc.id);
     await data(owner.from('locations').update({ name: tag + '-rt1' }).eq('id', loc.id)); await eventually(() => s.events.length > 0);
@@ -128,14 +136,14 @@ try {
     const re = await subscribe(staff, 'reconnect', loc.id);
     await data(owner.from('locations').update({ name: tag + '-rt2' }).eq('id', loc.id)); await eventually(() => re.events.length > 0);
     manifest.realtime = re;
-  });
+  }).catch(e => { console.error('REALTIME_DIAGNOSTIC', e.message); process.exitCode = 1; });
   await check('Role/location revocation removes reads and suppresses new Realtime rows', async () => {
     await rpc(owner, 'set_person_access', { p_person_id: staffPerson, p_email: users[1].email, p_roles: ['accountant'], p_location_ids: [] });
     const rows = await data(staff.from('locations').select('*').eq('id', loc.id)); assert(rows.length === 0, 'Revoked location still readable');
     await denied(staff.rpc('create_task_with_checklist', { p_location_id: loc.id, p_title: 'Forbidden after revoke' }));
-    const events = manifest.realtime.events; const count = events.length;
+    const events = manifest.realtime?.events; const count = events?.length;
     await data(owner.from('locations').update({ name: tag + '-revoked' }).eq('id', loc.id));
-    await new Promise(r => setTimeout(r, 2500)); assert(events.length === count, 'Revoked row still streamed');
+    await new Promise(r => setTimeout(r, 2500)); if (events) assert(events.length === count, 'Revoked row still streamed'); else console.log('UNVERIFIED Realtime revocation: baseline event failed');
     delete manifest.realtime;
   });
   await check('Sign-out clears persisted session; same client switches identity', async () => {

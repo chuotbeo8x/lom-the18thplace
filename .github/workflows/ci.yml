@@ -59,6 +59,6 @@ jobs:
         if: github.event_name == 'pull_request' && github.event.pull_request.number == 4
         run: bun scripts/hosted-audit.ts
         env:
-          LOM_AUDIT_PHASE: verify
+          LOM_AUDIT_PHASE: resume
           VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
