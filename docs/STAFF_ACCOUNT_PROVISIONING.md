@@ -7,7 +7,7 @@ Branch: `codex/admin-provision-staff-accounts`
 
 People retains its existing modal. New profiles are profile-only unless **Cho phép đăng nhập** is selected. Direct provisioning takes login email, a 12–128 character temporary password, roles and location assignments. Editing an existing profile also offers a separate password-reset action. Existing passwords are never read or displayed. Password state is cleared on completion/close. Existing invitation-based edit/access behavior is retained.
 
-`staff-accounts` is a Supabase Edge Function. It verifies the bearer token with Auth `getUser`, sets the verified actor's transaction-local `auth.uid()` context, and calls private PostgreSQL helpers over the server-only `SUPABASE_DB_URL`. Those helpers use existing `is_org_admin` and `caller_is_owner` authorization. The function uses the server-only `SUPABASE_SERVICE_ROLE_KEY` solely for Auth Admin operations. Neither secret is part of the Vite dependency graph or browser bundle.
+`staff-accounts` is a Supabase Edge Function. It verifies the bearer token with Auth `getUser`, sets the verified actor's transaction-local `auth.uid()` context, and calls private PostgreSQL helpers over the server-only `SUPABASE_DB_URL`. Those helpers use existing `is_org_admin` and `caller_is_owner` authorization. The function uses the server-only `SUPABASE_SERVICE_ROLE_KEY` solely for Auth Admin operations. Neither secret is part of the Vite dependency graph or browser bundle. `supabase/config.toml` disables only the legacy gateway JWT verifier for this function; mandatory Auth `getUser(token)` verification in the handler supports current asymmetric signing keys. Missing/invalid tokens are rejected before parsing or executing the operation.
 
 `private.prepare_staff_account` and `private.finish_staff_account` are SECURITY INVOKER, non-public-schema helpers with EXECUTE revoked from PUBLIC/anon/authenticated. They are called by the privileged database connection; no browser-callable provisioning RPC is introduced. Normal application reads and mutations remain under existing RLS/RPC rules.
 
@@ -34,6 +34,7 @@ Passwords are passed only to Auth Admin. Explicit whitelisting prevents credenti
 - `src/components/views/PeopleView.tsx`: compact direct-login/password reset controls.
 - `src/context/AppContextRuntime.tsx`, `src/context/SupabaseAppProvider.tsx`: new actions and refresh.
 - `src/services/staffAccountService.ts`: Edge invocation and safe Vietnamese errors.
+- `supabase/config.toml`: per-function gateway configuration; handler enforces authentication.
 - `supabase/functions/staff-accounts/{index,handler,execute}.ts`: runtime, authenticated boundary, orchestration.
 - `supabase/migrations/20260909141924_admin_provision_staff_accounts.sql`: private helpers, active-Person uniqueness, identity preservation trigger.
 - `src/__tests__/staffAccountBoundary.test.ts`, `src/__tests__/databaseIntegrity.test.ts`: Auth boundary mocks and real PostgreSQL regression coverage.

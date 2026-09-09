@@ -1,0 +1,6 @@
+project_id = "lom-the18thplace"
+
+[functions.staff-accounts]
+# Authentication is mandatory in handler.ts via Auth getUser(token), compatible
+# with current asymmetric signing keys as well as legacy JWTs.
+verify_jwt = false
