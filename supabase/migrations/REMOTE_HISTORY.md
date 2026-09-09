@@ -2,7 +2,7 @@
 
 Project: `nuqvsubteppsopuubgza` (The 18th Place Project)
 
-This file records the migration versions currently applied to the connected Supabase project. All 23 applied migrations are materialized in this repository using the exact SQL stored in `supabase_migrations.schema_migrations` for versions 1-16 and the integration-owned SQL for versions 17-23. The remote database is no longer the sole schema source of truth for this migration chain.
+This file records the migration versions currently applied to the connected Supabase project. The original 23 applied migrations are materialized in this repository using the exact SQL stored in `supabase_migrations.schema_migrations` for versions 1-16 and the integration-owned SQL for versions 17-23. The remote database is no longer the sole schema source of truth for this migration chain.
 
 Applied order:
 
@@ -30,6 +30,12 @@ Applied order:
 22. `20260907182601_harden_public_table_non_dml_grants`
 23. `20260907182637_lom_maintenance_trusted_write_boundary_v1`
 
-## Merge gate
+24. `20260908212816_post_merge_integrity`
+25. `20260908212822_reject_nonfinite_operational_numbers`
+26. `20260908213848_location_insert_returning_visibility`
 
-Migration source control is complete for the current remote history. The previous `bun.lock` was intentionally removed because it represented the obsolete Firebase dependency graph and did not contain the pinned Supabase client. Before merge, run a real Bun install to generate a fresh lockfile from the Supabase-only `package.json`, then run TypeScript, tests, and the production build in an execution environment. Do not hand-edit or synthesize the lockfile. After runtime validation, perform the final branch diff review; Supabase Security Advisor currently reports zero findings.
+## Audit application — 2026-09-08/09
+
+The user authorized this existing greenfield project as integration/UAT. The original 23 versions were checked before applying the two pending PR #4 contents. Version 20260907075022 has the documented local optional-helper guard and was not reapplied. The migration tool assigned 20260908212816 and 20260908212822 to the exact contents previously named 20260908030322 and 20260908141404; filenames now match remote versions. The third migration fixes the reproduced owner Location INSERT RETURNING visibility failure. All three content hashes match remote history; see the audit report.
+
+All 26 migrations replay in SQL regression tests. A real Bun lock is committed. The final validation gate includes install, lint, Bun tests, Vitest, build and dependency audit. Security Advisor returned one Auth leaked-password-protection WARN during UAT and zero lints after test identities were deleted; no Auth setting was changed. No merge or frontend deployment is performed by this audit.

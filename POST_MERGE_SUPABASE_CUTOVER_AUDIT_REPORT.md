@@ -1,12 +1,22 @@
-# Post-merge Supabase cutover audit — 2026-09-08
+# Post-merge Supabase cutover audit — 2026-09-09
 
 ## Scope and verdict
 
-**AUTOMATED VALIDATION PASSES WITH FIXES; THE END-TO-END AUDIT IS NOT COMPLETE.** Browser/Auth/Realtime UAT and independent-connection concurrency are blocked by the execution environment. Production application is outside the authorized scope.
+**NOT SIGNED OFF FOR MERGE.** Hosted Auth/PostgREST and operational verification have substantially advanced. A reproduced Location creation defect is fixed. Browser UAT and proven overlapping independent PostgreSQL transactions remain environment-blocked. Hosted Realtime delivery/resubscribe/revocation later passed after two initial timeouts; their unexplained intermittency remains documented. Green automated checks do not substitute for the blocked gates.
 
-Base: `d345b3dbe53cb9bc32e232bc3e314e24407875e2` (rechecked against remote main). Base tree: `9aedf20149c417dc4fd08f5068d93e6b343fad6b`. Branch: `codex/post-merge-supabase-cutover-audit`. The PR head/CI identify the final commit; this document does not embed its own self-referential commit hash.
+Repository `chuotbeo8x/lom-the18thplace`, PR #4, branch `codex/post-merge-supabase-cutover-audit`. Original main base `d345b3dbe53cb9bc32e232bc3e314e24407875e2`; accepted continuation head `1194009486ca06382a1cfa9697a69dc41254e988`. The final PR commit and its CI identify this report revision without embedding a self-referential hash.
 
-No deployment, merge, live migration, live test-user creation, or production data mutation was performed. The remote project's existing defects remain until the proposed changes are separately approved and applied. No UI redesign, new product module, persistence backend, or generic refactor was introduced.
+The user explicitly authorized the existing greenfield Supabase project for migration/integration/UAT. Pending migration history was verified before application. No project reset, schema recreation, frontend deployment, merge, paid resource, second backend, weakened authorization or generic refactor was performed.
+
+Status meanings: **VERIFIED** = actually executed at the stated layer; **FIXED** = reproduced defect with narrow correction and regression; **NOT REPRODUCED** = attempted failure not observed, not a guarantee; **ENVIRONMENT-BLOCKED** = exact execution obstacle and residual risk recorded; **ACCEPTED LIMITATION** = documented existing behavior, not a newly waived acceptance gate. A failed integration observation is marked **FAILED / unresolved**, never relabeled PASS.
+
+## New findings since accepted head
+
+- **C1 — P1 product / RLS visibility, FIXED.** Fresh owner bootstraps successfully, then the application's Location INSERT followed by RETURNING (`.insert(...).select('*').single()`) fails with SQLSTATE 42501. The stable `can_access_location(id)` lookup cannot see the newly inserted row during SELECT visibility evaluation. The narrow policy correction checks owner/admin authority against the row's organization directly; non-admin staff retain the original explicit-location predicate. No grants or trusted RPCs changed. The new owner INSERT RETURNING regression failed before correction; both owner success and staff denial regressions now pass. Hosted CI #86 reproduced the defect; CI #87 verified the corrected create/read/update path.
+- **C2 — intermittent hosted Realtime observation, NOT REPRODUCED in the final diagnostic; no product fix claimed.** CI #87 and #88 reached SUBSCRIBED but received no staff Location UPDATE within 15 seconds. The publication includes locations and UPDATE; an authenticated subscription and active replication slots were observed. CI #89 used an owner comparison subscriber, a unique updated value with UPDATE result verification, and a 3-second post-subscription settling interval: both owner and staff received one event. Channel removal, fresh resubscription and another event passed; after revocation the existing staff subscription received no new row during 2.5 seconds. Several diagnostic factors changed, so the earlier timeout's cause is not proven and this is not labeled FIXED. Residual risk: cold-start or intermittent missed events, especially before the first successful delivery.
+- **C3 — Security Advisor configuration warning observed during UAT.** Leaked password protection is disabled. No RLS/database security lints were returned. This is a project Auth configuration warning, not a reproduced access exploit; no plan change or paid resource was created.
+
+Accepted fixes below remain preserved: 1 P0, 8 original P1, 6 P2 and relevant P3. C1 brings reproduced fixed P1 findings to 9; C2 is tracked separately as an intermittent observation.
 
 ## Findings, reproduction, fixes and regression coverage
 
@@ -16,7 +26,7 @@ All database reproductions use the actual ordered repository SQL in isolated Pos
 
 **N1 — canonical nonfinite numeric corruption, fixed in the continuation.** At the prior audit head `49d3e3bc3fa0d513df8db79296dbe30acb2d7b4b`, an authenticated owner can call `record_stock_movement` with `p_quantity='NaN'::numeric` and successfully poison the stock balance and movement history. `create_booking_with_spaces(p_total_amount=>'NaN'::numeric)` also succeeds. This is canonical stock/financial corruption under the playbook's P0 definition, not a cross-tenant exploit.
 
-Root cause: PostgreSQL numeric NaN satisfies ordinary nonnegative/positive comparisons, so the existing checks did not reject it. The new migration `20260908141404_reject_nonfinite_operational_numbers.sql` adds seven table constraints requiring numeric values below numeric Infinity. Existing nonnegative checks, precision, grants, RLS and RPC boundaries remain unchanged. It covers all six booking amounts, stock balances/movements, both minimum-stock fields, asset purchase price and maintenance cost.
+Root cause: PostgreSQL numeric NaN satisfies ordinary nonnegative/positive comparisons, so the existing checks did not reject it. The new migration `20260908212822_reject_nonfinite_operational_numbers.sql` adds seven table constraints requiring numeric values below numeric Infinity. Existing nonnegative checks, precision, grants, RLS and RPC boundaries remain unchanged. It covers all six booking amounts, stock balances/movements, both minimum-stock fields, asset purchase price and maintenance cost.
 
 Before fix: the two new existing-RPC regression tests **both failed because the calls succeeded**; the original 39 DB tests passed. After fix: the tests reject these writes and verify rollback; expanded coverage exercises all six booking amounts and authorized catalog/asset CRUD. A read-only production preflight found **zero NaN rows across all seven tables**. No records were edited. Migration validation intentionally fails if invalid records appear before a future cutover; it does not silently repair financial or stock history.
 
@@ -79,76 +89,86 @@ Negative and positive role checks, mutation UI gates, SQL grants, RLS helpers an
 - Actor user/person identity is obtained from `auth.uid()` and active membership, not caller-supplied identity. Canonical lifecycle audit entries remain in trusted transactions. Noncanonical CRUD still uses its existing follow-up activity path; an interrupted client may omit those descriptive logs.
 - One operational channel is removed on organization/account change and unmount; refresh debounce and membership revalidation timers/listeners are cleaned up. Realtime events remain protected by RLS; the full snapshot is scoped by authorized organization/location reads.
 
-## Migration history and Supabase advisors
 
-Project: `nuqvsubteppsopuubgza`. Remote operations were read-only.
+## Migration history and advisors — VERIFIED
 
-- All **23 original repository migrations** were compared with `supabase_migrations.schema_migrations`, in order, including statement content: all matched the remote history before this audit.
-- New migrations: `20260908030322_post_merge_integrity.sql` and `20260908141404_reject_nonfinite_operational_numbers.sql`, both created through the Supabase CLI. Neither is **applied remotely**.
-- One intentional historical-text change: conditional REVOKE in `20260907075022_harden_rls_auto_enable_function.sql` to make fresh replay safe. Existing hosted behavior remains identical; this does not claim the edited text is already in remote migration history.
-- Full fresh replay succeeds locally. No duplicate new policy definitions or active Firebase/SpaceLock schema exists. The migration changes future write validation; it does not silently rewrite any existing inconsistent records.
-- **Security Advisor: 0 lints.**
-- **Performance Advisor: 43 INFO `unused_index` notices; 0 WARN/ERROR.** No index was removed merely because current usage counters are empty. See [Supabase unused-index guidance](https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index).
+Project `nuqvsubteppsopuubgza` was initially greenfield: zero Auth users and organizations. Before applying anything, all 23 historical versions were checked: 22 matched local text exactly; `20260907075022` has the already documented optional-helper guard locally and was not replayed remotely.
 
-These advisor results describe the unchanged remote schema. They do not certify the unapplied migration; local SQL tests and privilege inspection cover the proposal. After a future approved cutover, apply the migration before the updated frontend and rerun advisors/UAT.
+| Applied remote version | PR migration content | Remote/local content MD5 |
+| --- | --- | --- |
+| `20260908212816_post_merge_integrity` | Originally `20260908030322_post_merge_integrity.sql` | `6e9ffe1c1694962aa257575aad866bc0` |
+| `20260908212822_reject_nonfinite_operational_numbers` | Originally `20260908141404_reject_nonfinite_operational_numbers.sql` | `ca01e0ef56517e5eb105ab2dc632d008` |
+| `20260908213848_location_insert_returning_visibility` | C1 narrow policy correction | `632d650bea984c852d59c25faef99201` |
 
-## Validation evidence
+The migration tool assigned execution-time versions. Repository filenames now match those recorded versions to prevent duplicate pending detection. Exact content hashes were verified again against all three remote history rows. The chain is now 26 migrations; no reset or historical replay was performed. `REMOTE_HISTORY.md` records the mapping. All 26 replay in the isolated SQL regression suite.
 
-The original supported workflow was executed with real Bun, including dependency installation. Original suite: 42 passing tests. Initial audit suite: **95 passing tests across 8 files**, including 39 database tests, 7 authorization/refresh tests, 5 React mutation tests, 1 dependency regression, 1 additional cutover-copy assertion and all original tests.
+Security Advisor after application and while test identities existed: **1 WARN, leaked password protection disabled; no database/RLS security lints**. The final rerun after deleting both test identities returned **0 lints**. No Auth setting was changed, so disappearance from the empty-project advisor output is not evidence that password protection was enabled. See [password protection guidance](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection). No paid plan change was made. Performance Advisor: **27 INFO unused-index findings, no WARN/ERROR** after operational tests exercised indexes; the earlier 43 count was before integration activity. No index removed. See [unused-index guidance](https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index).
 
-| Check | Result |
+## Executed hosted verification
+
+Evidence: [CI #86 — Location reproduction](https://github.com/chuotbeo8x/lom-the18thplace/actions/runs/34281468223), [CI #87 — operational integration](https://github.com/chuotbeo8x/lom-the18thplace/actions/runs/34281815388), [CI #88 — session/revocation continuation](https://github.com/chuotbeo8x/lom-the18thplace/actions/runs/34307861540), [CI #89 — successful Realtime diagnostic](https://github.com/chuotbeo8x/lom-the18thplace/actions/runs/34308057689). Logs include `AUDIT_RESULTS`; the opt-in harness is `scripts/hosted-audit.ts`. No service-role key is used: ordinary owner/staff Auth access tokens plus the publishable key exercise PostgREST and trusted RPCs. Temporary CI remote-test invocation is removed after completion.
+
+| Gate | Status and exact extent |
 | --- | --- |
-| `bun install` | PASS; real lockfile, targeted qs override |
-| `bun run lint` | PASS (`tsc --noEmit`, with React types installed) |
-| `bun test` | PASS, 110/110 in the continuation |
-| `bun run test` / `node node_modules/vitest/vitest.mjs run` | PASS via Vitest, 110/110 in the continuation |
-| `bun run build` | PASS; existing chunk-size warning retained |
-| `bun audit` | PASS, zero vulnerabilities across 336 packages after qs fix |
-| Supabase Security / Performance Advisors | Completed; results above |
-| `git diff --check` | PASS |
-| Browser UAT | BLOCKED: controlled browser navigation to local dev server returns `net::ERR_BLOCKED_BY_CLIENT`; no interactive flow was declared passed |
+| Password sign-in | VERIFIED actual hosted Auth identity for owner and staff |
+| Session restore | VERIFIED new Supabase client restores persisted token storage and validates via hosted getUser; not browser reload/localStorage |
+| First organization | VERIFIED hosted bootstrap succeeds; repeat bootstrap denied |
+| Invitation / People | VERIFIED atomic profile save, persisted pending invitation, staff Auth sign-in and claim, resulting membership/person linkage |
+| Anonymous / Location authorization | VERIFIED no anonymous application rows, staff cannot read/write unassigned Location; owner Location/Space create/read/update succeeds after C1 |
+| Booking lifecycle | VERIFIED hosted create/update/confirm/check-in/check-out, checkout dirty side effect and reservation release |
+| Tasks/checklists | VERIFIED create/update/toggle/complete; terminal checklist rejection; generated turnover completion |
+| Maintenance | VERIFIED critical block rejects booking; status transitions and resolution release block |
+| Inventory | VERIFIED in 100, transfer 40, out 10, rejected overdraw 1000; total 90, A60/B30 |
+| Concurrent HTTP Booking | VERIFIED two simultaneous PostgREST requests: one success, one 23P01; only one booking/reservation persisted |
+| Concurrent HTTP Inventory | VERIFIED simultaneous opposite transfers of 5: both committed; A60/B30 total90, nonnegative; returned outcomes reconciled |
+| Hosted Realtime | VERIFIED final owner/staff UPDATE event, removeChannel returns ok and zero staff channels, fresh subscription receives another event; initial timeouts retained as C2 |
+| Revocation | VERIFIED hosted RLS reads return no Location and task RPC fails after assigned scope removed; no new UPDATE on existing staff subscription for 2.5 seconds after a previously successful baseline |
+| Sign-out / account switch | VERIFIED sign-out clears stored session; same client signs in as staff and cannot retain owner's Location access; both users sign out, zero Auth sessions observed |
+| UI stale data / forms | Provider and mutation component tests VERIFIED; actual DOM clearing, loading/error UX, form persistence and cross-tab storage events ENVIRONMENT-BLOCKED |
 
-Before/after evidence: a detached exact-base worktree ran 47 new regression cases, producing **16 pass / 31 fail**. Supporting new test utilities were copied there only to exercise the tests. Failures on new RPC absence (profile atomic save and optional identification signature) establish the missing boundary, not a successful old endpoint exploit. Existing-path failures include bootstrap recursion, owner demotion, repeated checkout/completion, multi-space cleanup, task linkage/terminal edits, maintenance reopening, endpoint contradictions and scope reassignment. The separate copy and dependency tests were also observed failing immediately before their narrow fixes. Normal final runs do not enable the baseline-only migration switch.
+These are **18 distinct hosted groups across successive runs**, not 18 additional unit tests and not one uninterrupted fresh end-to-end run. CI #88's combined revocation label overstates Realtime suppression when its baseline failed; only its REST/RPC denial and sign-out assertions count. CI #89 supplies the successful Realtime baseline and suppression assertion.
 
-Dependency references: [bracket-key array-limit bypass](https://github.com/advisories/GHSA-x5fp-wj9c-mxmx), [attacker-controlled isBuffer](https://github.com/advisories/GHSA-4mjr-xmp4-gh2g). Both identify 6.16.0 as patched; no broad automatic dependency upgrade was used.
+## PostgreSQL independent-connection evidence and limits
 
-## Remaining manual UAT and deployment risks
+Two connector calls reported distinct PostgreSQL PIDs (181205/181206). Booking attempts used explicit transactions and ordinary authenticated owner context, with a 5-second hold: A failed with 23P01; B committed (PID181323). Follow-up SQL found only booking `7de821a4-3ad1-46a6-811d-ee85f1f138d8` (Audit SQL Race B) and its one reservation; no loser booking exists.
 
-1. Interactive sign-in, persisted-session restore, first bootstrap, invitation claim, sign-out, and two-account revoke/switch behavior need a reachable browser environment with approved test accounts.
-2. Click through Location/Space, Booking, check-in/out, Tasks, Maintenance, Inventory and People/Access against an isolated Supabase project carrying the new migration. Component tests do not substitute for these end-to-end flows.
-3. Verify Realtime reconnects and multi-tab revocation. A visible tab's periodic revalidation has up to a 30-second stale-display window when no event/focus occurs; database authorization is immediate. Hidden tabs revalidate when visible again.
-4. PGlite verifies PostgreSQL constraints and transactions, but does not reproduce simultaneous independent production connections, Auth tokens or PostgREST schema reloads. Multi-session booking races and opposite-direction stock transfers should be exercised on isolated Supabase; exclusion/row locks remain the authoritative protections. Retryable deadlocks must never be treated as committed success.
-5. Remote advisor cleanliness does not mean the reproduced application defects are absent. This PR is a reviewable proposal, with migration application, production data remediation if needed, merge and deployment all outside this audit's execution.
+Inventory transactions each used trusted RPCs to debit 1 from its own stock location, wait 5 seconds while retaining locks, then transfer 5 in opposite directions. Both committed on PIDs207446/207445. Exactly four marked movements persisted; balances became A59/B29 (total88), matching both successful debits and net-zero transfers. No nonnegative invariant failed. **Deadlock was NOT REPRODUCED.**
 
+Crucial corrective measurement: two calls dispatched through Promise.all with an 8-second sleep did **not overlap**:
 
-## Continuation — scope completion ledger
+| PID | Server start UTC | Server end UTC |
+| --- | --- | --- |
+| 207473 | 2026-09-09 03:38:04.713660 | 03:38:12.720054 |
+| 207474 | 2026-09-09 03:38:13.719684 | 03:38:21.727740 |
 
-Starting continuation SHA: `49d3e3bc3fa0d513df8db79296dbe30acb2d7b4b`; same audit branch and original main base. **Do not treat CI or this ledger as end-to-end sign-off.** Findings now total **1 P0, 8 P1 and 6 P2**, plus the original P3 items.
+Therefore distinct backend PIDs are not accepted as proof of simultaneous independent transactions. The connector serialized execution. **Direct multi-connection lock contention/deadlock/serialization verification remains ENVIRONMENT-BLOCKED**, despite genuine concurrent hosted HTTP requests. No direct PostgreSQL credential was available; no PostgreSQL/Docker binary was installed. `apt-get install -y postgresql` returned unable to locate package; `apt-get update` failed at setgroups/seteuid permissions. A fresh direct Supabase health probe timed out after 10 seconds; hosted API tests used the existing network-capable CI runner. No database password was reset and no privileged test helper or alternate persistence backend was introduced.
 
-The continuation adds **10 SQL tests** (49 total) and **5 mounted-provider tests** (110 total across 9 files). `providerLifecycle.test.tsx` mounts the real React provider with controlled Supabase/auth dependencies. It verifies immediate account-switch clearing, realtime burst debounce with stable channel count, focus-driven membership revocation, hidden-tab suppression/visible-tab revalidation, and unmount cleanup of subscriptions/listeners/timers. These are component integration tests, not hosted Supabase or browser tests. Bun and Vitest both run them.
+Residual risk: overlapping transaction lock waits, actual 40P01/40001 rollback and client handling of those *real transport responses* remain unproven. Three narrow inventory service tests confirm simulated 40P01, 40001 and disconnect errors never report committed success. They do not claim a real deadlock occurred. Exclusion, row locks, rollback and nonnegative constraints remain unchanged.
 
-| Original audit gate | Evidence / current disposition |
-| --- | --- |
-| Exact base / dedicated branch / no architecture rewrite | Original main and PR base remain `d345b3d...`; continued existing PR #4 |
-| RLS, Organization/Location isolation, trusted mutation boundaries | Isolated authenticated SQL success/rejection cases, migration/source review; remote Security Advisor 0 lints |
-| Bootstrap and invitation integrity | SQL tests pass; actual Supabase Auth sign-in, session restore, email claim remain BLOCKED |
-| Account switching, revocation, subscription cleanup | Mounted-provider tests now pass; multi-browser/token/Realtime transport behavior remains BLOCKED |
-| Booking lifecycle, conflicts, reservations and rollback | SQL and existing workflow tests pass; parallel independent DB connections remain BLOCKED |
-| Task and Maintenance lifecycle | SQL tests pass including side effects, generated links and atomic repair task; interactive UAT remains BLOCKED |
-| Inventory lifecycle, stock invariants, low-stock calculations | SQL/domain tests pass, including new nonfinite-input rejection; opposite-direction concurrent transfers remain BLOCKED |
-| Locations/Spaces/People/Assets and mutation UI | Source/RLS review and mutation component tests; full browser click-through remains BLOCKED |
-| Calendar/Today/Activity/workspace navigation | Existing domain/workflow and source review; interactive navigation/reload acceptance remains BLOCKED |
-| Performance and refresh behavior | Mounted-provider burst/channel/cleanup assertions; remote 43 INFO unused-index notices, no WARN/ERROR; no speculative index removal |
-| Migration replay / package lock / local validation | Fresh replay of all 25 migrations in isolated PostgreSQL; frozen Bun install unchanged; lint, 110 tests on both runners and production build pass |
-| Production data preflight for new numeric constraints | Read-only counts: 0 invalid rows in each of 7 affected tables at check time |
-| Merge / deploy / live migrations | NOT PERFORMED, explicitly outside authorization |
+## Browser UAT — ENVIRONMENT-BLOCKED
 
-### Environment evidence and exact remaining prerequisites
+The actual Vite server was attempted with 0.0.0.0; runtime network-interface enumeration failed (`uv_interface_addresses`, Unknown system error 1). Binding explicitly to 127.0.0.1 recovered a running Vite server on port3000. The prescribed cloud browser rejected both localhost and 127.0.0.1 navigation with `net::ERR_BLOCKED_BY_CLIENT`. No supported forwarding path was exposed; no frontend/application deployment or browser-policy bypass was used.
 
-- Restored the existing checkout and logs; did not replace the audit with a new unrelated branch.
-- Started the real Vite dev server. The prescribed cloud browser again rejected `http://localhost:3000` with `net::ERR_BLOCKED_BY_CLIENT`. Read the prescribed browser recovery guidance; no supported browser recovery mechanism exposed a reachable local application. No policy bypass or production deployment was attempted.
-- Native `postgres`, `initdb` and Docker are absent in the available workspace. The direct package-registry connection timed out; an isolated native Supabase stack could not be provisioned here from available tools.
-- Read-only Supabase branch discovery returned an empty branch list. The connected production project was not repurposed for test writes.
-- To close the remaining gates, execution needs a browser-reachable isolated app plus Supabase Auth/PostgREST/Realtime and a PostgreSQL endpoint permitting independent test connections, with this branch's migrations. That environment is not currently available. No claim that the original end-to-end request is complete is made.
+Unverified in a real browser: sign-in, persisted reload, first bootstrap, invitation claim, sign-out, account switching, revoked-data disappearance, Location/Space, all Booking transitions, Tasks/checklists, Maintenance, Inventory, People/Access, loading/disabled-submit/error/form retention, Calendar/Today/Activity navigation. Hosted API success does not prove these UI interactions. True multiple-tab behavior and forced network/socket reconnect were not executed; resubscription above is narrower evidence. Residual risk: DOM wiring, cross-tab cache/session synchronization, transport reconnect timing and mutation usability may still differ from component tests.
 
-Continuation local commands: real Bun 1.4.0 `install --frozen-lockfile` (no changes), `run lint`, `test`; Vitest CLI full run; `bun run build`; `git diff --check`. The earlier dependency audit result is historical evidence, not a new network audit in this restricted environment. Advisor results were refreshed read-only during the continuation.
+## Test data and cleanup
+
+Only audit-tagged fixtures were used. Owner `f5ef262f-1ce1-4138-b7b0-526e8d481bdb` and staff `0df82904-3636-4717-a228-9a49c81109ed` used `lom-audit-1194009-{owner,staff}@example.test`; no invitation email was sent. Passwords were generated on the existing runner, never committed or printed; setup used salted hashes and the successful harness deleted its credential file. No frontend secret was added.
+
+The first failed-run bootstrap organization `e39dff35-1d53-4f96-bfbe-e52d78d54041` was removed before the corrected fresh run. The successful operational organization `c4cb279a-f157-4826-bad4-7b8219ca3e3a` contained 2 people, 2 locations, 1 space, 3 bookings, 4 reservations, 8 tasks, 2 checklist items, 1 maintenance issue, 1 invitation, 1 inventory category/item, 2 stock locations/balances, 9 stock movements and 25 activity rows at final cleanup.
+
+Cleanup checked exact organization ID/code and exact user IDs/email/audit metadata, deleted scoped dependent operational rows, then the organization and those two Auth identities in one transaction. No reset or broad table deletion was used. Both users had signed out; zero Auth sessions were observed before identity deletion. Post-cleanup checks returned zero tagged organizations/users. Retained platform audit-log history is not application test data and was not purged. Issued access JWTs are not intrinsically invalidated by deleting an Auth user; removal of memberships/organization makes application RLS scope empty.
+
+## Final validation
+
+The supported gate is rerun after integration and cleanup on the final commit; CI contains all six required commands. Local final source validation also ran: real Bun1.4.0 install (277 checked installs, no changes), lint, Bun 115/115, Vitest 115/115 in 10 files, build, and bun audit with zero vulnerabilities across 336 packages. The suite includes 51 SQL regressions, 5 mounted-provider lifecycle cases and 3 inventory transport-failure cases. Build retains the existing approximately 663kB chunk warning; test-renderer/config deprecations remain informational.
+
+Before/after evidence remains preserved: original base 47 added cases produced 16 pass / 31 fail; NaN existing-RPC regressions failed before its constraints; Location INSERT RETURNING failed before C1 and passes after. These are actual reproductions, not speculative findings. `git diff --check` is included in final review. No test/constraint was weakened to obtain green validation.
+
+## Completion ledger and merge decision
+
+All original audit areas are accounted for in the findings, hosted matrix, preserved integrity checks and blocked-gate descriptions. Remaining acceptance gaps are browser UAT/multiple tabs/actual DOM stale-data removal, forced transport reconnect, proven overlapping independent DB transactions with real retryable failures, and C2's unexplained initial Realtime timeouts. The Auth password-protection warning observed during UAT remains recorded even though the final empty-project scan returns zero lints.
+
+**Do not interpret this report as an end-to-end PASS or an unconditional safe-to-merge recommendation. Keep PR #4 draft while these residual acceptance risks remain.** The authorized migration/integration work and cleanup were executed; the unavailable gates have exact attempts and residual risks documented. No merge or frontend deployment was performed.
+
+ACCEPTED LIMITATIONS from the existing design: visible-tab membership revalidation can take up to 30 seconds absent focus/events; hidden tabs revalidate on visibility return, while database denial is immediate. Distinct stock RPC requests are not exactly-once operations. Noncanonical descriptive CRUD logging can be missed on a client interruption. These are not newly granted waivers for the outstanding gates.
