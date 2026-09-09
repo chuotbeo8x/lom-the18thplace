@@ -127,23 +127,26 @@ try {
     loc = { id: '4eb88f8d-6e06-45dc-93dc-084029642a84' };
     staffPerson = 'bab9ce83-2f45-4013-abfb-48e725305629';
     await signIn(staff, 'staff');
+    await rpc(owner, 'set_person_access', { p_person_id: staffPerson, p_email: users[1].email, p_roles: ['reception'], p_location_ids: [loc.id] });
     assert((await data(staff.from('locations').select('id').eq('id', loc.id))).length === 1, 'Staff cannot read Realtime fixture');
   }
   await check('Hosted Realtime event, channel removal and resubscribe', async () => {
+    const diagnosticOwner = await subscribe(owner, 'owner-diagnostic', loc.id);
     const s = await subscribe(staff, 'staff', loc.id);
-    await data(owner.from('locations').update({ name: tag + '-rt1' }).eq('id', loc.id)); await eventually(() => s.events.length > 0);
+    await new Promise(r => setTimeout(r, 3000));
+    await data(owner.from('locations').update({ name: tag + '-rt1-' + randomUUID() }).eq('id', loc.id).select('id,name').single()); try { await eventually(() => s.events.length > 0); } finally { console.log('REALTIME_EVENT_COUNTS', { owner: diagnosticOwner.events.length, staff: s.events.length }); }
     assert(await staff.removeChannel(s.channel) === 'ok', 'Channel removal failed'); assert(staff.getChannels().length === 0, 'Channel leaked');
     const re = await subscribe(staff, 'reconnect', loc.id);
     await data(owner.from('locations').update({ name: tag + '-rt2' }).eq('id', loc.id)); await eventually(() => re.events.length > 0);
     manifest.realtime = re;
   }).catch(e => { console.error('REALTIME_DIAGNOSTIC', e.message); process.exitCode = 1; });
-  await check('Role/location revocation removes reads and suppresses new Realtime rows', async () => {
+  await check('Role/location revocation rejects hosted reads and RPCs', async () => {
     await rpc(owner, 'set_person_access', { p_person_id: staffPerson, p_email: users[1].email, p_roles: ['accountant'], p_location_ids: [] });
     const rows = await data(staff.from('locations').select('*').eq('id', loc.id)); assert(rows.length === 0, 'Revoked location still readable');
     await denied(staff.rpc('create_task_with_checklist', { p_location_id: loc.id, p_title: 'Forbidden after revoke' }));
     const events = manifest.realtime?.events; const count = events?.length;
     await data(owner.from('locations').update({ name: tag + '-revoked' }).eq('id', loc.id));
-    await new Promise(r => setTimeout(r, 2500)); if (events) assert(events.length === count, 'Revoked row still streamed'); else console.log('UNVERIFIED Realtime revocation: baseline event failed');
+    await new Promise(r => setTimeout(r, 2500)); if (events) assert(events.length === count, 'Revoked row still streamed'); else results.push({ name: 'Realtime revocation suppression', status: 'ENVIRONMENT-BLOCKED', error: 'Baseline event delivery failed; cannot verify suppression' });
     delete manifest.realtime;
   });
   await check('Sign-out clears persisted session; same client switches identity', async () => {
