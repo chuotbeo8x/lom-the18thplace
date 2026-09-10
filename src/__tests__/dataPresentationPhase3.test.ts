@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { scopeStockMovementsForLocation } from '../context/AppContextRuntime';
 import { requireSupabase } from '../lib/supabase';
 import { mapStockMovementRow } from '../repositories/supabase/operationalMappers';
+import { resolveLocationManagers } from '../services/supabaseBootstrapService';
 import { updateAsset } from '../services/supabaseOperationalActions';
-import type { Asset, StockMovement } from '../types';
+import type { Asset, Location, Person, StockMovement } from '../types';
 
 vi.mock('../lib/supabase', () => ({ requireSupabase: vi.fn() }));
 const mocked = <T,>(value: T) => value as T & ReturnType<typeof vi.fn>;
@@ -112,5 +113,21 @@ describe('Phase 3 data presentation integrity', () => {
     expect(secondEq).toHaveBeenCalledWith('location_id', 'loc-a');
     expect(select).toHaveBeenCalledWith('id');
     expect(single).toHaveBeenCalledOnce();
+  });
+
+  it('derives Location managers from exact Person role and Location assignment IDs', () => {
+    const locations = [
+      { id: 'loc-a', managerIds: [] },
+      { id: 'loc-b', managerIds: [] },
+    ] as unknown as Location[];
+    const people = [
+      { id: 'manager-a', name: 'Nguyễn An', roles: ['location_manager'], assignedLocationIds: ['loc-a'] },
+      { id: 'same-name-not-manager', name: 'Nguyễn An', roles: ['housekeeping'], assignedLocationIds: ['loc-a'] },
+      { id: 'manager-b', name: 'Nguyễn Bình', roles: ['location_manager'], assignedLocationIds: ['loc-b'] },
+    ] as unknown as Person[];
+
+    const projected = resolveLocationManagers(locations, people);
+    expect(projected.find((location) => location.id === 'loc-a')?.managerIds).toEqual(['manager-a']);
+    expect(projected.find((location) => location.id === 'loc-b')?.managerIds).toEqual(['manager-b']);
   });
 });
