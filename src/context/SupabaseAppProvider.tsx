@@ -360,7 +360,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const updateSpaceStatuses: AppContextType['updateSpaceStatuses'] = async (spaceId, operational, occupancy, housekeeping) => {
     const target = data.spaces.find((space) => space.id === spaceId);
-    if (!target) return;
+    if (!target) throw new Error('Không tìm thấy không gian hiện tại để cập nhật trạng thái.');
     await updateSpace({
       ...target,
       operationalStatus: operational ?? target.operationalStatus,
@@ -521,7 +521,9 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       actorName: currentUser.name,
     };
     const result = await SupabaseInventoryService.recordStockMovement(fullParams);
-    if (result.success) await refresh();
+    // Even a transport failure can be ambiguous after a server-side commit.
+    // Canonical re-read resolves the presentation without inventing success.
+    await refresh();
     return result;
   };
 
