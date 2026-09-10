@@ -1,0 +1,29 @@
+{
+  "short_name": "Quỹ Chung",
+  "name": "Quản Lý Quỹ Chung - Thu Chi & Chia Tiền Nhóm",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "display": "standalone",
+  "orientation": "portrait",
+  "description": "Ứng dụng quản lý Quỹ chung cho gia đình, nhóm bạn, du lịch, sự kiện với thu chi minh bạch, VietQR, chia tiền và quyết toán tự động."
+}
