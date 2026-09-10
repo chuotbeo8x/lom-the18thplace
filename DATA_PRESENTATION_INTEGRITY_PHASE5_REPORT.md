@@ -25,7 +25,7 @@ Evidence: **VERIFIED BY CODE INSPECTION**.
 - Final implementation SHA: `7147787e64b409a4e482757c8ceabca6eccd28e5`
 - Implementation CI: `#178`, workflow run `34442577473`, **SUCCESS**.
 
-The commit containing this completed report is the documentation closeout commit. A Git commit cannot truthfully embed its own final SHA without producing a different commit, so the exact documentation/head SHA and its separate exact-head CI are recorded in Draft PR #15 and the final handoff rather than through a recursive placeholder inside this file.
+The commit containing the completed 26-section report was `6b03d7c463258611538f1e8438a8905cc4d9a053`, and its exact-head CI was `#179`, workflow run `34442952261`, **SUCCESS**. This small follow-up records that already-completed documentation CI in the report; its own final head SHA and exact-head CI are recorded in Draft PR #15 and the final handoff because a Git commit cannot recursively embed its own SHA.
 
 Evidence: **VERIFIED BY CODE INSPECTION** and **VERIFIED BY CI**.
 
@@ -95,7 +95,7 @@ Confirmed affected UI entry points:
 - Asset full edit;
 - Person profile/access edit, including provisioning an already-open existing Person from stale profile/access state.
 
-The canonical A→B reproduction was encoded as component regressions: open from A → rerender provider with same ID/newer `updatedAt` B and an unrelated changed field → edit X in the unchanged local form → Save. Before the guard, the underlying full mutation was eligible to receive stale fields; after the fix the mutation function is not called and the modal exposes a conflict error.
+The canonical A→B reproduction was encoded as component regressions: open from A → rerender provider with same ID/newer `updatedAt` B and an unrelated changed field → edit X in the unchanged local form → Save. After the fix the underlying mutation function is not called and the modal exposes a conflict error.
 
 The narrow fix compares the snapshot's `id + updatedAt` against the current provider-visible canonical entity immediately before Save. If the current entity is absent or has a different `updatedAt`, Save rejects; the form is not blindly resynchronized and unsaved typing is preserved.
 
@@ -536,7 +536,14 @@ Full implementation validation on that run:
 - dependency/security audit: **No vulnerabilities found**, `336` packages checked;
 - production build: Vite `6.4.3`, **1,760 modules transformed**, success.
 
-Non-failing warnings remain informational: `react-test-renderer` deprecation/testing-environment warnings, future Vite config/esbuild/oxc warnings, chunk-size warning, and Actions Node 20 deprecation messaging while the workflow runs Node 24. No Phase 5 integrity gate failed on the locked implementation head.
+Documentation report CI checkpoint:
+
+- report commit: `6b03d7c463258611538f1e8438a8905cc4d9a053`;
+- CI `#179`, workflow run `34442952261`;
+- result: **SUCCESS**;
+- all native PostgreSQL, install, lint, Bun, Vitest, dependency audit and production build steps completed successfully.
+
+Non-failing warnings remain informational: `react-test-renderer` deprecation/testing-environment warnings, future Vite config/esbuild/oxc warnings, chunk-size warning, and Actions Node 20 deprecation messaging while the workflow runs Node 24. No Phase 5 integrity gate failed on the locked implementation head or report checkpoint.
 
 Evidence: native database gates **VERIFIED BY DATABASE/INTEGRATION TEST**; application tests **VERIFIED BY COMPONENT/UNIT TEST**; workflow identity/result **VERIFIED BY CI**.
 
@@ -547,9 +554,9 @@ Evidence: native database gates **VERIFIED BY DATABASE/INTEGRATION TEST**; appli
 - Stale-edit reproduction test checkpoint: `4bd2aa03e662d902b62b150545f969bc26937b5f`
 - Final implementation SHA: `7147787e64b409a4e482757c8ceabca6eccd28e5`
 - Exact implementation CI: `#178`, workflow run `34442577473`, **SUCCESS**
-- Documentation closeout: this report replaces the Phase 5 scaffold after implementation was locked and validated.
-- Exact documentation/head SHA: established by the commit containing this report and recorded in Draft PR #15/final handoff, rather than recursively self-referenced inside its own Git object.
-- Exact documentation-head CI: a separate full CI on that documentation SHA is required and recorded in Draft PR #15/final handoff before Phase 5 is declared complete.
+- Completed 26-section report commit: `6b03d7c463258611538f1e8438a8905cc4d9a053`
+- Exact report-commit CI: `#179`, workflow run `34442952261`, **SUCCESS**
+- Final documentation/head SHA and its exact CI: recorded in Draft PR #15 and final handoff because the current Git object cannot self-reference its own SHA.
 
 Final diff hygiene was reviewed from `0b9778c91e0e17b517c71940e42c7943d6e3218e`. Production changes map only to F1–F6. An unrelated Space copy drift identified during review was removed before implementation lock. No migrations, schema, RLS, authorization, grants, trusted RPCs, Booking concurrency, Inventory transaction rules, broad state architecture, responsive redesign or Phase 6 work were introduced.
 
