@@ -236,7 +236,7 @@ Non-blocking warnings only: React test renderer deprecation, Vite future config/
 
 CI #137 is explicitly intermediate evidence only; its new-test TypeScript mock typing failure was fixed and it is not used for closeout.
 
-The completed report commit triggers a second complete CI. Phase 3 is complete only if that exact final documentation/head CI is green; its authoritative SHA/run is recorded in PR #13 metadata because a Git commit cannot embed its own final SHA in its contents.
+Completed-report content checkpoint `c7449aeabc9b083dc9d73a70049e32c7b0d40c32` records the reconciled 20-section report. The report-checkpoint commit that records that SHA is the final documentation/head candidate; Phase 3 is complete only if complete CI is green on that exact head. The authoritative final documentation/head SHA and exact final-head CI run are recorded in Draft PR #13 metadata because a Git commit cannot embed its own SHA in its own contents.
 
 ## 20. SHA checkpoints
 
@@ -244,5 +244,5 @@ The completed report commit triggers a second complete CI. Phase 3 is complete o
 - Continuation audit checkpoint: `c603a8b3b747580a8877a70fa5206e8d5b69af6e`.
 - Final implementation SHA: `8a764c4f37b111743c659dfff1592dca51d1f2f8`.
 - Implementation validation: CI #149 / run `34426952136` — SUCCESS.
-- Completed-report content checkpoint: recorded by the follow-up documentation checkpoint commit after this content is committed.
-- Exact final documentation/head SHA and exact final-head CI are authoritative in Draft PR #13 metadata after the final CI completes; this avoids a false self-referential SHA claim inside the commit that defines that SHA.
+- Completed-report content checkpoint: `c7449aeabc9b083dc9d73a70049e32c7b0d40c32`.
+- Exact final documentation/head SHA and exact final-head CI are authoritative in Draft PR #13 metadata after final CI; this avoids a false self-referential SHA claim inside the commit that defines that SHA.
