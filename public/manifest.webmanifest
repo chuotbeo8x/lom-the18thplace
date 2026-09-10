@@ -1,0 +1,19 @@
+{
+  "name": "The 18th Place - Location Operations Management",
+  "short_name": "The 18th Place",
+  "description": "Hệ thống quản lý vận hành địa điểm The 18th Place",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#336633",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

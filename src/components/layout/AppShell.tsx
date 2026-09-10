@@ -102,9 +102,12 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
               }}
               className="flex shrink-0 items-center gap-2.5 rounded-lg text-left group"
             >
-              <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-xs group-hover:bg-blue-700 transition-colors">
-                T
-              </div>
+              <img
+                src="/logo.svg"
+                alt=""
+                aria-hidden="true"
+                className="h-9 w-9 shrink-0 object-contain"
+              />
               <div className="hidden min-[390px]:block">
                 <span className="font-bold text-slate-900 text-base tracking-tight block leading-tight">
                   The 18th Place
@@ -270,10 +273,18 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             className="absolute inset-y-0 left-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl animate-in slide-in-from-left duration-200"
           >
             <div className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 pt-[max(env(safe-area-inset-top),0px)]">
-              <div className="min-w-0">
-                <div className="truncate text-sm font-bold text-slate-900">The 18th Place</div>
-                <div className="truncate text-[11px] text-slate-500">
-                  {activeLocation ? activeLocation.name : vi.app.allLocations}
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src="/logo.svg"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-10 w-10 shrink-0 object-contain"
+                />
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-slate-900">The 18th Place</div>
+                  <div className="truncate text-[11px] text-slate-500">
+                    {activeLocation ? activeLocation.name : vi.app.allLocations}
+                  </div>
                 </div>
               </div>
               <button
