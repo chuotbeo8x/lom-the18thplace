@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import type { Booking, MaintenanceIssue, Task } from '../types';
+import {
+  bookingCoversCalendarDate,
+  dateTimeLocalToISOString,
+  formatOperationalDate,
+  isBookingArrivalForOperationalDay,
+  isBookingDepartureForOperationalDay,
+  isOpenMaintenanceIssue,
+  isTaskDueByOperationalDay,
+  isTaskOverdue,
+  toDateTimeLocalValue,
+} from '../services/operationalPresentation';
+
+const booking = (overrides: Partial<Booking> = {}): Booking => ({
+  id: 'booking-1',
+  organizationId: 'org-1',
+  locationId: 'loc-1',
+  spaceIds: ['space-1'],
+  customer: { name: 'Guest', email: '', phone: '' },
+  guestCount: 2,
+  startDateTime: '2026-09-10T07:00:00.000Z', // 14:00 Asia/Ho_Chi_Minh
+  endDateTime: '2026-09-10T17:00:00.000Z', // 00:00 next day Asia/Ho_Chi_Minh
+  type: 'overnight',
+  source: 'direct',
+  bookingStatus: 'confirmed',
+  paymentStatus: 'unpaid',
+  pricing: { baseAmount: 100, totalAmount: 100, currency: 'USD' },
+  createdBy: 'person-1',
+  createdAt: '2026-09-01T00:00:00.000Z',
+  updatedAt: '2026-09-01T00:00:00.000Z',
+  ...overrides,
+});
+
+const task = (overrides: Partial<Task> = {}): Task => ({
+  id: 'task-1',
+  organizationId: 'org-1',
+  locationId: 'loc-1',
+  title: 'Task',
+  description: '',
+  type: 'inspection',
+  priority: 'normal',
+  dueAt: '2026-09-10T08:00:00.000Z',
+  status: 'todo',
+  checklist: [],
+  createdAt: '2026-09-01T00:00:00.000Z',
+  updatedAt: '2026-09-01T00:00:00.000Z',
+  ...overrides,
+});
+
+const issue = (overrides: Partial<MaintenanceIssue> = {}): MaintenanceIssue => ({
+  id: 'issue-1',
+  organizationId: 'org-1',
+  locationId: 'loc-1',
+  reportedBy: 'person-1',
+  severity: 'high',
+  description: 'Issue',
+  status: 'reported',
+  reportedAt: '2026-09-10T00:00:00.000Z',
+  ...overrides,
+});
+
+const zone = 'Asia/Ho_Chi_Minh';
+const today = new Date('2026-09-10T05:00:00.000Z'); // 12:00 local
+
+describe('Phase 2 operational presentation integrity', () => {
+  it('projects arrivals and departures by the canonical operational day, not status alone', () => {
+    expect(isBookingArrivalForOperationalDay(booking(), today, zone)).toBe(true);
+    expect(isBookingArrivalForOperationalDay(booking({ startDateTime: '2026-09-11T07:00:00.000Z' }), today, zone)).toBe(false);
+    expect(isBookingArrivalForOperationalDay(booking({ bookingStatus: 'no_show' }), today, zone)).toBe(false);
+
+    expect(isBookingDepartureForOperationalDay(booking({ bookingStatus: 'checked_in' }), new Date('2026-09-11T05:00:00.000Z'), zone)).toBe(true);
+    expect(isBookingDepartureForOperationalDay(booking({ bookingStatus: 'checked_in', endDateTime: '2026-09-12T05:00:00.000Z' }), new Date('2026-09-11T05:00:00.000Z'), zone)).toBe(false);
+  });
+
+  it('uses the Location timezone at UTC day boundaries', () => {
+    const localAfterMidnight = new Date('2026-09-09T18:30:00.000Z'); // 01:30 on 10 Sep local
+    const localArrival = booking({ startDateTime: '2026-09-09T19:00:00.000Z' }); // 02:00 on 10 Sep local
+    expect(isBookingArrivalForOperationalDay(localArrival, localAfterMidnight, zone)).toBe(true);
+    expect(formatOperationalDate(localArrival.startDateTime, zone)).toBe('10/09/2026');
+  });
+
+  it('keeps future open tasks out of Today while retaining due-today and overdue work', () => {
+    expect(isTaskDueByOperationalDay(task(), today, zone)).toBe(true);
+    expect(isTaskDueByOperationalDay(task({ dueAt: '2026-09-11T08:00:00.000Z' }), today, zone)).toBe(false);
+    expect(isTaskDueByOperationalDay(task({ dueAt: '2026-09-09T08:00:00.000Z' }), today, zone)).toBe(true);
+    expect(isTaskDueByOperationalDay(task({ status: 'completed' }), today, zone)).toBe(false);
+    expect(isTaskOverdue(task({ dueAt: '2026-09-10T04:00:00.000Z' }), today)).toBe(true);
+    expect(isTaskOverdue(task({ status: 'cancelled', dueAt: '2026-09-01T00:00:00.000Z' }), today)).toBe(false);
+  });
+
+  it('excludes resolved and closed maintenance from open operational projections', () => {
+    expect(isOpenMaintenanceIssue(issue())).toBe(true);
+    expect(isOpenMaintenanceIssue(issue({ status: 'resolved' }))).toBe(false);
+    expect(isOpenMaintenanceIssue(issue({ status: 'closed' }))).toBe(false);
+  });
+
+  it('matches the database half-open booking interval on Calendar checkout boundaries', () => {
+    const overnight = booking();
+    expect(bookingCoversCalendarDate(overnight, '2026-09-10', zone)).toBe(true);
+    expect(bookingCoversCalendarDate(overnight, '2026-09-11', zone)).toBe(false);
+    expect(bookingCoversCalendarDate(booking({ endDateTime: '2026-09-10T18:00:00.000Z' }), '2026-09-11', zone)).toBe(true);
+    expect(bookingCoversCalendarDate(booking({ bookingStatus: 'cancelled' }), '2026-09-10', zone)).toBe(false);
+  });
+
+  it('round-trips datetime-local values in the Location timezone without a browser-UTC double shift', () => {
+    expect(toDateTimeLocalValue('2026-09-10T07:30:00.000Z', zone)).toBe('2026-09-10T14:30');
+    expect(dateTimeLocalToISOString('2026-09-10T14:30', zone)).toBe('2026-09-10T07:30:00.000Z');
+
+    const browserLocal = new Date(2026, 8, 10, 14, 30, 0);
+    expect(toDateTimeLocalValue(browserLocal)).toBe('2026-09-10T14:30');
+  });
+});
