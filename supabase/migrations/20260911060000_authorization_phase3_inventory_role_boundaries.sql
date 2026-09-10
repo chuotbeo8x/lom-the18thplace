@@ -25,32 +25,8 @@ with check ((select private.is_org_admin(organization_id)));
 
 -- inventory_categories already use private.is_org_admin() for INSERT/UPDATE.
 -- No authenticated DELETE grant exists for either catalog table.
-
--- ---------------------------------------------------------------------------
--- Stock-location structure: retain Location-scoped RLS, but a stock location is
--- canonically owned by its Location and cannot be re-parented by direct UPDATE.
--- ---------------------------------------------------------------------------
-
-create or replace function private.reject_stock_location_reparent()
-returns trigger
-language plpgsql
-security invoker
-set search_path = ''
-as $$
-begin
-  if new.location_id is distinct from old.location_id then
-    raise exception 'stock location cannot be moved between locations';
-  end if;
-  return new;
-end;
-$$;
-
-revoke all on function private.reject_stock_location_reparent() from public, anon, authenticated;
-
-drop trigger if exists stock_locations_reject_reparent on public.stock_locations;
-create trigger stock_locations_reject_reparent
-before update on public.stock_locations
-for each row execute function private.reject_stock_location_reparent();
+-- Existing canonical-scope integrity already rejects stock-location re-parenting;
+-- Phase 3 deliberately leaves that established invariant unchanged.
 
 -- ---------------------------------------------------------------------------
 -- Stock movement semantics.
@@ -228,9 +204,10 @@ revoke insert, update, delete on public.stock_balances from authenticated;
 revoke insert, update, delete on public.stock_movements from authenticated;
 
 -- ---------------------------------------------------------------------------
--- Location Manager: updating assigned Location metadata is supported, but direct
--- table UPDATE is removed so organization_id can never be changed through a broad
--- row policy. Creation remains Owner/Admin through locations_admin_insert.
+-- Location Manager: updating assigned Location operational metadata is supported,
+-- but the old broad table UPDATE also allowed unrelated table columns such as
+-- created_at to be rewritten. Route supported edits through an explicit RPC.
+-- Location creation remains Owner/Admin governance through locations_admin_insert.
 -- ---------------------------------------------------------------------------
 
 create or replace function private.update_location_operational(
@@ -305,7 +282,7 @@ create or replace function public.update_location_operational(
 )
 returns void
 language sql
-security invoker
+security definer
 set search_path = ''
 as $$
   select private.update_location_operational(
@@ -318,9 +295,7 @@ revoke update on public.locations from authenticated;
 drop policy if exists locations_manager_update on public.locations;
 
 revoke all on function private.update_location_operational(uuid,text,text,text,text,text,text,text,text,text,time,time,text)
-from public, anon;
-grant execute on function private.update_location_operational(uuid,text,text,text,text,text,text,text,text,text,time,time,text)
-to authenticated;
+from public, anon, authenticated;
 
 revoke all on function public.update_location_operational(uuid,text,text,text,text,text,text,text,text,text,time,time,text)
 from public, anon;
