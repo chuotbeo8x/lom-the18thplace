@@ -16,6 +16,12 @@ const booking = async (space = 31, start = '2030-01-01', end = '2030-01-02') =>
   (await rows(`select public.create_booking_with_spaces(${q(21)},array[${q(space)}::uuid],'Guest','${start}','${end}') as id`))[0].id;
 const status = (b: string, s: string) => db.exec(`select public.set_booking_status('${b}','${s}')`);
 const issue = async () => (await rows(`select public.create_maintenance_issue(${q(21)},${q(31)},null,'Reporter',null,'critical','Broken',array[]::text[]) as id`))[0].id;
+const resolveIssue = async (issueId: string) => {
+  await db.exec(`select public.set_maintenance_issue_status('${issueId}','triaged')`);
+  await db.exec(`select public.assign_maintenance_issue('${issueId}',${q(63)})`);
+  await db.exec(`select public.set_maintenance_issue_status('${issueId}','in_progress')`);
+  await db.exec(`select public.set_maintenance_issue_status('${issueId}','resolved')`);
+};
 const move = (type: string, from: number | null, to: number | null, qty = 5) =>
   db.exec(`select public.record_stock_movement(${q(21)},${q(51)},'${type}',${qty},'unit',${from ? q(from) : 'null'},${to ? q(to) : 'null'})`);
 
@@ -32,12 +38,12 @@ beforeAll(async () => {
     if (process.env.LOM_AUDIT_BASELINE && file > '20260907182637_zz') continue;
     await db.exec(readFileSync(resolve(dir, file), 'utf8'));
   }
-  await db.exec(`insert into auth.users values(${q(1)},'owner@example.test'),(${q(2)},'staff@example.test'),(${q(3)},'outsider@example.test');
+  await db.exec(`insert into auth.users values(${q(1)},'owner@example.test'),(${q(2)},'staff@example.test'),(${q(3)},'outsider@example.test'),(${q(5)},'maintenance@example.test');
     insert into public.organizations(id,name,code) values(${q(11)},'A','a'),(${q(12)},'B','b');
-    insert into public.people(id,organization_id,name,email) values(${q(61)},${q(11)},'Owner','owner@example.test'),(${q(62)},${q(12)},'Other','other@example.test');
-    insert into public.organization_memberships(id,organization_id,user_id,person_id,roles) values(${q(71)},${q(11)},${q(1)},${q(61)},array['owner']),(${q(72)},${q(11)},${q(2)},null,array['reception']);
+    insert into public.people(id,organization_id,name,email) values(${q(61)},${q(11)},'Owner','owner@example.test'),(${q(62)},${q(12)},'Other','other@example.test'),(${q(63)},${q(11)},'Maintenance','maintenance@example.test');
+    insert into public.organization_memberships(id,organization_id,user_id,person_id,roles) values(${q(71)},${q(11)},${q(1)},${q(61)},array['owner']),(${q(72)},${q(11)},${q(2)},null,array['reception']),(${q(73)},${q(11)},${q(5)},${q(63)},array['maintenance']);
     insert into public.locations(id,organization_id,name,code) values(${q(21)},${q(11)},'L1','l1'),(${q(22)},${q(11)},'L2','l2'),(${q(23)},${q(12)},'L3','l3');
-    insert into public.membership_locations values(${q(72)},${q(21)},now());
+    insert into public.membership_locations values(${q(72)},${q(21)},now()),(${q(73)},${q(21)},now());
     insert into public.spaces(id,location_id,name,code,type) values(${q(31)},${q(21)},'S1','s1','bedroom'),(${q(32)},${q(21)},'S2','s2','bedroom'),(${q(33)},${q(22)},'S3','s3','bedroom');
     insert into public.inventory_categories(id,organization_id,name) values(${q(41)},${q(11)},'Category'),(${q(42)},${q(12)},'Other');
     insert into public.inventory_items(id,organization_id,category_id,name,code,base_unit) values(${q(51)},${q(11)},${q(41)},'Item','item','unit');
@@ -144,7 +150,7 @@ describe('Post-merge database integrity', () => {
   });
   it('does not repeat completed task effects or audit entries', async () => {
     const t=(await rows(`select public.create_task_with_checklist(${q(21)},p_space_id=>${q(31)},p_title=>'Clean',p_type=>'housekeeping') id`))[0].id;
-    await db.exec(`select public.complete_task_with_operations('${t}'); update public.spaces set housekeeping_status='dirty' where id=${q(31)}; select public.complete_task_with_operations('${t}');`);
+    await db.exec(`select public.complete_task_with_operations('${t}'); select public.set_space_housekeeping_status(${q(31)},'dirty'); select public.complete_task_with_operations('${t}');`);
     expect((await rows(`select housekeeping_status from public.spaces where id=${q(31)}`))[0].housekeeping_status).toBe('dirty');
     expect((await rows(`select count(*)::int n from public.activity_logs where entity_id='${t}' and action='TASK_COMPLETED'`))[0].n).toBe(1);
   });
@@ -155,14 +161,14 @@ describe('Post-merge database integrity', () => {
   it('blocks bookings during critical maintenance and releases on resolution', async () => {
     const i=await issue(); await db.exec('savepoint overlap');
     await expect(booking()).rejects.toThrow(/exclusion/);await db.exec('rollback to overlap');
-    await db.exec(`select public.set_maintenance_issue_status('${i}','resolved')`);await booking();
+    await resolveIssue(i);await booking();
   });
   it('rejects reopening a closed critical issue without its block', async () => {
-    const i=await issue(); await db.exec(`select public.set_maintenance_issue_status('${i}','closed')`);
+    const i=await issue(); await resolveIssue(i); await db.exec(`select public.set_maintenance_issue_status('${i}','closed')`);
     await expect(db.exec(`select public.set_maintenance_issue_status('${i}','in_progress')`)).rejects.toThrow();
   });
   it('logs trusted maintenance status changes server-side', async () => {
-    const i=await issue();await db.exec(`select public.set_maintenance_issue_status('${i}','resolved')`);
+    const i=await issue();await db.exec(`select public.set_maintenance_issue_status('${i}','triaged')`);
     expect((await rows(`select count(*)::int n from public.activity_logs where entity_id='${i}' and action='ISSUE_STATUS_CHANGED' and actor_user_id=${q(1)}`))[0].n).toBe(1);
   });
   it('rejects cross-organization maintenance assignees', async () => {
@@ -217,7 +223,7 @@ describe('Post-merge database integrity', () => {
     await expect(db.exec(`select public.update_task_core('${t}',p_title=>'Reopened')`)).rejects.toThrow(/terminal/);
   });
   it('enforces check-in readiness in the database', async () => {
-    const b=await booking();await status(b,'confirmed');await db.exec(`update public.spaces set operational_status='unavailable' where id=${q(31)}`);
+    const b=await booking();await status(b,'confirmed');await db.exec(`select public.set_space_operational_status(${q(31)},'unavailable')`);
     await expect(status(b,'checked_in')).rejects.toThrow(/ready/);
   });
   it('prevents space reassignment after check-in', async () => {
