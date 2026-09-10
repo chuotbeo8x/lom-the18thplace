@@ -1,6 +1,6 @@
 import type { Booking, MaintenanceIssue, Task } from '../types';
 
-type DateInput = string | Date;
+type DateInput = string | Date | null | undefined;
 
 type ZonedParts = {
   year: number;
@@ -22,6 +22,7 @@ const TERMINAL_ARRIVAL_STATUSES = new Set<Booking['bookingStatus']>([
 const pad = (value: number) => String(value).padStart(2, '0');
 
 function asDate(value: DateInput): Date | null {
+  if (value === null || value === undefined || value === '') return null;
   const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
