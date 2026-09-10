@@ -75,10 +75,18 @@ export class SupabaseBookingRepository implements IBookingRepository {
       });
 
       if (error) return { success: false, error: error.message };
-      const booking = await this.getById(String(bookingId));
-      return booking
-        ? { success: true, booking }
-        : { success: false, error: 'Booking was created but could not be reloaded.' };
+
+      // The trusted RPC returning a Booking UUID is the canonical commit
+      // acknowledgement. A follow-up read is useful enrichment, but a read
+      // failure after the commit must not be reported as a failed create: that
+      // would invite a retry that can create a second canonical Booking.
+      try {
+        const booking = await this.getById(String(bookingId));
+        return booking ? { success: true, booking } : { success: true };
+      } catch (readError) {
+        console.warn('Booking was created but the immediate read-after-write reload failed:', readError);
+        return { success: true };
+      }
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : 'Booking creation failed.' };
     }
