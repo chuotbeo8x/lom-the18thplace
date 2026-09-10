@@ -18,7 +18,6 @@ import {
   Menu,
   X,
   Compass,
-  ArrowLeft,
   BookOpen,
 } from 'lucide-react';
 
@@ -227,30 +226,6 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         {mutationError && (
           <div role="alert" className="w-full px-3 pb-2 text-xs text-red-600 sm:px-6 lg:px-8">
             {mutationError}
-          </div>
-        )}
-
-        {activeLocation && (
-          <div className="bg-slate-900 text-white px-3 py-2 border-t border-slate-800 text-xs sm:px-6 lg:px-8">
-            <div className="w-full flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-semibold text-slate-300">Không gian làm việc:</span>
-                <span className="min-w-0 break-words font-bold text-white">{activeLocation.name}</span>
-                <span className="shrink-0 bg-slate-800 text-blue-300 px-2 py-0.5 rounded text-[10px] font-mono border border-slate-700">
-                  {activeLocation.code}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentLocationId(null);
-                  selectTab('today');
-                }}
-                className="flex min-h-9 items-center gap-1 self-start text-left text-[11px] text-slate-300 underline hover:text-white sm:min-h-0 sm:self-auto"
-              >
-                <ArrowLeft className="w-3 h-3 shrink-0" /> Quay lại xem toàn hệ thống
-              </button>
-            </div>
           </div>
         )}
 
