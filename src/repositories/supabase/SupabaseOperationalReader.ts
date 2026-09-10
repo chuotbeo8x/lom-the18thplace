@@ -19,7 +19,7 @@ export const SupabaseOperationalReader = {
   inventoryItems: (orgId: string): Promise<InventoryItem[]> => rows('inventory_items', '*', (q) => q.eq('organization_id', orgId).order('name'), mapInventoryItemRow),
   stockLocations: (orgId: string): Promise<StockLocation[]> => rows('stock_locations', locationSelect, (q) => q.eq('locations.organization_id', orgId).order('name'), mapStockLocationRow),
   stockBalances: (orgId: string): Promise<StockBalance[]> => rows('stock_balances', '*, stock_locations!inner(location_id, locations!inner(organization_id))', (q) => q.eq('stock_locations.locations.organization_id', orgId), mapStockBalanceRow),
-  stockMovements: (orgId: string): Promise<StockMovement[]> => rows('stock_movements', locationSelect, (q) => q.eq('locations.organization_id', orgId).order('created_at', { ascending: false }), mapStockMovementRow),
+  stockMovements: (orgId: string): Promise<StockMovement[]> => rows('stock_movements', `${locationSelect}, performed_by_person:people!stock_movements_performed_by_person_id_fkey(name)`, (q) => q.eq('locations.organization_id', orgId).order('created_at', { ascending: false }), mapStockMovementRow),
   inventorySettings: (orgId: string): Promise<LocationInventorySetting[]> => rows('location_inventory_settings', '*, locations!inner(organization_id)', (q) => q.eq('locations.organization_id', orgId), mapLocationInventorySettingRow),
   activity: (orgId: string): Promise<ActivityLog[]> => rows('activity_logs', '*', (q) => q.eq('organization_id', orgId).order('created_at', { ascending: false }), mapActivityRow),
 };
