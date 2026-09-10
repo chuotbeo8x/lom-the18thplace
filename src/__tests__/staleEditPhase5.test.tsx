@@ -1,11 +1,30 @@
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextType } from '../context/AppContext';
 import { LocationsView } from '../components/views/LocationsView';
 import { SpacesView } from '../components/views/SpacesView';
 import { AssetsView } from '../components/views/AssetsView';
 import { PeopleView } from '../components/views/PeopleView';
+
+const originalWindow = globalThis.window;
+const originalDocument = globalThis.document;
+const originalActEnvironment = (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
+
+beforeEach(() => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  (globalThis as any).window = new EventTarget();
+  (globalThis as any).document = { body: { style: { overflow: '' } } };
+});
+
+afterEach(() => {
+  if (originalWindow === undefined) delete (globalThis as any).window;
+  else (globalThis as any).window = originalWindow;
+  if (originalDocument === undefined) delete (globalThis as any).document;
+  else (globalThis as any).document = originalDocument;
+  if (originalActEnvironment === undefined) delete (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
+  else (globalThis as any).IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
+});
 
 const owner = {
   id: 'owner', organizationId: 'org-1', name: 'Owner', email: 'owner@example.test', phone: '',
