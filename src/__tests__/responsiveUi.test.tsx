@@ -70,11 +70,10 @@ describe('responsive UI foundation', () => {
     expect((globalThis as any).document.body.style.overflow).toBe('hidden');
     expect(withClass(tree, 'overflow-x-clip').length).toBe(1);
 
-    const todayButton = drawer.findAllByType('button').find(button =>
-      button.findAllByType('span').some(span => span.children.includes('Hôm nay')),
-    );
-    expect(todayButton).toBeDefined();
-    await act(async () => todayButton!.props.onClick());
+    const mobileNav = drawer.findByProps({ 'aria-label': 'Điều hướng chính trên di động' });
+    const firstNavButton = mobileNav.findAllByType('button')[0];
+    expect(firstNavButton).toBeDefined();
+    await act(async () => firstNavButton.props.onClick());
     expect(tree.root.findAllByProps({ id: 'mobile-main-menu' }).length).toBe(0);
     expect((globalThis as any).document.body.style.overflow).toBe('');
 
