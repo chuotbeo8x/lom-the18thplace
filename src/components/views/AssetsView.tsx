@@ -1,5 +1,6 @@
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation } from '../../services/permissionService';
+import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -98,6 +99,7 @@ export const AssetsView: React.FC = () => {
     if (!formData.name || !formData.code) return;
 
     if (editingAsset) {
+      assertEditSnapshotCurrent(editingAsset, assets.find((asset) => asset.id === editingAsset.id), 'Tài sản');
       await updateAsset({
         ...editingAsset,
         ...formData,
