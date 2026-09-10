@@ -9,6 +9,8 @@ import { vi, formatCurrency } from '../../locales/vi';
 import { Plus, Search, Edit2 } from 'lucide-react';
 import { Asset, AssetCondition } from '../../types';
 
+type ReadScopedAsset = Asset & { readAccess?: 'full' | 'operational' };
+
 export const AssetsView: React.FC = () => {
   const { organization, currentUser, assets, locations, spaces, currentLocationId, addAsset, updateAsset } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
@@ -179,6 +181,7 @@ export const AssetsView: React.FC = () => {
         {filteredAssets.map((asset) => {
           const loc = locations.find((l) => l.id === asset.locationId);
           const space = spaces.find((s) => s.id === asset.spaceId);
+          const hasFullRead = ((asset as ReadScopedAsset).readAccess ?? 'full') === 'full';
 
           return (
             <div
@@ -212,7 +215,9 @@ export const AssetsView: React.FC = () => {
               </div>
 
               <div className="flex min-w-0 flex-col gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
-                <span className="break-words">Giá trị: {formatCurrency(asset.purchasePrice || 0)}</span>
+                <span className="break-words">
+                  {hasFullRead ? `Giá trị: ${formatCurrency(asset.purchasePrice || 0)}` : 'Giá trị: Giới hạn quyền xem'}
+                </span>
                 <button
                   disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageAssets', asset.locationId)}
                   onClick={() => handleOpenEditModal(asset)}
