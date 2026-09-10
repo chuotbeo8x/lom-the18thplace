@@ -1,5 +1,6 @@
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -89,6 +90,7 @@ export const LocationsView: React.FC<{
     if (!formData.name || !formData.code) return;
 
     if (editingLocation) {
+      assertEditSnapshotCurrent(editingLocation, locations.find((location) => location.id === editingLocation.id), 'Địa điểm');
       await updateLocation({
         ...editingLocation,
         ...formData,
