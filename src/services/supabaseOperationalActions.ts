@@ -300,17 +300,26 @@ export async function logActivity(input: {
   previousData?: Record<string, unknown>;
   newData?: Record<string, unknown>;
 }): Promise<string> {
-  const client = requireSupabase();
-  const { data, error } = await client.rpc('log_activity', compact({
-    p_organization_id: input.organizationId,
-    p_location_id: input.locationId ?? null,
-    p_entity_type: input.entityType,
-    p_entity_id: input.entityId ?? null,
-    p_action: input.action,
-    p_description: input.description ?? null,
-    p_previous_data: input.previousData ?? null,
-    p_new_data: input.newData ?? null,
-  }));
-  if (error) throw error;
-  return String(data);
+  try {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('log_activity', compact({
+      p_organization_id: input.organizationId,
+      p_location_id: input.locationId ?? null,
+      p_entity_type: input.entityType,
+      p_entity_id: input.entityId ?? null,
+      p_action: input.action,
+      p_description: input.description ?? null,
+      p_previous_data: input.previousData ?? null,
+      p_new_data: input.newData ?? null,
+    }));
+    if (error) throw error;
+    return String(data);
+  } catch (error) {
+    // Direct-table CRUD has already committed before this auxiliary append is
+    // invoked by the provider. Do not convert a committed canonical mutation
+    // into a false UI failure merely because the secondary activity append
+    // could not be recorded. Trusted RPC mutations log atomically server-side.
+    console.warn('Activity log append failed after a canonical mutation:', error);
+    return '';
+  }
 }

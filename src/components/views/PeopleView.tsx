@@ -1,5 +1,6 @@
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -139,6 +140,10 @@ export const PeopleView: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
     e.preventDefault();
     if (!formData.name || (loginEnabled && !formData.email)) return;
+
+    if (editingPerson) {
+      assertEditSnapshotCurrent(editingPerson, people.find((person) => person.id === editingPerson.id), 'Hồ sơ nhân sự');
+    }
 
     if (loginEnabled) {
       await provisionStaff({organizationId: organization.id, ...formData, ...(editingPerson ? {id: editingPerson.id} : {})}, temporaryPassword);

@@ -1,5 +1,6 @@
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation } from '../../services/permissionService';
+import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -132,6 +133,7 @@ export const SpacesView: React.FC = () => {
 
   const handleSaveStatus = () => runMutation(async () => {
     if (selectedSpaceForStatus) {
+      assertEditSnapshotCurrent(selectedSpaceForStatus, spaces.find((space) => space.id === selectedSpaceForStatus.id), 'Không gian');
       await updateSpaceStatuses(
         selectedSpaceForStatus.id,
         statusForm.operational,
@@ -152,6 +154,7 @@ export const SpacesView: React.FC = () => {
       .filter(Boolean);
 
     if (editingSpace) {
+      assertEditSnapshotCurrent(editingSpace, spaces.find((space) => space.id === editingSpace.id), 'Không gian');
       await updateSpace({
         ...editingSpace,
         ...spaceFormData,
