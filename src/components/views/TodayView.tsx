@@ -210,7 +210,7 @@ export const TodayView: React.FC<{
         />
         <StatCard
           title={vi.today.activeIssues}
-          value={criticalIssues.length}
+          value={openIssues.length}
           subtitle={vi.today.unresolvedFaults}
           icon={Wrench}
           color="emerald"
