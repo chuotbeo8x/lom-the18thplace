@@ -204,11 +204,20 @@ revoke insert, update, delete on public.stock_balances from authenticated;
 revoke insert, update, delete on public.stock_movements from authenticated;
 
 -- ---------------------------------------------------------------------------
--- Location Manager: updating assigned Location operational metadata is supported,
--- but the old broad table UPDATE also allowed unrelated table columns such as
--- created_at to be rewritten. Route supported edits through an explicit RPC.
--- Location creation remains Owner/Admin governance through locations_admin_insert.
+-- Location Manager: keep Owner/Admin direct Location UPDATE for Organization
+-- governance and existing Realtime/integration flows, but remove Location Manager
+-- from that broad table policy. Location Manager edits supported operational fields
+-- only through the explicit trusted RPC below. Creation remains Owner/Admin-only.
 -- ---------------------------------------------------------------------------
+
+drop policy if exists locations_manager_update on public.locations;
+drop policy if exists locations_admin_update on public.locations;
+create policy locations_admin_update
+on public.locations
+for update
+to authenticated
+using ((select private.is_org_admin(organization_id)))
+with check ((select private.is_org_admin(organization_id)));
 
 create or replace function private.update_location_operational(
   p_location_id uuid,
@@ -290,9 +299,6 @@ as $$
     p_cover_image_url,p_timezone,p_default_check_in_time,p_default_check_out_time,p_status
   );
 $$;
-
-revoke update on public.locations from authenticated;
-drop policy if exists locations_manager_update on public.locations;
 
 revoke all on function private.update_location_operational(uuid,text,text,text,text,text,text,text,text,text,time,time,text)
 from public, anon, authenticated;
