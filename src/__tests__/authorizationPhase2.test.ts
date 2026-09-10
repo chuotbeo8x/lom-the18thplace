@@ -5,10 +5,23 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 let db: PGlite;
+let rejectionSavepoint = 0;
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const q = (n: number) => `'${id(n)}'`;
 const rows = async (sql: string) => (await db.query<any>(sql)).rows;
 const asUser = async (n: number) => db.exec(`reset role; set request.jwt.claim.sub=${q(n)}; set role authenticated;`);
+
+async function expectSqlReject(sql: string, matcher?: RegExp) {
+  const savepoint = `expected_reject_${++rejectionSavepoint}`;
+  await db.exec(`savepoint ${savepoint}`);
+  try {
+    if (matcher) await expect(db.exec(sql)).rejects.toThrow(matcher);
+    else await expect(db.exec(sql)).rejects.toThrow();
+  } finally {
+    await db.exec(`rollback to savepoint ${savepoint}`);
+    await db.exec(`release savepoint ${savepoint}`);
+  }
+}
 
 async function createTaskFor(person: number, location = 21, type = 'housekeeping', title = 'Assigned task') {
   const result = await rows(`select public.create_task_with_checklist(
@@ -85,7 +98,7 @@ beforeAll(async () => {
 
 afterAll(async () => db?.close());
 beforeEach(async () => { await db.exec('begin'); await asUser(1); });
-afterEach(async () => { await db.exec('reset role; rollback'); });
+afterEach(async () => { await db.exec('rollback'); await db.exec('reset role'); });
 
 describe('Authorization Phase 2 — Space authoritative boundary', () => {
   it.each([1, 2, 3])('allows managerial role user %s to create structural Space definitions', async (user) => {
@@ -96,25 +109,25 @@ describe('Authorization Phase 2 — Space authoritative boundary', () => {
 
   it.each([4, 5, 6, 7, 8, 9])('denies structural Space creation to operational user %s', async (user) => {
     await asUser(user);
-    await expect(db.exec(`select public.create_space(${q(21)},'Forbidden ${user}','forbidden-${user}','bedroom')`)).rejects.toThrow(/not authorized/);
+    await expectSqlReject(`select public.create_space(${q(21)},'Forbidden ${user}','forbidden-${user}','bedroom')`, /not authorized/);
   });
 
   it('lets Housekeeping change housekeeping state but not definition or operational state', async () => {
     await asUser(5);
     await db.exec(`select public.set_space_housekeeping_status(${q(31)},'dirty')`);
-    await expect(db.exec(`select public.update_space_definition(${q(31)},'Renamed','a1-room','bedroom')`)).rejects.toThrow(/not authorized/);
-    await expect(db.exec(`select public.set_space_operational_status(${q(31)},'unavailable')`)).rejects.toThrow(/not authorized/);
-    await expect(db.exec(`update public.spaces set name='Direct bypass' where id=${q(31)}`)).rejects.toThrow(/permission/);
+    await expectSqlReject(`select public.update_space_definition(${q(31)},'Renamed','a1-room','bedroom')`, /not authorized/);
+    await expectSqlReject(`select public.set_space_operational_status(${q(31)},'unavailable')`, /not authorized/);
+    await expectSqlReject(`update public.spaces set name='Direct bypass' where id=${q(31)}`, /permission/);
   });
 
   it('keeps maintenance-related Space state server-owned by the Maintenance lifecycle', async () => {
     await asUser(6);
-    await expect(db.exec(`select public.set_space_operational_status(${q(31)},'maintenance')`)).rejects.toThrow(/not authorized/);
+    await expectSqlReject(`select public.set_space_operational_status(${q(31)},'maintenance')`, /not authorized/);
   });
 
   it('denies a Location Manager structural writes outside the assigned Location', async () => {
     await asUser(3);
-    await expect(db.exec(`select public.update_space_definition(${q(32)},'Cross location','a2-room','bedroom')`)).rejects.toThrow(/not authorized/);
+    await expectSqlReject(`select public.update_space_definition(${q(32)},'Cross location','a2-room','bedroom')`, /not authorized/);
   });
 });
 
@@ -127,42 +140,42 @@ describe('Authorization Phase 2 — Task authoritative boundary', () => {
     await asUser(9);
     await db.exec(`select public.set_task_checklist_item_completed('${item}',true)`);
     await db.exec(`select public.complete_task_with_operations('${mine}','done')`);
-    await expect(db.exec(`select public.complete_task_with_operations('${other}')`)).rejects.toThrow(/not authorized/);
+    await expectSqlReject(`select public.complete_task_with_operations('${other}')`, /not authorized/);
   });
 
   it('denies Collaborator arbitrary create, reassignment and definition changes', async () => {
     const mine = await createTaskFor(69);
     await asUser(9);
-    await expect(db.exec(`select public.create_task_with_checklist(${q(21)},p_title=>'Arbitrary',p_type=>'other',p_assigned_to_person_id=>${q(69)})`)).rejects.toThrow(/not authorized/);
-    await expect(db.exec(`select public.update_task_core('${mine}',p_title=>'Changed',p_type=>'housekeeping',p_priority=>'normal',p_assigned_to_person_id=>${q(69)},p_status=>'todo')`)).rejects.toThrow(/work state only/);
-    await expect(db.exec(`select public.update_task_core('${mine}',p_title=>'Assigned task',p_type=>'housekeeping',p_priority=>'normal',p_assigned_to_person_id=>${q(65)},p_status=>'todo')`)).rejects.toThrow(/work state only/);
+    await expectSqlReject(`select public.create_task_with_checklist(${q(21)},p_title=>'Arbitrary',p_type=>'other',p_assigned_to_person_id=>${q(69)})`, /not authorized/);
+    await expectSqlReject(`select public.update_task_core('${mine}',p_title=>'Changed',p_type=>'housekeeping',p_priority=>'normal',p_assigned_to_person_id=>${q(69)},p_status=>'todo')`, /work state only/);
+    await expectSqlReject(`select public.update_task_core('${mine}',p_title=>'Assigned task',p_type=>'housekeeping',p_priority=>'normal',p_assigned_to_person_id=>${q(65)},p_status=>'todo')`, /work state only/);
   });
 
   it('allows Reception to create only a self-assigned guest-service Task', async () => {
     await asUser(4);
     const created = await rows(`select public.create_task_with_checklist(${q(21)},p_title=>'Guest request',p_type=>'guest_service',p_assigned_to_person_id=>${q(64)},p_status=>'todo') id`);
     expect(created[0].id).toBeTruthy();
-    await expect(db.exec(`select public.create_task_with_checklist(${q(21)},p_title=>'Housekeeping admin',p_type=>'housekeeping',p_assigned_to_person_id=>${q(64)},p_status=>'todo')`)).rejects.toThrow(/guest-service/);
-    await expect(db.exec(`select public.create_task_with_checklist(${q(21)},p_title=>'Assign someone',p_type=>'guest_service',p_assigned_to_person_id=>${q(65)},p_status=>'todo')`)).rejects.toThrow(/assigned to caller/);
+    await expectSqlReject(`select public.create_task_with_checklist(${q(21)},p_title=>'Housekeeping admin',p_type=>'housekeeping',p_assigned_to_person_id=>${q(64)},p_status=>'todo')`, /guest-service/);
+    await expectSqlReject(`select public.create_task_with_checklist(${q(21)},p_title=>'Assign someone',p_type=>'guest_service',p_assigned_to_person_id=>${q(65)},p_status=>'todo')`, /assigned to caller/);
   });
 
   it.each([5, 6, 7, 9])('denies arbitrary Task creation to worker user %s', async (user) => {
     await asUser(user);
-    await expect(db.exec(`select public.create_task_with_checklist(${q(21)},p_title=>'Forbidden',p_type=>'other')`)).rejects.toThrow(/not authorized/);
+    await expectSqlReject(`select public.create_task_with_checklist(${q(21)},p_title=>'Forbidden',p_type=>'other')`, /not authorized/);
   });
 
   it('lets Location Manager administer the Location Task board and validates assignee Location', async () => {
     await asUser(3);
     const task = (await rows(`select public.create_task_with_checklist(${q(21)},p_title=>'Managed',p_type=>'other',p_assigned_to_person_id=>${q(65)}) id`))[0].id;
     await db.exec(`select public.update_task_core('${task}',p_title=>'Managed updated',p_type=>'other',p_priority=>'high',p_assigned_to_person_id=>${q(66)},p_status=>'in_progress')`);
-    await expect(db.exec(`select public.update_task_core('${task}',p_title=>'Cross assignee',p_type=>'other',p_priority=>'high',p_assigned_to_person_id=>${q(71)},p_status=>'in_progress')`)).rejects.toThrow(/assignee is not active/);
+    await expectSqlReject(`select public.update_task_core('${task}',p_title=>'Cross assignee',p_type=>'other',p_priority=>'high',p_assigned_to_person_id=>${q(71)},p_status=>'in_progress')`, /assignee is not active/);
   });
 
   it('denies cross-Location Task mutation even when the role can work Tasks elsewhere', async () => {
     await asUser(1);
     const otherLocationTask = await createTaskFor(71, 22, 'maintenance', 'A2 task');
     await asUser(6);
-    await expect(db.exec(`select public.complete_task_with_operations('${otherLocationTask}')`)).rejects.toThrow(/not authorized/);
+    await expectSqlReject(`select public.complete_task_with_operations('${otherLocationTask}')`, /not authorized/);
   });
 });
 
@@ -170,8 +183,8 @@ describe('Authorization Phase 2 — Maintenance authoritative boundary', () => {
   it.each([4, 5, 7])('lets report-only user %s report but denies resolve/close', async (user) => {
     await asUser(user);
     const issueId = (await rows(`select public.create_maintenance_issue(${q(21)},${q(31)},null,'Reporter',null,'normal','Reported issue') id`))[0].id;
-    await expect(db.exec(`select public.set_maintenance_issue_status('${issueId}','resolved','not allowed')`)).rejects.toThrow(/not authorized|transition/);
-    await expect(db.exec(`select public.set_maintenance_issue_status('${issueId}','closed')`)).rejects.toThrow(/not authorized|transition/);
+    await expectSqlReject(`select public.set_maintenance_issue_status('${issueId}','resolved','not allowed')`, /not authorized|transition/);
+    await expectSqlReject(`select public.set_maintenance_issue_status('${issueId}','closed')`, /not authorized|transition/);
   });
 
   it('lets an assigned Maintenance technician start and resolve, but not close', async () => {
@@ -179,7 +192,7 @@ describe('Authorization Phase 2 — Maintenance authoritative boundary', () => {
     const issueId = (await rows(`select public.create_maintenance_issue(${q(21)},${q(31)},null,'Tech',${q(66)},'normal','Self assigned issue') id`))[0].id;
     await db.exec(`select public.set_maintenance_issue_status('${issueId}','in_progress')`);
     await db.exec(`select public.set_maintenance_issue_status('${issueId}','resolved','Fixed')`);
-    await expect(db.exec(`select public.set_maintenance_issue_status('${issueId}','closed')`)).rejects.toThrow(/transition/);
+    await expectSqlReject(`select public.set_maintenance_issue_status('${issueId}','closed')`, /transition/);
   });
 
   it('lets managers triage, assign a local technician, run lifecycle and close', async () => {
@@ -194,24 +207,24 @@ describe('Authorization Phase 2 — Maintenance authoritative boundary', () => {
 
   it('denies report-only assignment and cross-Location technician assignment', async () => {
     await asUser(4);
-    await expect(db.exec(`select public.create_maintenance_issue(${q(21)},null,null,'Reception',${q(66)},'normal','Assign bypass')`)).rejects.toThrow(/may not assign/);
+    await expectSqlReject(`select public.create_maintenance_issue(${q(21)},null,null,'Reception',${q(66)},'normal','Assign bypass')`, /may not assign/);
     await asUser(1);
     const issueId = (await rows(`select public.create_maintenance_issue(${q(21)},null,null,'Owner',null,'normal','Assign check') id`))[0].id;
-    await expect(db.exec(`select public.assign_maintenance_issue('${issueId}',${q(71)})`)).rejects.toThrow(/not active at location/);
+    await expectSqlReject(`select public.assign_maintenance_issue('${issueId}',${q(71)})`, /not active at location/);
   });
 
   it('denies cross-Location transitions', async () => {
     await asUser(1);
     const issueId = (await rows(`select public.create_maintenance_issue(${q(22)},${q(32)},null,'Owner',${q(71)},'normal','A2 issue') id`))[0].id;
     await asUser(6);
-    await expect(db.exec(`select public.set_maintenance_issue_status('${issueId}','in_progress')`)).rejects.toThrow(/transition/);
+    await expectSqlReject(`select public.set_maintenance_issue_status('${issueId}','in_progress')`, /transition/);
   });
 
   it('preserves critical Space blocking until technician resolution', async () => {
     await asUser(6);
     const issueId = (await rows(`select public.create_maintenance_issue(${q(21)},${q(31)},null,'Tech',${q(66)},'critical','Critical issue') id`))[0].id;
     await asUser(1);
-    await expect(db.exec(`select public.create_booking_with_spaces(${q(21)},array[${q(31)}::uuid],'Guest','2035-01-01','2035-01-02')`)).rejects.toThrow();
+    await expectSqlReject(`select public.create_booking_with_spaces(${q(21)},array[${q(31)}::uuid],'Guest','2035-01-01','2035-01-02')`);
     await asUser(6);
     await db.exec(`select public.set_maintenance_issue_status('${issueId}','in_progress')`);
     await db.exec(`select public.set_maintenance_issue_status('${issueId}','resolved','Safe again')`);
@@ -222,7 +235,7 @@ describe('Authorization Phase 2 — Maintenance authoritative boundary', () => {
 
   it('keeps direct Maintenance table mutation closed', async () => {
     const issueId = (await rows(`select public.create_maintenance_issue(${q(21)},null,null,'Owner',null,'normal','Direct DML check') id`))[0].id;
-    await expect(db.exec(`update public.maintenance_issues set status='closed' where id='${issueId}'`)).rejects.toThrow(/permission/);
+    await expectSqlReject(`update public.maintenance_issues set status='closed' where id='${issueId}'`, /permission/);
   });
 });
 
@@ -233,8 +246,8 @@ describe('Authorization Phase 2 — additive multi-role and Phase 1 preservation
     await db.exec(`select public.complete_task_with_operations('${task}')`);
     const issueId = (await rows(`select public.create_maintenance_issue(${q(21)},null,null,'Multi',${q(70)},'normal','Repair') id`))[0].id;
     await db.exec(`select public.set_maintenance_issue_status('${issueId}','in_progress')`);
-    await expect(db.exec(`select public.create_space(${q(21)},'Nope','nope','bedroom')`)).rejects.toThrow(/not authorized/);
-    await expect(db.exec(`select public.create_task_with_checklist(${q(22)},p_title=>'Escape',p_type=>'guest_service',p_assigned_to_person_id=>${q(70)},p_status=>'todo')`)).rejects.toThrow(/not authorized/);
+    await expectSqlReject(`select public.create_space(${q(21)},'Nope','nope','bedroom')`, /not authorized/);
+    await expectSqlReject(`select public.create_task_with_checklist(${q(22)},p_title=>'Escape',p_type=>'guest_service',p_assigned_to_person_id=>${q(70)},p_status=>'todo')`, /not authorized/);
   });
 
   it('does not reopen Phase 1 Maintenance reads for report-only roles', async () => {
