@@ -76,6 +76,16 @@ export function toCalendarDateKey(date: Date): string {
   return dateKey(browserParts(date));
 }
 
+export function getOperationalCalendarDate(value: DateInput, timeZone?: string): Date {
+  const parts = zonedParts(value, timeZone);
+  if (!parts) return new Date(Number.NaN);
+
+  // Calendar columns are civil dates, not instants. Materialize the canonical
+  // Location-local Y/M/D at browser-local noon so subsequent setDate/getDate
+  // operations preserve that date key without a UTC round-trip.
+  return new Date(parts.year, parts.month - 1, parts.day, 12, 0, 0, 0);
+}
+
 export function formatOperationalDate(value: DateInput, timeZone?: string): string {
   const parts = zonedParts(value, timeZone);
   return parts ? `${pad(parts.day)}/${pad(parts.month)}/${parts.year}` : String(value ?? '');
@@ -165,6 +175,16 @@ export function isTaskDueByOperationalDay(
 
 export function isOpenMaintenanceIssue(issue: MaintenanceIssue): boolean {
   return issue.status !== 'resolved' && issue.status !== 'closed';
+}
+
+export function maintenanceIssueCoversCalendarDate(
+  issue: MaintenanceIssue,
+  calendarDate: string,
+  timeZone?: string
+): boolean {
+  if (!isOpenMaintenanceIssue(issue)) return false;
+  const reportedDay = getOperationalDateKey(issue.reportedAt, timeZone);
+  return Boolean(reportedDay && calendarDate >= reportedDay);
 }
 
 export function bookingCoversCalendarDate(
