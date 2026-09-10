@@ -380,7 +380,7 @@ export const SpacesView: React.FC = () => {
               >
                 <option value="clean">Đã dọn dẹp (Sẵn sàng)</option>
                 <option value="dirty">Chưa dọn dẹp (Cần vệ sinh)</option>
-                <option value="inspecting">Đang kiểm tra chất lượng</option>
+                <option value="inspecting">Đang kiểm tra chất lượng)</option>
               </select>
             </div>
 
@@ -416,6 +416,7 @@ export const SpacesView: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">Địa điểm *</label>
               <select
                 required
+                disabled={Boolean(editingSpace)}
                 value={spaceFormData.locationId}
                 onChange={(e) => setSpaceFormData({ ...spaceFormData, locationId: e.target.value })}
                 className={fieldClass}
