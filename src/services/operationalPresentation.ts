@@ -186,3 +186,22 @@ export function bookingCoversCalendarDate(
   // local midnight does not occupy the checkout date.
   return end.hour !== 0 || end.minute !== 0 || end.second !== 0;
 }
+
+export function getCalendarBookingsForSpaceDate(
+  bookings: Booking[],
+  spaceId: string,
+  calendarDate: string,
+  timeZone?: string
+): Booking[] {
+  return bookings
+    .filter(
+      (booking) =>
+        booking.spaceIds.includes(spaceId) &&
+        bookingCoversCalendarDate(booking, calendarDate, timeZone)
+    )
+    .sort(
+      (left, right) =>
+        (asDate(left.startDateTime)?.getTime() ?? 0) -
+        (asDate(right.startDateTime)?.getTime() ?? 0)
+    );
+}
