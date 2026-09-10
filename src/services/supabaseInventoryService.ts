@@ -11,6 +11,27 @@ function referenceArgs(params: RecordStockMovementParams) {
   };
 }
 
+async function resolveCanonicalMovementLocationId(
+  client: ReturnType<typeof requireSupabase>,
+  params: RecordStockMovementParams
+): Promise<string> {
+  const endpointId = params.fromStockLocationId ?? params.toStockLocationId;
+  if (!endpointId) return params.locationId;
+
+  const { data, error } = await client
+    .from('stock_locations')
+    .select('location_id')
+    .eq('id', endpointId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data?.location_id) {
+    throw new Error('Kho nguồn/đích không còn khả dụng trong phạm vi truy cập hiện tại.');
+  }
+
+  return String(data.location_id);
+}
+
 export class SupabaseInventoryService {
   static async recordStockMovement(
     params: RecordStockMovementParams
@@ -21,8 +42,9 @@ export class SupabaseInventoryService {
 
     try {
       const client = requireSupabase();
+      const canonicalLocationId = await resolveCanonicalMovementLocationId(client, params);
       const { data, error } = await client.rpc('record_stock_movement', {
-        p_location_id: params.locationId,
+        p_location_id: canonicalLocationId,
         p_inventory_item_id: params.inventoryItemId,
         p_type: params.type,
         p_quantity: params.quantity,

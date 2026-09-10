@@ -20,7 +20,6 @@ import {
   User,
   Clock,
 } from 'lucide-react';
-import { Booking, MaintenanceIssue } from '../../types';
 
 export const CalendarView: React.FC = () => {
   const { bookings, spaces, locations, currentLocationId, maintenanceIssues } = useApp();
@@ -32,7 +31,7 @@ export const CalendarView: React.FC = () => {
     getOperationalCalendarDate(new Date(), calendarTimeZone)
   );
 
-  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
 
   const scopeSpaces = currentLocationId
     ? spaces.filter((s) => s.locationId === currentLocationId)
@@ -45,6 +44,13 @@ export const CalendarView: React.FC = () => {
   const scopeIssues = currentLocationId
     ? maintenanceIssues.filter((i) => i.locationId === currentLocationId)
     : maintenanceIssues;
+
+  // Resolve the selected record from the current authorized provider snapshot.
+  // Realtime/canonical refreshes can replace or remove a Booking while this
+  // read-only detail modal is open; the modal must never become a stale store.
+  const selectedBooking = selectedBookingId
+    ? scopeBookings.find((booking) => booking.id === selectedBookingId) ?? null
+    : null;
 
   const selectedBookingLocation = selectedBooking
     ? locations.find((location) => location.id === selectedBooking.locationId)
@@ -178,7 +184,7 @@ export const CalendarView: React.FC = () => {
                                 <button
                                   key={activeBooking.id}
                                   type="button"
-                                  onClick={() => setSelectedBooking(activeBooking)}
+                                  onClick={() => setSelectedBookingId(activeBooking.id)}
                                   className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-[11px] font-semibold shadow-2xs transition-all ${
                                     activeBooking.bookingStatus === 'checked_in'
                                       ? 'bg-indigo-600 text-white hover:bg-indigo-700'
@@ -221,7 +227,7 @@ export const CalendarView: React.FC = () => {
       {selectedBooking && (
         <Modal
           isOpen={true}
-          onClose={() => setSelectedBooking(null)}
+          onClose={() => setSelectedBookingId(null)}
           title={`Đặt phòng #${selectedBooking.id}: ${selectedBooking.customer.name}`}
           subtitle="Chi tiết đặt phòng & kiểm soát trạng thái"
         >
@@ -272,7 +278,7 @@ export const CalendarView: React.FC = () => {
             <div className="flex justify-end pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setSelectedBooking(null)}
+                onClick={() => setSelectedBookingId(null)}
                 className="min-h-11 w-full rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 sm:w-auto"
               >
                 {vi.common.close}
