@@ -6,7 +6,9 @@ import { vi, formatCurrency } from '../../locales/vi';
 import {
   formatOperationalDateTime,
   getCalendarBookingsForSpaceDate,
-  isOpenMaintenanceIssue,
+  getOperationalCalendarDate,
+  getOperationalDateKey,
+  maintenanceIssueCoversCalendarDate,
   toCalendarDateKey,
 } from '../../services/operationalPresentation';
 import {
@@ -22,12 +24,13 @@ import { Booking, MaintenanceIssue } from '../../types';
 
 export const CalendarView: React.FC = () => {
   const { bookings, spaces, locations, currentLocationId, maintenanceIssues } = useApp();
+  const calendarTimeZone = currentLocationId
+    ? locations.find((location) => location.id === currentLocationId)?.timezone
+    : undefined;
 
-  const [startDate, setStartDate] = useState<Date>(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  });
+  const [startDate, setStartDate] = useState<Date>(() =>
+    getOperationalCalendarDate(new Date(), calendarTimeZone)
+  );
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
 
@@ -47,7 +50,7 @@ export const CalendarView: React.FC = () => {
     ? locations.find((location) => location.id === selectedBooking.locationId)
     : undefined;
 
-  // Generate 10 days array from startDate
+  // Generate 10 civil-date columns from the selected Location's operational day.
   const days: Date[] = Array.from({ length: 10 }, (_, i) => {
     const d = new Date(startDate);
     d.setDate(d.getDate() + i);
@@ -60,13 +63,9 @@ export const CalendarView: React.FC = () => {
     setStartDate(next);
   };
 
-  const isSameDay = (d1: Date, d2: Date) => {
-    return (
-      d1.getFullYear() === d2.getFullYear() &&
-      d1.getMonth() === d2.getMonth() &&
-      d1.getDate() === d2.getDate()
-    );
-  };
+  const todayCalendarKey = calendarTimeZone
+    ? getOperationalDateKey(new Date(), calendarTimeZone)
+    : toCalendarDateKey(new Date());
 
   const daysOfWeekVi = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
@@ -92,11 +91,7 @@ export const CalendarView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => {
-              const d = new Date();
-              d.setHours(0, 0, 0, 0);
-              setStartDate(d);
-            }}
+            onClick={() => setStartDate(getOperationalCalendarDate(new Date(), calendarTimeZone))}
             className="min-h-11 min-w-0 flex-1 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 sm:flex-none"
           >
             Hôm nay
@@ -122,7 +117,7 @@ export const CalendarView: React.FC = () => {
                   Không gian & Địa điểm
                 </th>
                 {days.map((day, idx) => {
-                  const isToday = isSameDay(day, new Date());
+                  const isToday = toCalendarDateKey(day) === todayCalendarKey;
                   return (
                     <th
                       key={idx}
@@ -164,9 +159,12 @@ export const CalendarView: React.FC = () => {
                         loc?.timezone
                       );
 
-                      // Find maintenance issue covering this space
+                      // An open issue can only affect calendar dates on/after
+                      // its canonical Location-local reported day.
                       const activeIssue = scopeIssues.find(
-                        (i) => i.spaceId === space.id && isOpenMaintenanceIssue(i)
+                        (i) =>
+                          i.spaceId === space.id &&
+                          maintenanceIssueCoversCalendarDate(i, calendarDate, loc?.timezone)
                       );
 
                       return (
