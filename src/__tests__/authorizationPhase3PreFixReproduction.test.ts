@@ -105,7 +105,9 @@ describe('Authorization Phase 3 — reproduced pre-fix authority defects', () =>
     await asUser(1);
     await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
       values(${q(201)},${q(41)},'Blocked catalog escape','blocked-catalog-escape','unit')`, /row-level security|policy/i);
-    await expectSqlReject(`update public.locations set created_at='2001-01-01T00:00:00Z' where id=${q(21)}`, /permission/i);
+    const hardenedCreatedAt = (await rows(`select created_at from public.locations where id=${q(21)}`))[0].created_at;
+    expect(await rows(`update public.locations set created_at='2001-01-01T00:00:00Z' where id=${q(21)} returning id`)).toHaveLength(0);
+    expect(String((await rows(`select created_at from public.locations where id=${q(21)}`))[0].created_at)).toBe(String(hardenedCreatedAt));
     await expectSqlReject(
       `update public.stock_locations set location_id=${q(22)} where id=${q(81)}`,
       /canonical scope cannot be reassigned/i
