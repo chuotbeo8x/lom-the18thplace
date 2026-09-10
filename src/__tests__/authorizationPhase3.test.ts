@@ -27,10 +27,8 @@ function movementSql(
   type: string,
   { location = 21, item = 51, from, to }: { location?: number; item?: number; from?: number; to?: number } = {}
 ) {
-  const fromSql = from ? q(from) : 'null';
-  const toSql = to ? q(to) : 'null';
   return `select public.record_stock_movement(
-    ${q(location)},${q(item)},'${type}',1,'unit',${fromSql},${toSql},'phase3-test'
+    ${q(location)},${q(item)},'${type}',1,'unit',${from ? q(from) : 'null'},${to ? q(to) : 'null'},'phase3-test'
   )`;
 }
 
@@ -149,28 +147,20 @@ beforeEach(async () => { await db.exec('begin'); await asUser(1); });
 afterEach(async () => { await db.exec('rollback'); await db.exec('reset role'); });
 
 describe('Authorization Phase 3 — Organization inventory catalog', () => {
-  it.each([1, 2])('allows Organization admin user %s to create catalog items', async (user) => {
-    await asUser(user);
-    await db.exec(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
-      values(${q(201)},${q(41)},'Admin item ${user}','admin-item-${user}','unit')`);
-  });
-
-  it('denies Location Manager Organization-wide catalog creation and mutation', async () => {
+  it('keeps catalog administration Owner/Admin-only and Organization-scoped', async () => {
+    for (const user of [1, 2]) {
+      await asUser(user);
+      await db.exec(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
+        values(${q(201)},${q(41)},'Admin item ${user}','admin-item-${user}','unit')`);
+    }
+    for (const user of [3, 4, 5, 6, 7, 8, 9]) {
+      await asUser(user);
+      await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
+        values(${q(201)},${q(41)},'Forbidden ${user}','forbidden-${user}','unit')`, /row-level security|policy/i);
+    }
     await asUser(3);
-    await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
-      values(${q(201)},${q(41)},'Manager item','manager-item','unit')`, /row-level security|policy/i);
-    const updated = await rows(`update public.inventory_items set name='Manager changed' where id=${q(51)} returning id`);
-    expect(updated).toHaveLength(0);
-    await expectSqlReject(`insert into public.inventory_categories(organization_id,name) values(${q(201)},'Manager category')`, /row-level security|policy/i);
-  });
-
-  it.each([4, 5, 6, 7, 8, 9])('denies operational/non-admin user %s catalog creation', async (user) => {
-    await asUser(user);
-    await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
-      values(${q(201)},${q(41)},'Forbidden ${user}','forbidden-${user}','unit')`, /row-level security|policy/i);
-  });
-
-  it('denies cross-Organization catalog writes even to an Organization admin from another Organization', async () => {
+    expect(await rows(`update public.inventory_items set name='LM changed' where id=${q(51)} returning id`)).toHaveLength(0);
+    await expectSqlReject(`insert into public.inventory_categories(organization_id,name) values(${q(201)},'LM category')`, /row-level security|policy/i);
     await asUser(1);
     await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
       values(${q(202)},${q(42)},'Cross org','cross-org','unit')`, /row-level security|policy/i);
@@ -178,31 +168,31 @@ describe('Authorization Phase 3 — Organization inventory catalog', () => {
 });
 
 describe('Authorization Phase 3 — Location stock structure', () => {
-  it('allows Location Manager stock locations and thresholds only in the assigned Location', async () => {
+  it('limits stock-location and threshold administration to managers at assigned Locations', async () => {
     await asUser(3);
     await db.exec(`insert into public.stock_locations(location_id,name,code) values(${q(21)},'Manager local','manager-local')`);
     await expectSqlReject(`insert into public.stock_locations(location_id,name,code) values(${q(22)},'Manager sibling','manager-sibling')`, /row-level security|policy/i);
-
     await db.exec(`insert into public.location_inventory_settings(location_id,inventory_item_id,minimum_stock)
       values(${q(21)},${q(51)},5)`);
     await expectSqlReject(`insert into public.location_inventory_settings(location_id,inventory_item_id,minimum_stock)
       values(${q(22)},${q(51)},5)`, /row-level security|policy/i);
-  });
 
-  it('denies stock-location administration to non-manager roles', async () => {
     for (const user of [4, 5, 6, 7, 8, 9]) {
       await asUser(user);
       await expectSqlReject(`insert into public.stock_locations(location_id,name,code)
-        values(${q(21)},'Forbidden ${user}','forbidden-${user}')`, /row-level security|policy/i);
+        values(${q(21)},'Forbidden ${user}','stock-forbidden-${user}')`, /row-level security|policy/i);
     }
   });
 
-  it('makes a stock Location parent immutable even for Organization-wide Owner authority', async () => {
+  it('preserves the pre-existing canonical stock-location parent invariant', async () => {
     await asUser(1);
-    await expectSqlReject(`update public.stock_locations set location_id=${q(22)} where id=${q(81)}`, /cannot be moved/i);
+    await expectSqlReject(
+      `update public.stock_locations set location_id=${q(22)} where id=${q(81)}`,
+      /canonical scope cannot be reassigned/i
+    );
   });
 
-  it('rejects a stock location Space from another Location', async () => {
+  it('rejects a stock-location Space from another Location', async () => {
     await asUser(3);
     await expectSqlReject(`insert into public.stock_locations(location_id,space_id,name,code)
       values(${q(21)},${q(32)},'Wrong space','wrong-space')`, /space reference does not belong/i);
@@ -210,46 +200,44 @@ describe('Authorization Phase 3 — Location stock structure', () => {
 });
 
 describe('Authorization Phase 3 — stock movement authority', () => {
-  it.each(Object.entries(movementArgs))('allows Location Manager supported %s inside assigned Location', async (type, args) => {
+  it('allows every existing movement type to Location Manager only inside assigned scope', async () => {
     await asUser(3);
-    await db.exec(movementSql(type, args));
-  });
-
-  it.each([4, 5, 6])('allows operational user %s ordinary consumption', async (user) => {
-    await asUser(user);
-    await db.exec(movementSql('consumption', { from: 81 }));
-  });
-
-  it.each([4, 5, 6])('denies privileged stock semantics to operational user %s', async (user) => {
-    await asUser(user);
-    for (const type of ['stock_in','stock_out','transfer','adjustment_in','adjustment_out','damaged','lost']) {
-      await expectSqlReject(movementSql(type, movementArgs[type]), /not authorized/i);
+    for (const [type, args] of Object.entries(movementArgs)) {
+      await db.exec(movementSql(type, args));
     }
-  });
-
-  it.each([7, 8, 9])('denies any stock movement to user %s without stock-write workflow', async (user) => {
-    await asUser(user);
-    await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
-  });
-
-  it('validates both transfer endpoints and rejects sibling-Location destination', async () => {
-    await asUser(3);
-    await expectSqlReject(movementSql('transfer', { from: 81, to: 83 }), /invalid destination stock location/i);
-  });
-
-  it('rejects sibling Location and different-Organization stock operations', async () => {
-    await asUser(3);
     await expectSqlReject(movementSql('consumption', { location: 22, from: 83 }), /not authorized/i);
-    await expectSqlReject(movementSql('consumption', { location: 21, item: 52, from: 81 }), /not available to location organization/i);
     await expectSqlReject(movementSql('consumption', { location: 23, item: 52, from: 84 }), /not authorized/i);
   });
 
-  it('preserves the non-negative balance invariant', async () => {
-    await asUser(3);
-    await expectSqlReject(`select public.record_stock_movement(${q(21)},${q(51)},'consumption',101,'unit',${q(81)},null)`, /insufficient stock/i);
+  it('allows reception/housekeeping/maintenance ordinary consumption only', async () => {
+    for (const user of [4, 5, 6]) {
+      await asUser(user);
+      await db.exec(movementSql('consumption', { from: 81 }));
+      for (const type of ['stock_in','stock_out','transfer','adjustment_in','adjustment_out','damaged','lost']) {
+        await expectSqlReject(movementSql(type, movementArgs[type]), /not authorized/i);
+      }
+    }
   });
 
-  it('keeps balances and movement history non-DML for browser-authenticated users', async () => {
+  it('denies all stock-write semantics to security/accountant/collaborator', async () => {
+    for (const user of [7, 8, 9]) {
+      await asUser(user);
+      await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
+      await expectSqlReject(movementSql('adjustment_in', { to: 82 }), /not authorized/i);
+    }
+  });
+
+  it('validates both transfer endpoints, organization membership and non-negative balance', async () => {
+    await asUser(3);
+    await expectSqlReject(movementSql('transfer', { from: 81, to: 83 }), /invalid destination stock location/i);
+    await expectSqlReject(movementSql('consumption', { location: 21, item: 52, from: 81 }), /not available to location organization/i);
+    await expectSqlReject(
+      `select public.record_stock_movement(${q(21)},${q(51)},'consumption',101,'unit',${q(81)},null)`,
+      /insufficient stock/i
+    );
+  });
+
+  it('keeps balances and movement history closed to direct authenticated DML', async () => {
     await asUser(1);
     await expectSqlReject(`update public.stock_balances set quantity=999 where inventory_item_id=${q(51)} and stock_location_id=${q(81)}`, /permission/i);
     await expectSqlReject(`insert into public.stock_movements(location_id,inventory_item_id,type,from_stock_location_id,quantity,unit)
@@ -258,85 +246,68 @@ describe('Authorization Phase 3 — stock movement authority', () => {
 });
 
 describe('Authorization Phase 3 — Location Manager boundary', () => {
-  it('allows assigned Location metadata update only through the trusted RPC', async () => {
+  it('allows only assigned Location operational metadata through the trusted RPC', async () => {
     await asUser(3);
     await db.exec(`select public.update_location_operational(
       ${q(21)},'A1 Updated','a1','Villa / Homestay','Managed locally','Local address',null,null,null,
       'Asia/Ho_Chi_Minh','14:00'::time,'12:00'::time,'active'
     )`);
     expect((await rows(`select name from public.locations where id=${q(21)}`))[0].name).toBe('A1 Updated');
-    await expectSqlReject(`update public.locations set organization_id=${q(202)} where id=${q(21)}`, /permission/i);
-  });
-
-  it('denies sibling Location metadata update and arbitrary Location creation', async () => {
-    await asUser(3);
     await expectSqlReject(`select public.update_location_operational(${q(22)},'Sibling','a2','Villa / Homestay')`, /not authorized/i);
-    await expectSqlReject(`insert into public.locations(organization_id,name,code,type)
-      values(${q(201)},'Manager created','manager-created','Villa / Homestay')`, /row-level security|policy/i);
+    await expectSqlReject(`update public.locations set created_at='2000-01-01T00:00:00Z' where id=${q(21)}`, /permission/i);
   });
 
-  it('allows Owner/Admin Location creation while Location deletion remains unavailable to authenticated callers', async () => {
+  it('keeps Location create/delete and Organization settings out of Location Manager authority', async () => {
+    await asUser(3);
+    await expectSqlReject(`insert into public.locations(organization_id,name,code,type)
+      values(${q(201)},'LM created','lm-created','Villa / Homestay')`, /row-level security|policy/i);
+    expect(await rows(`update public.organizations set name='LM org edit' where id=${q(201)} returning id`)).toHaveLength(0);
+
     await asUser(2);
     await db.exec(`insert into public.locations(organization_id,name,code,type)
       values(${q(201)},'Admin created','admin-created','Villa / Homestay')`);
     await asUser(1);
     await expectSqlReject(`delete from public.locations where id=${q(22)}`, /permission/i);
   });
-
-  it('does not let Location Manager mutate Organization settings', async () => {
-    await asUser(3);
-    const changed = await rows(`update public.organizations set name='Manager changed org' where id=${q(201)} returning id`);
-    expect(changed).toHaveLength(0);
-  });
 });
 
 describe('Authorization Phase 3 — Accountant boundary', () => {
-  it('does not expose raw Booking guest identity, private notes or financial fields to Accountant', async () => {
+  it('preserves Phase 1 minimization and denies Booking lifecycle/operational administration', async () => {
     await asUser(8);
     expect(await rows(`select customer_name,customer_email,notes,total_amount from public.bookings where id=${q(91)}`)).toEqual([]);
     const projected = await rows(`select public.read_bookings_for_app(${q(201)}) payload`);
     expect(projected[0].payload).toEqual([]);
-  });
-
-  it('does not grant Accountant Booking lifecycle or operational administration', async () => {
-    await asUser(8);
     await expectSqlReject(`select public.set_booking_status(${q(91)},'confirmed')`, /not authorized/i);
     await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
       values(${q(201)},${q(41)},'Accountant item','accountant-item','unit')`, /row-level security|policy/i);
     await expectSqlReject(movementSql('adjustment_in', { to: 82 }), /not authorized/i);
     await expectSqlReject(`insert into public.locations(organization_id,name,code,type)
       values(${q(201)},'Accountant location','accountant-location','Villa / Homestay')`, /row-level security|policy/i);
-    await expectSqlReject(`insert into public.people(organization_id,name) values(${q(201)},'Accountant created person')`, /row-level security|policy/i);
+    await expectSqlReject(`insert into public.people(organization_id,name) values(${q(201)},'Accountant person')`, /row-level security|policy/i);
     await expectSqlReject(`select public.create_task_with_checklist(${q(21)},p_title=>'Accountant task',p_type=>'other')`, /not authorized/i);
     await expectSqlReject(`select public.create_maintenance_issue(${q(21)},null,null,'Accountant',null,'normal','Accountant issue')`, /not authorized/i);
   });
 });
 
 describe('Authorization Phase 3 — additive multi-role scope', () => {
-  it('location_manager + accountant gains manager actions only at assigned Location', async () => {
-    await asUser(10);
+  it('keeps required multi-role combinations additive without expanding Location scope', async () => {
+    await asUser(10); // location_manager + accountant
     await db.exec(movementSql('adjustment_in', { to: 82 }));
     await expectSqlReject(movementSql('adjustment_in', { location: 22, to: 83 }), /not authorized/i);
     await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
-      values(${q(201)},${q(41)},'Multi manager catalog','multi-manager-catalog','unit')`, /row-level security|policy/i);
-  });
+      values(${q(201)},${q(41)},'Multi catalog','multi-catalog','unit')`, /row-level security|policy/i);
 
-  it('reception + accountant keeps Reception lifecycle and consumption without privileged stock authority', async () => {
-    await asUser(11);
+    await asUser(11); // reception + accountant
     await db.exec(movementSql('consumption', { from: 81 }));
     await expectSqlReject(movementSql('stock_in', { to: 82 }), /not authorized/i);
     await db.exec(`select public.set_booking_status(${q(91)},'confirmed')`);
-  });
 
-  it('maintenance + accountant keeps local consumption but gains no Booking lifecycle authority', async () => {
-    await asUser(12);
+    await asUser(12); // maintenance + accountant
     await db.exec(movementSql('consumption', { from: 81 }));
-    await expectSqlReject(`select public.set_booking_status(${q(91)},'confirmed')`, /not authorized/i);
+    await expectSqlReject(`select public.set_booking_status(${q(91)},'checked_in')`, /not authorized/i);
     await expectSqlReject(movementSql('adjustment_in', { to: 82 }), /not authorized/i);
-  });
 
-  it('reception + maintenance unions only legitimate local operations', async () => {
-    await asUser(13);
+    await asUser(13); // reception + maintenance
     await db.exec(movementSql('consumption', { from: 81 }));
     await expectSqlReject(movementSql('transfer', { from: 81, to: 82 }), /not authorized/i);
     await expectSqlReject(movementSql('adjustment_out', { from: 81 }), /not authorized/i);
@@ -344,36 +315,30 @@ describe('Authorization Phase 3 — additive multi-role scope', () => {
 });
 
 describe('Authorization Phase 3 — revocation and stale authorization', () => {
-  it('revokes mutation immediately after Location assignment removal', async () => {
+  it('rejects authoritative mutations immediately after assignment removal, deactivation or role reduction', async () => {
     await asUser(3);
     await db.exec(movementSql('consumption', { from: 81 }));
     await db.exec('reset role');
     await db.exec(`delete from public.membership_locations where membership_id=${q(103)} and location_id=${q(21)}`);
     await asUser(3);
     await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
-  });
 
-  it('revokes mutation immediately after membership deactivation', async () => {
     await db.exec('reset role');
-    await db.exec(`update public.organization_memberships set status='inactive' where id=${q(103)}`);
-    await asUser(3);
+    await db.exec(`update public.organization_memberships set status='inactive' where id=${q(104)}`);
+    await asUser(4);
     await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
-  });
 
-  it('denies inactive and unassigned Location Manager identities', async () => {
-    await asUser(14);
-    await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
-    await asUser(15);
-    await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
-  });
-
-  it('revokes manager stock authority immediately after multi-role reduction', async () => {
-    await asUser(10);
-    await db.exec(movementSql('adjustment_in', { to: 82 }));
     await db.exec('reset role');
     await db.exec(`update public.organization_memberships set roles=array['accountant'] where id=${q(110)}`);
     await asUser(10);
     await expectSqlReject(movementSql('adjustment_in', { to: 82 }), /not authorized/i);
+    await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
+  });
+
+  it('denies inactive and active-but-unassigned Location Manager identities', async () => {
+    await asUser(14);
+    await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
+    await asUser(15);
     await expectSqlReject(movementSql('consumption', { from: 81 }), /not authorized/i);
   });
 });
