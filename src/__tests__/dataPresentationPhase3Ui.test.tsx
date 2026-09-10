@@ -149,6 +149,22 @@ describe('Phase 3 presentation UI contracts', () => {
     await act(async () => tree.unmount());
   });
 
+  it('keeps Asset and Space creation inside the selected Location workspace', async () => {
+    const assetsTree = await render(<AssetsView />, base);
+    await act(async () => buttonContaining(assetsTree, 'Thêm tài sản mới').props.onClick());
+    const assetLocation = assetsTree.root.findAllByType('select').find((select) => select.props.value === 'loc-a');
+    expect(assetLocation?.props.disabled).toBe(true);
+    expect(assetLocation?.findAllByType('option').map((option) => option.props.value)).toEqual(['loc-a']);
+    await act(async () => assetsTree.unmount());
+
+    const spacesTree = await render(<SpacesView />, base);
+    await act(async () => buttonContaining(spacesTree, 'Thêm không gian mới').props.onClick());
+    const spaceLocation = spacesTree.root.findAllByType('select').find((select) => select.props.value === 'loc-a');
+    expect(spaceLocation?.props.disabled).toBe(true);
+    expect(spaceLocation?.findAllByType('option').map((option) => option.props.value)).toEqual(['loc-a']);
+    await act(async () => spacesTree.unmount());
+  });
+
   it('keeps Inventory settings and new stock-location creation inside the selected Location', async () => {
     const category = { id: 'cat', organizationId: 'org', name: 'Amenities', active: true } as any;
     const item = {
