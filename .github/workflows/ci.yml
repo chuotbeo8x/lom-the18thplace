@@ -93,6 +93,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $env:LOM_AUTH_P1_PASSWORD = "AuthP1-12b440-$env:GITHUB_RUN_ID!Aa1"
           Write-Output "::add-mask::$env:LOM_AUTH_P1_PASSWORD"
+          $script = Get-Content scripts/auth-phase1-hosted-test.mjs -Raw
+          $script = $script.Replace('@example.com', '@gmail.com')
+          Set-Content scripts/auth-phase1-hosted-test.mjs -Value $script -NoNewline
           node scripts/auth-phase1-hosted-test.mjs
         env:
           VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
