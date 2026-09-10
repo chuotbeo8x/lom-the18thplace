@@ -29,6 +29,11 @@ import {
 } from '../../types';
 import { InventoryService } from '../../services/inventoryService';
 import { formatOperationalDateTime } from '../../services/operationalPresentation';
+import {
+  formatStockLocationQuantitySummary,
+  getActiveInventoryCategories,
+  getActiveInventoryItems,
+} from '../../services/inventoryAggregatePresentation';
 
 export const InventoryView: React.FC = () => {
   const { organization,
@@ -50,6 +55,14 @@ export const InventoryView: React.FC = () => {
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
 
+  const activeInventoryCategories = useMemo(
+    () => getActiveInventoryCategories(inventoryCategories),
+    [inventoryCategories]
+  );
+  const activeInventoryItems = useMemo(
+    () => getActiveInventoryItems(inventoryItems),
+    [inventoryItems]
+  );
 
   // Active Sub-tab
   const [activeTab, setActiveTab] = useState<'overview' | 'locations' | 'movements' | 'settings'>('overview');
@@ -69,7 +82,7 @@ export const InventoryView: React.FC = () => {
 
   // Form State - New Item
   const [newItemData, setNewItemData] = useState({
-    categoryId: inventoryCategories[0]?.id || '',
+    categoryId: activeInventoryCategories[0]?.id || '',
     name: '',
     code: '',
     description: '',
@@ -130,9 +143,10 @@ export const InventoryView: React.FC = () => {
     return stockLocations.filter((sl) => sl.active);
   }, [stockLocations, currentLocationId]);
 
-  // Compute Item Summaries
+  // Compute Item Summaries for the active operational catalog only. The full
+  // catalog remains in provider state for historical relationship resolution.
   const itemSummaries = useMemo(() => {
-    return inventoryItems.map((item) => {
+    return activeInventoryItems.map((item) => {
       const summary = InventoryService.calculateItemStockSummary(
         item.id,
         currentLocationId || undefined,
@@ -146,7 +160,7 @@ export const InventoryView: React.FC = () => {
         summary,
       };
     });
-  }, [inventoryItems, currentLocationId, stockBalances, stockLocations, locationInventorySettings]);
+  }, [activeInventoryItems, inventoryItems, currentLocationId, stockBalances, stockLocations, locationInventorySettings]);
 
   // Metrics
   const metrics = useMemo(() => {
@@ -189,7 +203,7 @@ export const InventoryView: React.FC = () => {
 
   // Open Movement Modal handler
   const handleOpenMovementModal = (item?: InventoryItem, defaultType: StockMovementType = 'stock_in') => {
-    const targetItem = item || inventoryItems[0];
+    const targetItem = item || activeInventoryItems[0];
     if (!targetItem) return;
 
     setSelectedMovementItem(targetItem);
@@ -214,9 +228,9 @@ export const InventoryView: React.FC = () => {
     setMovementSuccess(null);
     setIsSubmittingMovement(true);
 
-    const targetItem = inventoryItems.find((i) => i.id === movementForm.inventoryItemId);
+    const targetItem = activeInventoryItems.find((i) => i.id === movementForm.inventoryItemId);
     if (!targetItem) {
-      setMovementError('Không tìm thấy vật tư.');
+      setMovementError('Không tìm thấy vật tư đang hoạt động.');
       setIsSubmittingMovement(false);
       return;
     }
@@ -256,7 +270,7 @@ export const InventoryView: React.FC = () => {
 
     await addInventoryItem({
       organizationId: organization.id,
-      categoryId: newItemData.categoryId || inventoryCategories[0]?.id || 'cat-other',
+      categoryId: newItemData.categoryId || activeInventoryCategories[0]?.id || 'cat-other',
       name: newItemData.name.trim(),
       code: newItemData.code.trim().toUpperCase(),
       description: newItemData.description.trim(),
@@ -267,7 +281,7 @@ export const InventoryView: React.FC = () => {
 
     setIsNewItemModalOpen(false);
     setNewItemData({
-      categoryId: inventoryCategories[0]?.id || '',
+      categoryId: activeInventoryCategories[0]?.id || '',
       name: '',
       code: '',
       description: '',
@@ -367,7 +381,7 @@ export const InventoryView: React.FC = () => {
               Tổng mặt hàng tiêu hao
             </span>
             <div className="text-2xl font-bold text-slate-900 mt-1">{metrics.total}</div>
-            <div className="text-xs text-slate-500 mt-0.5">{inventoryCategories.length} danh mục quản lý</div>
+            <div className="text-xs text-slate-500 mt-0.5">{activeInventoryCategories.length} danh mục quản lý</div>
           </div>
           <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
             <Boxes className="w-5 h-5" />
@@ -488,7 +502,7 @@ export const InventoryView: React.FC = () => {
                 className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
                 <option value="all">Tất cả danh mục</option>
-                {inventoryCategories.map((c) => (
+                {activeInventoryCategories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -686,7 +700,7 @@ export const InventoryView: React.FC = () => {
               const loc = locations.find((l) => l.id === sl.locationId);
               const balances = stockBalances.filter((b) => b.stockLocationId === sl.id);
               const totalItemsInLoc = balances.filter((b) => b.quantity > 0).length;
-              const totalUnitsInLoc = balances.reduce((sum, b) => sum + (b.quantity || 0), 0);
+              const quantitySummary = formatStockLocationQuantitySummary(balances, inventoryItems);
 
               return (
                 <div key={sl.id} className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col justify-between space-y-4">
@@ -710,8 +724,8 @@ export const InventoryView: React.FC = () => {
                     <div>
                       <span className="font-bold font-mono text-slate-900 text-sm">{totalItemsInLoc}</span> mặt hàng có sẵn
                     </div>
-                    <div>
-                      <span className="font-bold font-mono text-slate-900 text-sm">{totalUnitsInLoc}</span> tổng đơn vị
+                    <div className="text-right">
+                      <span className="font-bold font-mono text-slate-900 text-sm">{quantitySummary}</span> tổng tồn theo đơn vị
                     </div>
                   </div>
                 </div>
@@ -825,7 +839,7 @@ export const InventoryView: React.FC = () => {
           </div>
 
           <div className="space-y-3">
-            {inventoryItems.map((item) => {
+            {activeInventoryItems.map((item) => {
               return (
                 <div key={item.id} className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
@@ -918,13 +932,13 @@ export const InventoryView: React.FC = () => {
                   value={movementForm.inventoryItemId}
                   onChange={(e) => {
                     const id = e.target.value;
-                    const item = inventoryItems.find((i) => i.id === id) || null;
+                    const item = activeInventoryItems.find((i) => i.id === id) || null;
                     setSelectedMovementItem(item);
                     setMovementForm((prev) => ({ ...prev, inventoryItemId: id }));
                   }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
-                  {inventoryItems.map((item) => (
+                  {activeInventoryItems.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name} ({item.code}) — {item.baseUnit}
                     </option>
@@ -1103,7 +1117,7 @@ export const InventoryView: React.FC = () => {
                     onChange={(e) => setNewItemData((prev) => ({ ...prev, categoryId: e.target.value }))}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
-                    {inventoryCategories.map((c) => (
+                    {activeInventoryCategories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
