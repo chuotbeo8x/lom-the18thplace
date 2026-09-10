@@ -10,11 +10,15 @@ import {
   toCalendarDateKey,
 } from '../../services/operationalPresentation';
 import {
+  Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
+  Layers,
   Wrench,
+  User,
+  Clock,
 } from 'lucide-react';
-import { Booking } from '../../types';
+import { Booking, MaintenanceIssue } from '../../types';
 
 export const CalendarView: React.FC = () => {
   const { bookings, spaces, locations, currentLocationId, maintenanceIssues } = useApp();
@@ -43,6 +47,7 @@ export const CalendarView: React.FC = () => {
     ? locations.find((location) => location.id === selectedBooking.locationId)
     : undefined;
 
+  // Generate 10 days array from startDate
   const days: Date[] = Array.from({ length: 10 }, (_, i) => {
     const d = new Date(startDate);
     d.setDate(d.getDate() + i);
@@ -55,16 +60,19 @@ export const CalendarView: React.FC = () => {
     setStartDate(next);
   };
 
-  const isSameDay = (d1: Date, d2: Date) => (
-    d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate()
-  );
+  const isSameDay = (d1: Date, d2: Date) => {
+    return (
+      d1.getFullYear() === d2.getFullYear() &&
+      d1.getMonth() === d2.getMonth() &&
+      d1.getDate() === d2.getDate()
+    );
+  };
 
   const daysOfWeekVi = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Header */}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.calendar.title}</h1>
@@ -74,18 +82,37 @@ export const CalendarView: React.FC = () => {
         </div>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          <button type="button" aria-label="Lùi 7 ngày" onClick={() => moveDays(-7)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50">
+          <button
+            type="button"
+            aria-label="Lùi 7 ngày"
+            onClick={() => moveDays(-7)}
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50"
+          >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <button type="button" onClick={() => { const d = new Date(); d.setHours(0, 0, 0, 0); setStartDate(d); }} className="min-h-11 min-w-0 flex-1 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 sm:flex-none">
+          <button
+            type="button"
+            onClick={() => {
+              const d = new Date();
+              d.setHours(0, 0, 0, 0);
+              setStartDate(d);
+            }}
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 sm:flex-none"
+          >
             Hôm nay
           </button>
-          <button type="button" aria-label="Tiến 7 ngày" onClick={() => moveDays(7)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50">
+          <button
+            type="button"
+            aria-label="Tiến 7 ngày"
+            onClick={() => moveDays(7)}
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50"
+          >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
+      {/* Calendar Matrix Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
         <div className="overflow-x-auto overscroll-x-contain">
           <table className="min-w-[760px] w-full text-left border-collapse sm:min-w-[900px]">
@@ -97,9 +124,16 @@ export const CalendarView: React.FC = () => {
                 {days.map((day, idx) => {
                   const isToday = isSameDay(day, new Date());
                   return (
-                    <th key={idx} className={`min-w-[80px] border-r border-slate-100 px-1.5 py-3 text-center text-[11px] sm:min-w-[100px] sm:px-2 ${isToday ? 'bg-indigo-50/80 text-indigo-900 font-bold' : ''}`}>
+                    <th
+                      key={idx}
+                      className={`min-w-[80px] border-r border-slate-100 px-1.5 py-3 text-center text-[11px] sm:min-w-[100px] sm:px-2 ${
+                        isToday ? 'bg-indigo-50/80 text-indigo-900 font-bold' : ''
+                      }`}
+                    >
                       <div>{daysOfWeekVi[day.getDay()]}</div>
-                      <div className="text-xs font-bold text-slate-900 mt-0.5">{day.getDate()}/{day.getMonth() + 1}</div>
+                      <div className="text-xs font-bold text-slate-900 mt-0.5">
+                        {day.getDate()}/{day.getMonth() + 1}
+                      </div>
                     </th>
                   );
                 })}
@@ -108,21 +142,38 @@ export const CalendarView: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {scopeSpaces.map((space) => {
                 const loc = locations.find((l) => l.id === space.locationId);
+
                 return (
                   <tr key={space.id} className="hover:bg-slate-50/50">
+                    {/* Space Info Sticky Column */}
                     <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-3 py-3 sm:px-4">
                       <div className="break-words font-bold text-xs text-slate-900">{space.name}</div>
                       <div className="mt-0.5 break-words text-[10px] text-slate-400">{loc?.name}</div>
-                      <div className="flex flex-wrap items-center gap-1 mt-1"><Badge status={space.operationalStatus} size="sm" /></div>
+                      <div className="flex flex-wrap items-center gap-1 mt-1">
+                        <Badge status={space.operationalStatus} size="sm" />
+                      </div>
                     </td>
 
+                    {/* Day Cells */}
                     {days.map((day, dIdx) => {
                       const calendarDate = toCalendarDateKey(day);
-                      const dayBookings = getCalendarBookingsForSpaceDate(scopeBookings, space.id, calendarDate, loc?.timezone);
-                      const activeIssue = scopeIssues.find((issue) => issue.spaceId === space.id && isOpenMaintenanceIssue(issue));
+                      const dayBookings = getCalendarBookingsForSpaceDate(
+                        scopeBookings,
+                        space.id,
+                        calendarDate,
+                        loc?.timezone
+                      );
+
+                      // Find maintenance issue covering this space
+                      const activeIssue = scopeIssues.find(
+                        (i) => i.spaceId === space.id && isOpenMaintenanceIssue(i)
+                      );
 
                       return (
-                        <td key={dIdx} className="relative h-16 border-r border-slate-100 px-1 py-2 text-center align-top">
+                        <td
+                          key={dIdx}
+                          className="relative h-16 border-r border-slate-100 px-1 py-2 text-center align-top"
+                        >
                           {dayBookings.length > 0 ? (
                             <div className="space-y-1">
                               {dayBookings.map((activeBooking) => (
@@ -130,20 +181,32 @@ export const CalendarView: React.FC = () => {
                                   key={activeBooking.id}
                                   type="button"
                                   onClick={() => setSelectedBooking(activeBooking)}
-                                  className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-[11px] font-semibold shadow-2xs transition-all ${activeBooking.bookingStatus === 'checked_in' ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300'}`}
+                                  className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-[11px] font-semibold shadow-2xs transition-all ${
+                                    activeBooking.bookingStatus === 'checked_in'
+                                      ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                                      : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300'
+                                  }`}
                                 >
-                                  <span className="block break-words leading-tight">{activeBooking.customer.name}</span>
-                                  <span className="block truncate text-[9px] opacity-80 uppercase font-mono">#{activeBooking.id}</span>
+                                  <span className="block break-words leading-tight">
+                                    {activeBooking.customer.name}
+                                  </span>
+                                  <span className="block truncate text-[9px] opacity-80 uppercase font-mono">
+                                    #{activeBooking.id}
+                                  </span>
                                 </button>
                               ))}
                             </div>
                           ) : activeIssue && space.operationalStatus === 'maintenance' ? (
                             <div className="min-h-11 rounded bg-rose-100 border border-rose-300 p-1 text-left text-[10px] font-semibold text-rose-900">
-                              <span className="flex items-center gap-1 font-bold"><Wrench className="w-3 h-3 text-rose-700 shrink-0" /> Khóa bảo trì</span>
+                              <span className="flex items-center gap-1 font-bold">
+                                <Wrench className="w-3 h-3 text-rose-700 shrink-0" /> Khóa bảo trì
+                              </span>
                               <span className="block break-words opacity-80">{activeIssue.description}</span>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-slate-300 font-mono select-none hover:text-slate-500">Trống</span>
+                            <span className="text-[10px] text-slate-300 font-mono select-none hover:text-slate-500">
+                              Trống
+                            </span>
                           )}
                         </td>
                       );
@@ -156,17 +219,27 @@ export const CalendarView: React.FC = () => {
         </div>
       </div>
 
+      {/* Booking Detail Modal */}
       {selectedBooking && (
-        <Modal isOpen={true} onClose={() => setSelectedBooking(null)} title={`Đặt phòng #${selectedBooking.id}: ${selectedBooking.customer.name}`} subtitle="Chi tiết đặt phòng & kiểm soát trạng thái">
+        <Modal
+          isOpen={true}
+          onClose={() => setSelectedBooking(null)}
+          title={`Đặt phòng #${selectedBooking.id}: ${selectedBooking.customer.name}`}
+          subtitle="Chi tiết đặt phòng & kiểm soát trạng thái"
+        >
           <div className="space-y-4 text-xs text-slate-700">
             <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 min-[430px]:grid-cols-2">
               <div className="min-w-0">
                 <span className="font-semibold text-slate-500 block">Thời gian nhận phòng</span>
-                <span className="font-bold text-slate-900 break-words">{formatOperationalDateTime(selectedBooking.startDateTime, selectedBookingLocation?.timezone)}</span>
+                <span className="font-bold text-slate-900 break-words">
+                  {formatOperationalDateTime(selectedBooking.startDateTime, selectedBookingLocation?.timezone)}
+                </span>
               </div>
               <div className="min-w-0">
                 <span className="font-semibold text-slate-500 block">Thời gian trả phòng</span>
-                <span className="font-bold text-slate-900 break-words">{formatOperationalDateTime(selectedBooking.endDateTime, selectedBookingLocation?.timezone)}</span>
+                <span className="font-bold text-slate-900 break-words">
+                  {formatOperationalDateTime(selectedBooking.endDateTime, selectedBookingLocation?.timezone)}
+                </span>
               </div>
             </div>
 
@@ -178,15 +251,34 @@ export const CalendarView: React.FC = () => {
             </div>
 
             <div className="border-t border-slate-100 pt-3 space-y-1 break-words">
-              <p><strong className="text-slate-900">Email liên hệ:</strong> {selectedBooking.customer.email}</p>
-              <p><strong className="text-slate-900">Số điện thoại:</strong> {selectedBooking.customer.phone}</p>
-              <p><strong className="text-slate-900">Số khách:</strong> {selectedBooking.guestCount}</p>
-              <p><strong className="text-slate-900">Tổng giá tiền:</strong> {formatCurrency(selectedBooking.pricing.totalAmount, selectedBooking.pricing.currency)}</p>
-              {selectedBooking.notes && <p className="p-2 bg-amber-50 rounded border border-amber-200 text-amber-900 mt-2"><strong>Ghi chú:</strong> {selectedBooking.notes}</p>}
+              <p>
+                <strong className="text-slate-900">Email liên hệ:</strong> {selectedBooking.customer.email}
+              </p>
+              <p>
+                <strong className="text-slate-900">Số điện thoại:</strong> {selectedBooking.customer.phone}
+              </p>
+              <p>
+                <strong className="text-slate-900">Số khách:</strong> {selectedBooking.guestCount}
+              </p>
+              <p>
+                <strong className="text-slate-900">Tổng giá tiền:</strong>{' '}
+                {formatCurrency(selectedBooking.pricing.totalAmount, selectedBooking.pricing.currency)}
+              </p>
+              {selectedBooking.notes && (
+                <p className="p-2 bg-amber-50 rounded border border-amber-200 text-amber-900 mt-2">
+                  <strong>Ghi chú:</strong> {selectedBooking.notes}
+                </p>
+              )}
             </div>
 
             <div className="flex justify-end pt-3 border-t border-slate-100">
-              <button type="button" onClick={() => setSelectedBooking(null)} className="min-h-11 w-full rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 sm:w-auto">{vi.common.close}</button>
+              <button
+                type="button"
+                onClick={() => setSelectedBooking(null)}
+                className="min-h-11 w-full rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 sm:w-auto"
+              >
+                {vi.common.close}
+              </button>
             </div>
           </div>
         </Modal>
