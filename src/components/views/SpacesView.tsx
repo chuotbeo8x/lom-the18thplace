@@ -380,7 +380,7 @@ export const SpacesView: React.FC = () => {
               >
                 <option value="clean">Đã dọn dẹp (Sẵn sàng)</option>
                 <option value="dirty">Chưa dọn dẹp (Cần vệ sinh)</option>
-                <option value="inspecting">Đang kiểm tra chất lượng)</option>
+                <option value="inspecting">Đang kiểm tra chất lượng</option>
               </select>
             </div>
 
