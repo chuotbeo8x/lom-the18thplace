@@ -45,7 +45,7 @@ export function mapPersonRow(
   row: JsonRecord,
   membership?: OrganizationMembership
 ): Person {
-  return {
+  const person: Person = {
     id: row.id,
     organizationId: row.organization_id,
     name: row.name,
@@ -53,13 +53,14 @@ export function mapPersonRow(
     phone: row.phone ?? '',
     email: row.email ?? '',
     status: row.status,
-    assignedLocationIds: membership?.assignedLocationIds ?? [],
-    roles: membership?.roles ?? [],
+    assignedLocationIds: membership?.assignedLocationIds ?? row.assigned_location_ids ?? [],
+    roles: membership?.roles ?? row.roles ?? [],
     capabilities: membership?.capabilities,
     availabilityNote: row.availability_note ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+  return Object.assign(person, { readAccess: row.read_scope ?? 'full' });
 }
 
 export function mapLocationRow(row: JsonRecord): Location {
@@ -109,8 +110,8 @@ export function mapSpaceRow(row: JsonRecord): Space {
 export function mapBookingRow(row: JsonRecord): Booking {
   const location = Array.isArray(row.locations) ? row.locations[0] : row.locations;
   const reservations = (row.space_reservations ?? []) as JsonRecord[];
-
-  return {
+  const readAccess = row.read_scope ?? 'full';
+  const booking: Booking = {
     id: row.id,
     organizationId: row.organization_id ?? location?.organization_id ?? '',
     locationId: row.location_id,
@@ -118,7 +119,7 @@ export function mapBookingRow(row: JsonRecord): Booking {
       .filter((reservation) => reservation.reservation_kind === 'booking')
       .map((reservation) => reservation.space_id),
     customer: {
-      name: row.customer_name,
+      name: row.customer_name ?? (readAccess === 'operations' ? 'Khách lưu trú' : 'Khách'),
       email: row.customer_email ?? '',
       phone: row.customer_phone ?? '',
       identification: row.customer_identification ?? undefined,
@@ -129,7 +130,7 @@ export function mapBookingRow(row: JsonRecord): Booking {
     type: row.type,
     source: row.source ?? '',
     bookingStatus: row.booking_status,
-    paymentStatus: row.payment_status,
+    paymentStatus: row.payment_status ?? 'unpaid',
     pricing: {
       baseAmount: Number(row.base_amount ?? 0),
       cleaningFee: Number(row.cleaning_fee ?? 0),
@@ -145,4 +146,5 @@ export function mapBookingRow(row: JsonRecord): Booking {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+  return Object.assign(booking, { readAccess });
 }

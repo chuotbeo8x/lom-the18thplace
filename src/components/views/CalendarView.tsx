@@ -12,13 +12,9 @@ import {
   toCalendarDateKey,
 } from '../../services/operationalPresentation';
 import {
-  Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
-  Layers,
   Wrench,
-  User,
-  Clock,
 } from 'lucide-react';
 
 export const CalendarView: React.FC = () => {
@@ -55,6 +51,9 @@ export const CalendarView: React.FC = () => {
   const selectedBookingLocation = selectedBooking
     ? locations.find((location) => location.id === selectedBooking.locationId)
     : undefined;
+  const selectedHasFullRead = selectedBooking
+    ? (((selectedBooking as typeof selectedBooking & { readAccess?: string }).readAccess ?? 'full') === 'full')
+    : false;
 
   // Generate 10 civil-date columns from the selected Location's operational day.
   const days: Date[] = Array.from({ length: 10 }, (_, i) => {
@@ -250,25 +249,35 @@ export const CalendarView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-slate-500">Trạng thái đặt phòng:</span>
               <Badge status={selectedBooking.bookingStatus} />
-              <span className="font-semibold text-slate-500 sm:ml-2">Thanh toán:</span>
-              <Badge status={selectedBooking.paymentStatus} />
+              {selectedHasFullRead && (
+                <>
+                  <span className="font-semibold text-slate-500 sm:ml-2">Thanh toán:</span>
+                  <Badge status={selectedBooking.paymentStatus} />
+                </>
+              )}
             </div>
 
             <div className="border-t border-slate-100 pt-3 space-y-1 break-words">
-              <p>
-                <strong className="text-slate-900">Email liên hệ:</strong> {selectedBooking.customer.email}
-              </p>
-              <p>
-                <strong className="text-slate-900">Số điện thoại:</strong> {selectedBooking.customer.phone}
-              </p>
+              {selectedHasFullRead && (
+                <>
+                  <p>
+                    <strong className="text-slate-900">Email liên hệ:</strong> {selectedBooking.customer.email}
+                  </p>
+                  <p>
+                    <strong className="text-slate-900">Số điện thoại:</strong> {selectedBooking.customer.phone}
+                  </p>
+                </>
+              )}
               <p>
                 <strong className="text-slate-900">Số khách:</strong> {selectedBooking.guestCount}
               </p>
-              <p>
-                <strong className="text-slate-900">Tổng giá tiền:</strong>{' '}
-                {formatCurrency(selectedBooking.pricing.totalAmount, selectedBooking.pricing.currency)}
-              </p>
-              {selectedBooking.notes && (
+              {selectedHasFullRead && (
+                <p>
+                  <strong className="text-slate-900">Tổng giá tiền:</strong>{' '}
+                  {formatCurrency(selectedBooking.pricing.totalAmount, selectedBooking.pricing.currency)}
+                </p>
+              )}
+              {selectedHasFullRead && selectedBooking.notes && (
                 <p className="p-2 bg-amber-50 rounded border border-amber-200 text-amber-900 mt-2">
                   <strong>Ghi chú:</strong> {selectedBooking.notes}
                 </p>

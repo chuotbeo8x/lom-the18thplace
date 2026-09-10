@@ -44,36 +44,11 @@ async function claimPendingInvitation(): Promise<void> {
 
 async function loadPeopleWithAccess(organizationId: string): Promise<Person[]> {
   const client = requireSupabase();
-  const [{ data: peopleRows, error: peopleError }, { data: membershipRows, error: membershipsError }, { data: invitations, error: invitationError }] = await Promise.all([
-    client.from('people').select('*').eq('organization_id', organizationId).order('name'),
-    client.from('organization_memberships')
-      .select('*, membership_locations(location_id)')
-      .eq('organization_id', organizationId)
-      .eq('status', 'active'),
-    client.from('membership_invitations').select('*, membership_invitation_locations(location_id)')
-      .eq('organization_id', organizationId).eq('status', 'pending').gt('expires_at', new Date().toISOString()),
-  ]);
-  if (peopleError) throw peopleError;
-  if (membershipsError) throw membershipsError;
-  if (invitationError) throw invitationError;
-
-  const membershipByPersonId = new Map<string, OrganizationMembership>();
-  for (const row of invitations ?? []) {
-    membershipByPersonId.set(row.person_id, mapMembershipRow({ ...row, user_id: '', capability_overrides: [] },
-      (row.membership_invitation_locations ?? []).map((assignment: { location_id: string }) => assignment.location_id)));
-  }
-  for (const row of membershipRows ?? []) {
-    if (!row.person_id) continue;
-    membershipByPersonId.set(
-      row.person_id,
-      mapMembershipRow(
-        row,
-        (row.membership_locations ?? []).map((assignment: { location_id: string }) => assignment.location_id)
-      )
-    );
-  }
-
-  return (peopleRows ?? []).map((row) => mapPersonRow(row, membershipByPersonId.get(row.id)));
+  const { data, error } = await client.rpc('read_people_for_app', {
+    p_organization_id: organizationId,
+  });
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []).map((row) => mapPersonRow(row));
 }
 
 export function resolveLocationManagers(locations: Location[], people: Person[]): Location[] {
