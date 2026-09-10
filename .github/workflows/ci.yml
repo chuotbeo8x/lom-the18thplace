@@ -50,6 +50,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $auditTools = Join-Path $env:RUNNER_TEMP ('lom-native-tools-' + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $auditTools | Out-Null
           try {
             Set-Content -Path (Join-Path $auditTools 'package.json') -Value '{"private":true,"trustedDependencies":["embedded-postgres","@embedded-postgres/windows-x64"]}'
             bun add --cwd $auditTools embedded-postgres@17.10.0-beta.17 @embedded-postgres/windows-x64@17.10.0-beta.17
