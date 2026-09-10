@@ -76,8 +76,22 @@ export interface AppContextType {
 
 export const AppRuntimeContext = createContext<AppContextType | undefined>(undefined);
 
+export function scopeStockMovementsForLocation(
+  movements: StockMovement[],
+  currentLocationId: string | null
+): StockMovement[] {
+  return currentLocationId
+    ? movements.filter((movement) => movement.locationId === currentLocationId)
+    : movements;
+}
+
 export const useApp = () => {
   const context = useContext(AppRuntimeContext);
   if (!context) throw new Error('useApp must be used within SupabaseAppProvider');
-  return context;
+  if (!context.currentLocationId) return context;
+
+  return {
+    ...context,
+    stockMovements: scopeStockMovementsForLocation(context.stockMovements, context.currentLocationId),
+  };
 };

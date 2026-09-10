@@ -151,7 +151,9 @@ export async function updateAsset(asset: Asset): Promise<void> {
       updated_at: new Date().toISOString(),
     })
     .eq('id', asset.id)
-    .eq('location_id', asset.locationId);
+    .eq('location_id', asset.locationId)
+    .select('id')
+    .single();
   if (error) throw error;
 }
 

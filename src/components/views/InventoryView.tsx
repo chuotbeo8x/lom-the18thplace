@@ -28,6 +28,7 @@ import {
   InventoryCategory,
 } from '../../types';
 import { InventoryService } from '../../services/inventoryService';
+import { formatOperationalDateTime } from '../../services/operationalPresentation';
 
 export const InventoryView: React.FC = () => {
   const { organization,
@@ -754,6 +755,7 @@ export const InventoryView: React.FC = () => {
                     const item = inventoryItems.find((i) => i.id === mov.inventoryItemId);
                     const fromLoc = stockLocations.find((sl) => sl.id === mov.fromStockLocationId);
                     const toLoc = stockLocations.find((sl) => sl.id === mov.toStockLocationId);
+                    const movementLocation = locations.find((l) => l.id === mov.locationId);
 
                     const movementLabels: Record<StockMovementType, { label: string; style: string }> = {
                       stock_in: { label: 'Nhập kho', style: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -771,7 +773,7 @@ export const InventoryView: React.FC = () => {
                     return (
                       <tr key={mov.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-3 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">
-                          {new Date(mov.createdAt).toLocaleString('vi-VN')}
+                          {formatOperationalDateTime(mov.createdAt, movementLocation?.timezone)}
                         </td>
 
                         <td className="py-3 px-4">
@@ -833,7 +835,7 @@ export const InventoryView: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-3 flex-wrap">
-                    {locations.map((loc) => {
+                    {activeLocationsList.map((loc) => {
                       const setting = locationInventorySettings.find(
                         (s) => s.locationId === loc.id && s.inventoryItemId === item.id
                       );
@@ -1245,10 +1247,11 @@ export const InventoryView: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Cơ sở vật chất <span className="text-rose-500">*</span></label>
                 <select
                   value={newStockLocData.locationId}
+                  disabled={Boolean(currentLocationId)}
                   onChange={(e) => setNewStockLocData((prev) => ({ ...prev, locationId: e.target.value }))}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
-                  {locations.map((loc) => (
+                  {activeLocationsList.map((loc) => (
                     <option key={loc.id} value={loc.id}>
                       {loc.name}
                     </option>

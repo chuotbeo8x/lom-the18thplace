@@ -92,12 +92,13 @@ export function mapStockMovementRow(row: Row): StockMovement {
     ['booking', row.booking_id], ['task', row.task_id], ['space', row.space_id], ['issue', row.maintenance_issue_id],
   ];
   const ref = refs.find(([, id]) => id);
+  const performer = Array.isArray(row.performed_by_person) ? row.performed_by_person[0] : row.performed_by_person;
   return {
     id: row.id, organizationId: locationOrg(row), locationId: row.location_id, inventoryItemId: row.inventory_item_id,
     type: row.type, fromStockLocationId: row.from_stock_location_id ?? undefined, toStockLocationId: row.to_stock_location_id ?? undefined,
     quantity: Number(row.quantity), unit: row.unit, reason: row.reason ?? undefined, note: row.note ?? undefined,
     referenceType: ref?.[0] ?? 'manual', referenceId: ref?.[1] ?? undefined,
-    performedBy: row.performed_by_person_id ?? row.performed_by_label ?? '', createdAt: row.created_at,
+    performedBy: performer?.name ?? row.performed_by_label ?? row.performed_by_person_id ?? '', createdAt: row.created_at,
   };
 }
 

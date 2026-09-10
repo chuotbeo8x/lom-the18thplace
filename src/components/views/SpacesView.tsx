@@ -66,6 +66,9 @@ export const SpacesView: React.FC = () => {
   const scopeSpaces = currentLocationId
     ? spaces.filter((s) => s.locationId === currentLocationId)
     : spaces;
+  const availableLocations = currentLocationId
+    ? locations.filter((location) => location.id === currentLocationId)
+    : locations;
 
   const filteredSpaces = scopeSpaces.filter((space) => {
     const matchesSearch =
@@ -178,7 +181,7 @@ export const SpacesView: React.FC = () => {
           </p>
         </div>
         <button
-          disabled={mutationPending || !locations.some((l) => hasCapabilityWithLocation(currentUser, 'manageSpaces', l.id))}
+          disabled={mutationPending || !availableLocations.some((l) => hasCapabilityWithLocation(currentUser, 'manageSpaces', l.id))}
           onClick={handleOpenCreateModal}
           className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto"
         >
@@ -416,11 +419,12 @@ export const SpacesView: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">Địa điểm *</label>
               <select
                 required
+                disabled={Boolean(editingSpace || currentLocationId)}
                 value={spaceFormData.locationId}
                 onChange={(e) => setSpaceFormData({ ...spaceFormData, locationId: e.target.value })}
                 className={fieldClass}
               >
-                {locations.map((loc) => (
+                {availableLocations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.name} ({loc.code})
                   </option>
