@@ -2,7 +2,13 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
-import { vi, formatCurrency, formatDateTime } from '../../locales/vi';
+import { vi, formatCurrency } from '../../locales/vi';
+import {
+  formatOperationalDateTime,
+  getCalendarBookingsForSpaceDate,
+  isOpenMaintenanceIssue,
+  toCalendarDateKey,
+} from '../../services/operationalPresentation';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -36,6 +42,10 @@ export const CalendarView: React.FC = () => {
   const scopeIssues = currentLocationId
     ? maintenanceIssues.filter((i) => i.locationId === currentLocationId)
     : maintenanceIssues;
+
+  const selectedBookingLocation = selectedBooking
+    ? locations.find((location) => location.id === selectedBooking.locationId)
+    : undefined;
 
   // Generate 10 days array from startDate
   const days: Date[] = Array.from({ length: 10 }, (_, i) => {
@@ -146,23 +156,17 @@ export const CalendarView: React.FC = () => {
 
                     {/* Day Cells */}
                     {days.map((day, dIdx) => {
-                      const dayStart = new Date(day);
-                      dayStart.setHours(0, 0, 0, 0);
-                      const dayEnd = new Date(day);
-                      dayEnd.setHours(23, 59, 59, 999);
-
-                      // Find booking that covers this space on this day
-                      const activeBooking = scopeBookings.find((b) => {
-                        if (!b.spaceIds.includes(space.id)) return false;
-                        if (b.bookingStatus === 'cancelled') return false;
-                        const bStart = new Date(b.startDateTime).getTime();
-                        const bEnd = new Date(b.endDateTime).getTime();
-                        return bStart <= dayEnd.getTime() && bEnd >= dayStart.getTime();
-                      });
+                      const calendarDate = toCalendarDateKey(day);
+                      const dayBookings = getCalendarBookingsForSpaceDate(
+                        scopeBookings,
+                        space.id,
+                        calendarDate,
+                        loc?.timezone
+                      );
 
                       // Find maintenance issue covering this space
                       const activeIssue = scopeIssues.find(
-                        (i) => i.spaceId === space.id && i.status !== 'closed' && i.status !== 'resolved'
+                        (i) => i.spaceId === space.id && isOpenMaintenanceIssue(i)
                       );
 
                       return (
@@ -170,23 +174,28 @@ export const CalendarView: React.FC = () => {
                           key={dIdx}
                           className="relative h-16 border-r border-slate-100 px-1 py-2 text-center align-top"
                         >
-                          {activeBooking ? (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedBooking(activeBooking)}
-                              className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-[11px] font-semibold shadow-2xs transition-all ${
-                                activeBooking.bookingStatus === 'checked_in'
-                                  ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                                  : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300'
-                              }`}
-                            >
-                              <span className="block break-words leading-tight">
-                                {activeBooking.customer.name}
-                              </span>
-                              <span className="block truncate text-[9px] opacity-80 uppercase font-mono">
-                                #{activeBooking.id}
-                              </span>
-                            </button>
+                          {dayBookings.length > 0 ? (
+                            <div className="space-y-1">
+                              {dayBookings.map((activeBooking) => (
+                                <button
+                                  key={activeBooking.id}
+                                  type="button"
+                                  onClick={() => setSelectedBooking(activeBooking)}
+                                  className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-[11px] font-semibold shadow-2xs transition-all ${
+                                    activeBooking.bookingStatus === 'checked_in'
+                                      ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                                      : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300'
+                                  }`}
+                                >
+                                  <span className="block break-words leading-tight">
+                                    {activeBooking.customer.name}
+                                  </span>
+                                  <span className="block truncate text-[9px] opacity-80 uppercase font-mono">
+                                    #{activeBooking.id}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
                           ) : activeIssue && space.operationalStatus === 'maintenance' ? (
                             <div className="min-h-11 rounded bg-rose-100 border border-rose-300 p-1 text-left text-[10px] font-semibold text-rose-900">
                               <span className="flex items-center gap-1 font-bold">
@@ -223,13 +232,13 @@ export const CalendarView: React.FC = () => {
               <div className="min-w-0">
                 <span className="font-semibold text-slate-500 block">Thời gian nhận phòng</span>
                 <span className="font-bold text-slate-900 break-words">
-                  {formatDateTime(selectedBooking.startDateTime)}
+                  {formatOperationalDateTime(selectedBooking.startDateTime, selectedBookingLocation?.timezone)}
                 </span>
               </div>
               <div className="min-w-0">
                 <span className="font-semibold text-slate-500 block">Thời gian trả phòng</span>
                 <span className="font-bold text-slate-900 break-words">
-                  {formatDateTime(selectedBooking.endDateTime)}
+                  {formatOperationalDateTime(selectedBooking.endDateTime, selectedBookingLocation?.timezone)}
                 </span>
               </div>
             </div>
@@ -252,7 +261,8 @@ export const CalendarView: React.FC = () => {
                 <strong className="text-slate-900">Số khách:</strong> {selectedBooking.guestCount}
               </p>
               <p>
-                <strong className="text-slate-900">Tổng giá tiền:</strong> {formatCurrency(selectedBooking.pricing.totalAmount)}
+                <strong className="text-slate-900">Tổng giá tiền:</strong>{' '}
+                {formatCurrency(selectedBooking.pricing.totalAmount, selectedBooking.pricing.currency)}
               </p>
               {selectedBooking.notes && (
                 <p className="p-2 bg-amber-50 rounded border border-amber-200 text-amber-900 mt-2">

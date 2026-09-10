@@ -1,11 +1,17 @@
 import { canCompleteTask } from '../../services/supabaseTaskService';
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import {
+  dateTimeLocalToISOString,
+  formatOperationalDate,
+  isTaskOverdue,
+  toDateTimeLocalValue,
+} from '../../services/operationalPresentation';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
-import { vi, formatDate, getLocalizedStatus } from '../../locales/vi';
+import { vi, getLocalizedStatus } from '../../locales/vi';
 import {
   CheckSquare,
   Plus,
@@ -58,7 +64,7 @@ export const TasksView: React.FC = () => {
     type: 'housekeeping' as TaskType,
     priority: 'normal' as TaskPriority,
     assignedTo: '',
-    dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+    dueAt: toDateTimeLocalValue(new Date(Date.now() + 24 * 60 * 60 * 1000)),
     checklistStr: 'Kiểm tra độ sạch, Thay ga gối, Bổ sung đồ dùng cá nhân',
   });
 
@@ -81,6 +87,7 @@ export const TasksView: React.FC = () => {
   const handleOpenCreateModal = () => {
     setEditingTask(null);
     const locId = currentLocationId || (locations[0]?.id || '');
+    const locationTimeZone = locations.find((location) => location.id === locId)?.timezone;
     setFormData({
       locationId: locId,
       spaceId: '',
@@ -89,7 +96,7 @@ export const TasksView: React.FC = () => {
       type: 'housekeeping',
       priority: 'normal',
       assignedTo: people[0]?.id || '',
-      dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+      dueAt: toDateTimeLocalValue(new Date(Date.now() + 24 * 60 * 60 * 1000), locationTimeZone),
       checklistStr: 'Kiểm tra độ sạch, Thay ga gối, Bổ sung đồ dùng cá nhân',
     });
     setIsModalOpen(true);
@@ -104,12 +111,14 @@ export const TasksView: React.FC = () => {
       .map((s) => s.trim())
       .filter(Boolean)
       .map((text, idx) => ({ id: `${idx + 1}`, text, completed: false }));
+    const locationTimeZone = locations.find((location) => location.id === formData.locationId)?.timezone;
+    const dueAt = dateTimeLocalToISOString(formData.dueAt, locationTimeZone);
 
     if (editingTask) {
       await updateTask({
         ...editingTask,
         ...formData,
-        dueAt: new Date(formData.dueAt).toISOString(),
+        dueAt,
       });
     } else {
       await addTask({
@@ -121,7 +130,7 @@ export const TasksView: React.FC = () => {
         type: formData.type,
         priority: formData.priority,
         assignedTo: formData.assignedTo || undefined,
-        dueAt: new Date(formData.dueAt).toISOString(),
+        dueAt,
         status: 'todo',
         checklist,
       });
@@ -255,15 +264,13 @@ export const TasksView: React.FC = () => {
                   {colTasks.map((task) => {
                     const assignee = people.find((p) => p.id === task.assignedTo);
                     const space = spaces.find((s) => s.id === task.spaceId);
-                    const isOverdue =
-                      task.status !== 'completed' &&
-                      new Date(task.dueAt).getTime() < Date.now();
+                    const overdue = isTaskOverdue(task);
 
                     return (
                       <div
                         key={task.id}
                         className={`min-w-0 p-3 bg-white rounded-lg border shadow-2xs space-y-2 hover:border-slate-300 transition-all ${
-                          isOverdue ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                          overdue ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -356,6 +363,7 @@ export const TasksView: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {filteredTasks.map((t) => {
                   const assignee = people.find((p) => p.id === t.assignedTo);
+                  const location = locations.find((loc) => loc.id === t.locationId);
                   return (
                     <tr key={t.id} className="hover:bg-slate-50">
                       <td className="py-3 px-4 max-w-80">
@@ -370,7 +378,7 @@ export const TasksView: React.FC = () => {
                         <Badge status={t.status} size="sm" />
                       </td>
                       <td className="py-3 px-4 max-w-48 break-words">{assignee?.name || 'Chưa gán'}</td>
-                      <td className="py-3 px-4 whitespace-nowrap">{formatDate(t.dueAt)}</td>
+                      <td className="py-3 px-4 whitespace-nowrap">{formatOperationalDate(t.dueAt, location?.timezone)}</td>
                       <td className="py-3 px-4 text-right">
                         {t.status !== 'completed' && (
                           <button

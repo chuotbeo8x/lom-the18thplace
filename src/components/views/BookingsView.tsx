@@ -1,10 +1,15 @@
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import {
+  dateTimeLocalToISOString,
+  formatOperationalDate,
+  toDateTimeLocalValue,
+} from '../../services/operationalPresentation';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
-import { vi, formatDate, formatCurrency, getLocalizedStatus } from '../../locales/vi';
+import { vi, formatCurrency, getLocalizedStatus } from '../../locales/vi';
 import {
   BookOpen,
   Plus,
@@ -55,8 +60,8 @@ export const BookingsView: React.FC = () => {
     customerPhone: '',
     customerIdent: '',
     guestCount: 2,
-    startDateTime: new Date().toISOString().slice(0, 16),
-    endDateTime: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+    startDateTime: toDateTimeLocalValue(new Date()),
+    endDateTime: toDateTimeLocalValue(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)),
     type: 'overnight' as BookingType,
     source: 'Truc tiep',
     bookingStatus: 'pending' as BookingStatus,
@@ -87,7 +92,9 @@ export const BookingsView: React.FC = () => {
   const handleOpenCreateModal = () => {
     setConflictError(null);
     const locId = currentLocationId || (locations[0]?.id || '');
+    const locationTimeZone = locations.find((location) => location.id === locId)?.timezone;
     const defaultSpace = spaces.find((s) => s.locationId === locId);
+    const now = new Date();
     setFormData({
       locationId: locId,
       spaceIds: defaultSpace ? [defaultSpace.id] : [],
@@ -96,8 +103,8 @@ export const BookingsView: React.FC = () => {
       customerPhone: '',
       customerIdent: '',
       guestCount: 2,
-      startDateTime: new Date().toISOString().slice(0, 16),
-      endDateTime: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+      startDateTime: toDateTimeLocalValue(now, locationTimeZone),
+      endDateTime: toDateTimeLocalValue(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000), locationTimeZone),
       type: 'overnight',
       source: 'Truc tiep',
       bookingStatus: 'pending',
@@ -130,6 +137,7 @@ export const BookingsView: React.FC = () => {
     }
 
     const totalAmount = Number(formData.baseAmount) + Number(formData.cleaningFee || 0);
+    const locationTimeZone = locations.find((location) => location.id === formData.locationId)?.timezone;
 
     const result = await createBooking({
       organizationId: organization.id,
@@ -142,8 +150,8 @@ export const BookingsView: React.FC = () => {
         identification: formData.customerIdent,
       },
       guestCount: formData.guestCount,
-      startDateTime: new Date(formData.startDateTime).toISOString(),
-      endDateTime: new Date(formData.endDateTime).toISOString(),
+      startDateTime: dateTimeLocalToISOString(formData.startDateTime, locationTimeZone),
+      endDateTime: dateTimeLocalToISOString(formData.endDateTime, locationTimeZone),
       type: formData.type,
       source: formData.source,
       bookingStatus: formData.bookingStatus,
@@ -282,7 +290,7 @@ export const BookingsView: React.FC = () => {
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="text-slate-900 font-medium">
-                          {formatDate(bk.startDateTime)} - {formatDate(bk.endDateTime)}
+                          {formatOperationalDate(bk.startDateTime, loc?.timezone)} - {formatOperationalDate(bk.endDateTime, loc?.timezone)}
                         </div>
                         <div className="text-[10px] text-indigo-600 font-semibold uppercase">
                           {bk.type === 'overnight' ? 'Lưu trú qua đêm' : bk.type === 'day_use' ? 'Sử dụng theo giờ/ngày' : bk.type === 'event' ? 'Sự kiện' : bk.type}
@@ -293,7 +301,7 @@ export const BookingsView: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         <div className="font-bold text-slate-900 whitespace-nowrap">
-                          ${bk.pricing.totalAmount} {bk.pricing.currency}
+                          {formatCurrency(bk.pricing.totalAmount, bk.pricing.currency)}
                         </div>
                         <Badge status={bk.paymentStatus} size="sm" />
                       </td>

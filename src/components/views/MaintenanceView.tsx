@@ -1,10 +1,11 @@
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import { formatOperationalDate } from '../../services/operationalPresentation';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
-import { vi, formatDate } from '../../locales/vi';
+import { vi } from '../../locales/vi';
 import {
   Wrench,
   Plus,
@@ -225,7 +226,7 @@ export const MaintenanceView: React.FC = () => {
 
               <div className="flex flex-col gap-2 border-t border-slate-100 pt-2 text-xs min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
                 <span className="text-[11px] text-slate-400">
-                  Báo cáo ngày {formatDate(issue.reportedAt)}
+                  Báo cáo ngày {formatOperationalDate(issue.reportedAt, loc?.timezone)}
                 </span>
 
                 {issue.status !== 'resolved' && issue.status !== 'closed' && (

@@ -2,7 +2,13 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
 import { Badge } from '../common/Badge';
-import { vi, formatDate } from '../../locales/vi';
+import { vi } from '../../locales/vi';
+import {
+  formatOperationalDate,
+  isBookingArrivalForOperationalDay,
+  isBookingDepartureForOperationalDay,
+  isOpenMaintenanceIssue,
+} from '../../services/operationalPresentation';
 import {
   Building2,
   LogIn,
@@ -28,26 +34,18 @@ export const LocationOverview: React.FC<{
   const locTasks = tasks.filter((t) => t.locationId === activeLocation.id);
   const locIssues = maintenanceIssues.filter((i) => i.locationId === activeLocation.id);
   const locManagers = people.filter((p) => activeLocation.managerIds.includes(p.id));
+  const now = new Date();
 
-  const todayStr = new Date().toISOString().split('T')[0];
-
-  const arrivals = locBookings.filter((b) => {
-    const arrDate = b.startDateTime.split('T')[0];
-    return (
-      (arrDate === todayStr || b.bookingStatus === 'confirmed') &&
-      b.bookingStatus !== 'checked_in' &&
-      b.bookingStatus !== 'checked_out'
-    );
-  });
-
-  const departures = locBookings.filter((b) => {
-    const depDate = b.endDateTime.split('T')[0];
-    return (depDate === todayStr || b.bookingStatus === 'checked_in') && b.bookingStatus === 'checked_in';
-  });
+  const arrivals = locBookings.filter((booking) =>
+    isBookingArrivalForOperationalDay(booking, now, activeLocation.timezone)
+  );
+  const departures = locBookings.filter((booking) =>
+    isBookingDepartureForOperationalDay(booking, now, activeLocation.timezone)
+  );
 
   const dirtySpaces = locSpaces.filter((s) => s.housekeepingStatus === 'dirty');
   const openTasks = locTasks.filter((t) => t.status !== 'completed' && t.status !== 'cancelled');
-  const activeIssues = locIssues.filter((i) => i.status !== 'closed' && i.status !== 'resolved');
+  const activeIssues = locIssues.filter(isOpenMaintenanceIssue);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -189,7 +187,7 @@ export const LocationOverview: React.FC<{
               >
                 <div className="min-w-0">
                   <div className="break-words text-xs font-semibold text-slate-900">{t.title}</div>
-                  <div className="text-[11px] text-slate-400">Hạn chót {formatDate(t.dueAt)}</div>
+                  <div className="text-[11px] text-slate-400">Hạn chót {formatOperationalDate(t.dueAt, activeLocation.timezone)}</div>
                 </div>
                 <div className="self-start min-[430px]:shrink-0 min-[430px]:self-auto"><Badge status={t.priority} size="sm" /></div>
               </div>
