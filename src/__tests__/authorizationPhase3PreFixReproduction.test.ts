@@ -67,7 +67,7 @@ beforeAll(async () => {
 afterAll(async () => db?.close());
 
 describe('Authorization Phase 3 — reproduced pre-fix authority defects', () => {
-  it('proves the old broad boundaries, then proves the Phase 3 migration closes them', async () => {
+  it('reproduces only real pre-fix defects and preserves an already-existing invariant', async () => {
     await db.exec('begin');
 
     // PRE-FIX #1: Location Manager can administer the Organization-level item catalog.
@@ -76,38 +76,40 @@ describe('Authorization Phase 3 — reproduced pre-fix authority defects', () =>
       values(${q(201)},${q(41)},'LM catalog escape','lm-catalog-escape','unit')`);
     expect((await rows(`select count(*)::int as count from public.inventory_items where code='lm-catalog-escape'`))[0].count).toBe(1);
 
-    // PRE-FIX #2: recordStockMovement admits Reception to privileged stock_in semantics.
+    // PRE-FIX #2: the broad stock movement gate admits Reception to privileged stock_in.
     await asUser(2);
     await db.exec(`select public.record_stock_movement(
       ${q(21)},${q(51)},'stock_in',1,'unit',null,${q(82)},'pre-fix reception restock'
     )`);
-    expect((await rows(`select quantity from public.stock_balances where inventory_item_id=${q(51)} and stock_location_id=${q(82)}`))[0].quantity).toBe(1);
+    expect(Number((await rows(`select quantity from public.stock_balances where inventory_item_id=${q(51)} and stock_location_id=${q(82)}`))[0].quantity)).toBe(1);
 
-    // PRE-FIX #3: broad direct Location UPDATE lets a Location Manager rewrite
-    // structural audit metadata even though the product only needs operational fields.
+    // PRE-FIX #3: broad direct Location UPDATE lets Location Manager rewrite an
+    // unrelated audit column even though the product editor only needs operational fields.
     await asUser(1);
     const beforeCreatedAt = (await rows(`select created_at from public.locations where id=${q(21)}`))[0].created_at;
     await db.exec(`update public.locations set created_at='2000-01-01T00:00:00Z' where id=${q(21)}`);
     const afterCreatedAt = (await rows(`select created_at from public.locations where id=${q(21)}`))[0].created_at;
     expect(String(afterCreatedAt)).not.toBe(String(beforeCreatedAt));
 
-    // PRE-FIX #4: a manager assigned to both Locations can re-parent a stock
-    // location by direct UPDATE; Phase 3 treats stock-location identity as immutable.
-    await db.exec(`update public.stock_locations set location_id=${q(22)} where id=${q(81)}`);
-    expect((await rows(`select location_id from public.stock_locations where id=${q(81)}`))[0].location_id).toBe(id(22));
-
-    // Restore fixture shape before applying the hardening migration.
-    await db.exec('reset role');
-    await db.exec(`update public.stock_locations set location_id=${q(21)} where id=${q(81)}`);
+    // EXISTING GUARD, NOT A PHASE 3 FIX: canonical integrity already rejects
+    // stock-location re-parenting even when the manager is assigned both Locations.
+    await expectSqlReject(
+      `update public.stock_locations set location_id=${q(22)} where id=${q(81)}`,
+      /canonical scope cannot be reassigned/i
+    );
 
     // Apply exactly the Phase 3 migration under the migration owner role.
+    await db.exec('reset role');
     await db.exec(readFileSync(resolve('supabase/migrations', PHASE3_MIGRATION), 'utf8'));
 
     await asUser(1);
     await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
       values(${q(201)},${q(41)},'Blocked catalog escape','blocked-catalog-escape','unit')`, /row-level security|policy/i);
     await expectSqlReject(`update public.locations set created_at='2001-01-01T00:00:00Z' where id=${q(21)}`, /permission/i);
-    await expectSqlReject(`update public.stock_locations set location_id=${q(22)} where id=${q(81)}`, /cannot be moved/i);
+    await expectSqlReject(
+      `update public.stock_locations set location_id=${q(22)} where id=${q(81)}`,
+      /canonical scope cannot be reassigned/i
+    );
 
     await asUser(2);
     await expectSqlReject(`select public.record_stock_movement(
