@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Booking, MaintenanceIssue, Task } from '../types';
+import { mapTaskRow } from '../repositories/supabase/operationalMappers';
 import {
   bookingCoversCalendarDate,
   dateTimeLocalToISOString,
@@ -85,8 +86,31 @@ describe('Phase 2 operational presentation integrity', () => {
     expect(isTaskDueByOperationalDay(task({ dueAt: '2026-09-11T08:00:00.000Z' }), today, zone)).toBe(false);
     expect(isTaskDueByOperationalDay(task({ dueAt: '2026-09-09T08:00:00.000Z' }), today, zone)).toBe(true);
     expect(isTaskDueByOperationalDay(task({ status: 'completed' }), today, zone)).toBe(false);
+    expect(isTaskDueByOperationalDay(task({ dueAt: null as any }), today, zone)).toBe(false);
     expect(isTaskOverdue(task({ dueAt: '2026-09-10T04:00:00.000Z' }), today)).toBe(true);
     expect(isTaskOverdue(task({ status: 'cancelled', dueAt: '2026-09-01T00:00:00.000Z' }), today)).toBe(false);
+    expect(isTaskOverdue(task({ dueAt: null as any }), today)).toBe(false);
+  });
+
+  it('preserves canonical checklist sort_order even if relationship rows arrive out of order', () => {
+    const mapped = mapTaskRow({
+      id: 'task-sort',
+      location_id: 'loc-1',
+      locations: { organization_id: 'org-1' },
+      title: 'Sorted task',
+      description: '',
+      type: 'inspection',
+      priority: 'normal',
+      due_at: '2026-09-10T08:00:00.000Z',
+      status: 'todo',
+      task_checklist_items: [
+        { id: 'second', text: 'Second', completed: false, sort_order: 1 },
+        { id: 'first', text: 'First', completed: false, sort_order: 0 },
+      ],
+      created_at: '2026-09-01T00:00:00.000Z',
+      updated_at: '2026-09-01T00:00:00.000Z',
+    });
+    expect(mapped.checklist.map((item) => item.id)).toEqual(['first', 'second']);
   });
 
   it('excludes resolved and closed maintenance from open operational projections', () => {
