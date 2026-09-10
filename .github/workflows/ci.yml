@@ -50,7 +50,6 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $auditTools = Join-Path $env:RUNNER_TEMP ('lom-native-tools-' + [guid]::NewGuid())
-          New-Item -ItemType Directory -Path $auditTools | Out-Null
           try {
             Set-Content -Path (Join-Path $auditTools 'package.json') -Value '{"private":true,"trustedDependencies":["embedded-postgres","@embedded-postgres/windows-x64"]}'
             bun add --cwd $auditTools embedded-postgres@17.10.0-beta.17 @embedded-postgres/windows-x64@17.10.0-beta.17
@@ -81,6 +80,19 @@ jobs:
 
       - name: Build
         run: bun run build
+        env:
+          VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
+
+      - name: Hosted Authorization Phase 1 integration
+        if: github.head_ref == 'codex/auth-phase1-read-visibility'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:LOM_AUTH_P1_PASSWORD = "AuthP1-12b440-$env:GITHUB_RUN_ID!Aa1"
+          Write-Output "::add-mask::$env:LOM_AUTH_P1_PASSWORD"
+          node scripts/auth-phase1-hosted-test.mjs
         env:
           VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
