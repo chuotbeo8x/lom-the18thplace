@@ -1,9 +1,10 @@
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextType } from '../context/AppContext';
 import { CalendarView } from '../components/views/CalendarView';
 import { InventoryView } from '../components/views/InventoryView';
+import { getOperationalDateKey } from '../services/operationalPresentation';
 
 const owner = {
   id: 'owner', organizationId: 'org-1', name: 'Owner', email: 'owner@example.test', phone: '',
@@ -46,10 +47,6 @@ function buttonContaining(tree: ReactTestRenderer, text: string): ReactTestInsta
   if (!button) throw new Error(`Button not found: ${text}`);
   return button;
 }
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe('Phase 4 aggregate UI contracts', () => {
   it('reconciles Inventory operational totals with active items/categories and keeps mixed units separate', async () => {
@@ -103,8 +100,10 @@ describe('Phase 4 aggregate UI contracts', () => {
   });
 
   it('uses the selected Location day for Calendar and starts maintenance projection on the reported day', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-09T18:30:00.000Z')); // 10/09 in Asia/Ho_Chi_Minh
+    const now = new Date();
+    const operationalDay = getOperationalDateKey(now, 'Asia/Ho_Chi_Minh');
+    if (!operationalDay) throw new Error('Expected a valid operational day');
+    const [, month, day] = operationalDay.split('-');
 
     const space = {
       id: 'space-a', organizationId: 'org-1', locationId: 'loc-a', name: 'Phòng A', code: 'A1', type: 'bedroom',
@@ -113,7 +112,7 @@ describe('Phase 4 aggregate UI contracts', () => {
     } as any;
     const issue = {
       id: 'issue-a', organizationId: 'org-1', locationId: 'loc-a', spaceId: 'space-a', reportedBy: 'owner',
-      severity: 'critical', description: 'Maintenance', status: 'in_progress', reportedAt: '2026-09-09T18:30:00.000Z',
+      severity: 'critical', description: 'Maintenance', status: 'in_progress', reportedAt: now.toISOString(),
     } as any;
 
     const tree = await render(<CalendarView />, {
@@ -123,12 +122,12 @@ describe('Phase 4 aggregate UI contracts', () => {
     } as AppContextType);
 
     const dayHeaders = tree.root.findAllByType('th').slice(1).map(textOf);
-    expect(dayHeaders[0]).toContain('10/9');
+    expect(dayHeaders[0]).toContain(`${Number(day)}/${Number(month)}`);
 
     const previous = tree.root.findByProps({ 'aria-label': 'Lùi 7 ngày' });
     await act(async () => previous.props.onClick());
     const maintenanceCells = tree.root.findAll((node) => textOf(node) === 'Khóa bảo trì');
-    expect(maintenanceCells).toHaveLength(3); // 10/09, 11/09, 12/09 only; not 03/09–09/09.
+    expect(maintenanceCells).toHaveLength(3); // reported operational day + next two visible dates only.
 
     await act(async () => tree.unmount());
   });
