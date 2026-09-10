@@ -239,7 +239,7 @@ export const SpacesView: React.FC = () => {
             >
               <option value="all">Hiện trạng: Tất cả</option>
               <option value="vacant">Trống</option>
-              <option value="reserved">Đã đặt trước</option>
+              <option value="reserved">Đã đặt</option>
               <option value="occupied">Đang có khách</option>
             </select>
 
