@@ -37,6 +37,9 @@ export const AssetsView: React.FC = () => {
   const scopeAssets = currentLocationId
     ? assets.filter((a) => a.locationId === currentLocationId)
     : assets;
+  const availableLocations = currentLocationId
+    ? locations.filter((location) => location.id === currentLocationId)
+    : locations;
 
   const filteredAssets = scopeAssets.filter((a) => {
     const matchesSearch =
@@ -134,7 +137,7 @@ export const AssetsView: React.FC = () => {
           </p>
         </div>
         <button
-          disabled={mutationPending || !locations.some((l) => hasCapabilityWithLocation(currentUser, 'manageAssets', l.id))}
+          disabled={mutationPending || !availableLocations.some((l) => hasCapabilityWithLocation(currentUser, 'manageAssets', l.id))}
           onClick={handleOpenCreateModal}
           className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto"
         >
@@ -235,12 +238,12 @@ export const AssetsView: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.location}</label>
               <select
                 required
-                disabled={Boolean(editingAsset)}
+                disabled={Boolean(editingAsset || currentLocationId)}
                 value={formData.locationId}
                 onChange={(e) => setFormData({ ...formData, locationId: e.target.value, spaceId: '' })}
                 className={fieldClass}
               >
-                {locations.map((loc) => (
+                {availableLocations.map((loc) => (
                   <option key={loc.id} value={loc.id}>{loc.name}</option>
                 ))}
               </select>
