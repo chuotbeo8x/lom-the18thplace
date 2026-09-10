@@ -168,10 +168,10 @@ describe('responsive UI Phase 2 core operations', () => {
     const tree = await render(<MaintenanceView />, { ...base, maintenanceIssues: [issue] });
 
     expect(withClass(tree, 'min-[430px]:grid-cols-2').length).toBeGreaterThan(0);
-    const resolve = tree.root.findAllByType('button').find(button => button.children.includes('Đánh dấu đã giải quyết'));
-    expect(resolve).toBeDefined();
-    expect(resolve!.props.className).toContain('min-h-11');
-    expect(resolve!.props.className).toContain('w-full');
+    const triage = tree.root.findAllByType('button').find(button => button.children.includes('Đã phân loại'));
+    expect(triage).toBeDefined();
+    expect(triage!.props.className).toContain('min-h-11');
+    expect(withClass(tree, 'flex w-full flex-wrap justify-end gap-2').length).toBeGreaterThan(0);
 
     const add = primaryButton(tree);
     expect(add).toBeDefined();
