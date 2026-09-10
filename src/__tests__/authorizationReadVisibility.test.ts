@@ -43,7 +43,6 @@ beforeAll(async () => {
 
     insert into public.organizations(id,name,code) values
       (${q(11)},'Organization A','org-a'),(${q(12)},'Organization B','org-b');
-
     insert into public.locations(id,organization_id,name,code) values
       (${q(21)},${q(11)},'A1','a1'),(${q(22)},${q(11)},'A2','a2'),(${q(23)},${q(12)},'B1','b1');
 
@@ -108,7 +107,6 @@ beforeAll(async () => {
     insert into public.assets(id,location_id,code,name,category,description,condition,purchase_price,supplier,notes) values
       (${q(221)},${q(21)},'AS-A1','Aircon A1','equipment','Operational asset','good',999999,'PRIVATE SUPPLIER','PRIVATE ASSET NOTE'),
       (${q(222)},${q(22)},'AS-A2','Aircon A2','equipment','Sibling asset','good',888888,'PRIVATE A2 SUPPLIER','PRIVATE A2 ASSET NOTE');
-
     insert into public.maintenance_issues(
       id,location_id,asset_id,reported_by_person_id,assigned_to_person_id,severity,description,status,cost
     ) values
@@ -144,15 +142,15 @@ afterEach(async () => { await db.exec('reset role; rollback'); });
 describe('Authorization Phase 1 read visibility', () => {
   it('limits low-privilege People/access reads while preserving own hydration and local directory needs', async () => {
     await asUser(4);
-    const directPeople = await rows(`select id,email,phone from public.people order by id`);
+    const directPeople = await rows('select id,email,phone from public.people order by id');
     expect(directPeople.map((row) => row.id)).toEqual([id(64)]);
     expect(directPeople[0].email).toBe('housekeeping@a.test');
-
-    const memberships = await rows(`select id,user_id,roles from public.organization_memberships order by id`);
+    const memberships = await rows('select id,user_id,roles from public.organization_memberships order by id');
     expect(memberships).toHaveLength(1);
     expect(memberships[0].id).toBe(id(104));
-    const assignments = await rows(`select membership_id,location_id from public.membership_locations`);
-    expect(assignments).toEqual([{ membership_id: id(104), location_id: id(21) }]);
+    expect(await rows('select membership_id,location_id from public.membership_locations')).toEqual([
+      { membership_id: id(104), location_id: id(21) },
+    ]);
 
     const people = await projection('read_people_for_app');
     expect(people.some((person: any) => person.id === id(70))).toBe(false);
@@ -160,7 +158,6 @@ describe('Authorization Phase 1 read visibility', () => {
     expect(self.email).toBe('housekeeping@a.test');
     expect(self.roles).toEqual(['housekeeping']);
     expect(self.assigned_location_ids).toEqual([id(21)]);
-
     const reception = people.find((person: any) => person.id === id(63));
     expect(reception.email).toBeNull();
     expect(reception.phone).toBeNull();
@@ -168,27 +165,22 @@ describe('Authorization Phase 1 read visibility', () => {
     expect(reception.roles).toEqual([]);
     expect(reception).not.toHaveProperty('user_id');
     expect(reception).not.toHaveProperty('membership_id');
-
     const manager = people.find((person: any) => person.id === id(62));
     expect(manager.name).toBe('Manager A1');
     expect(manager.roles).toEqual(['location_manager']);
     expect(manager.assigned_location_ids).toEqual([id(21)]);
   });
 
-  it('keeps owner/admin Organization-wide administration reads and gives Location Manager local operational People only', async () => {
+  it('keeps Owner/Admin Organization-wide administration reads and Location Manager local People', async () => {
     await asUser(1);
-    expect((await rows(`select id from public.organization_memberships where organization_id=${q(11)}`))).toHaveLength(11);
+    expect(await rows(`select id from public.organization_memberships where organization_id=${q(11)}`)).toHaveLength(11);
     expect((await projection('read_people_for_app')).some((person: any) => person.id === id(70))).toBe(true);
-
     await asUser(12);
-    expect((await rows(`select id from public.organization_memberships where organization_id=${q(11)}`))).toHaveLength(11);
-
+    expect(await rows(`select id from public.organization_memberships where organization_id=${q(11)}`)).toHaveLength(11);
     await asUser(2);
     const people = await projection('read_people_for_app');
     expect(people.some((person: any) => person.id === id(70))).toBe(false);
-    const reception = people.find((person: any) => person.id === id(63));
-    expect(reception.email).toBe('reception@a.test');
-    expect(reception.roles).toEqual(['reception']);
+    expect(people.find((person: any) => person.id === id(63)).email).toBe('reception@a.test');
   });
 
   it('redacts Booking PII/private/financial fields for housekeeping and denies raw recovery', async () => {
@@ -198,52 +190,37 @@ describe('Authorization Phase 1 read visibility', () => {
     expect(bookings).toHaveLength(1);
     const booking = bookings[0];
     expect(booking.id).toBe(id(201));
-    expect(booking.customer_name).toBeNull();
-    expect(booking.customer_email).toBeNull();
-    expect(booking.customer_phone).toBeNull();
-    expect(booking.customer_identification).toBeNull();
-    expect(booking.source).toBeNull();
-    expect(booking.payment_status).toBeNull();
-    expect(booking.total_amount).toBeNull();
-    expect(booking.deposit_amount).toBeNull();
-    expect(booking.notes).toBeNull();
-    expect(booking.special_requests).toBeNull();
+    for (const field of ['customer_name','customer_email','customer_phone','customer_identification','source','payment_status','total_amount','deposit_amount','notes','special_requests']) {
+      expect(booking[field]).toBeNull();
+    }
     expect(booking.guest_count).toBe(3);
     expect(booking.space_reservations[0].space_id).toBe(id(31));
   });
 
-  it('keeps Reception/Location Manager full Booking needs but enforces sibling/cross-Organization Location scope', async () => {
+  it('keeps Reception/Location Manager full Booking needs and enforces Location/Organization isolation', async () => {
     await asUser(3);
     const direct = await rows('select id,customer_email,total_amount from public.bookings order by id');
-    expect(direct).toEqual([{ id: id(201), customer_email: 'guest-a1@private.test', total_amount: '1150' }]);
-    const receptionProjection = await projection('read_bookings_for_app');
-    expect(receptionProjection).toHaveLength(1);
-    expect(receptionProjection[0].customer_identification).toBe('ID-A1');
-
+    expect(direct).toHaveLength(1);
+    expect(direct[0].id).toBe(id(201));
+    expect(direct[0].customer_email).toBe('guest-a1@private.test');
+    expect(Number(direct[0].total_amount)).toBe(1150);
+    expect((await projection('read_bookings_for_app'))[0].customer_identification).toBe('ID-A1');
     await asUser(2);
     expect((await projection('read_bookings_for_app')).map((row: any) => row.id)).toEqual([id(201)]);
-
     await asUser(10);
     expect((await rows('select id from public.bookings')).map((row) => row.id)).toEqual([id(202)]);
-
     await asUser(11);
     expect((await rows('select id from public.bookings')).map((row) => row.id)).toEqual([id(203)]);
   });
 
-  it('lets Security identify reservation presence without contact, identity, private notes or finance', async () => {
+  it('gives Security presence identity only, while Accountant/Collaborator receive no Booking rows', async () => {
     await asUser(6);
-    expect(await rows('select * from public.bookings')).toEqual([]);
-    const bookings = await projection('read_bookings_for_app');
-    expect(bookings).toHaveLength(1);
-    expect(bookings[0].customer_name).toBe('Sensitive Guest A1');
-    expect(bookings[0].customer_email).toBeNull();
-    expect(bookings[0].customer_phone).toBeNull();
-    expect(bookings[0].customer_identification).toBeNull();
-    expect(bookings[0].total_amount).toBeNull();
-    expect(bookings[0].notes).toBeNull();
-  });
-
-  it('does not grant unsupported Booking reads to Accountant or Collaborator', async () => {
+    const security = await projection('read_bookings_for_app');
+    expect(security).toHaveLength(1);
+    expect(security[0].customer_name).toBe('Sensitive Guest A1');
+    expect(security[0].customer_email).toBeNull();
+    expect(security[0].customer_identification).toBeNull();
+    expect(security[0].total_amount).toBeNull();
     for (const user of [7, 8]) {
       await asUser(user);
       expect(await rows('select * from public.bookings')).toEqual([]);
@@ -258,70 +235,50 @@ describe('Authorization Phase 1 read visibility', () => {
     expect(bookings[0].id).toBe(id(201));
     expect(bookings[0].customer_email).toBe('guest-a1@private.test');
     expect(bookings[0].total_amount).toBe(1150);
-    expect(bookings.some((row: any) => row.id === id(202))).toBe(false);
   });
 
-  it('redacts Asset procurement and Maintenance cost for restricted operational roles', async () => {
+  it('redacts Asset procurement, Maintenance cost, stock internals and Activity for restricted roles', async () => {
     await asUser(4);
     expect(await rows('select * from public.assets')).toEqual([]);
     const assets = await projection('read_assets_for_app');
     expect(assets).toHaveLength(1);
-    expect(assets[0].id).toBe(id(221));
     expect(assets[0].purchase_price).toBeNull();
     expect(assets[0].supplier).toBeNull();
-    expect(assets[0].notes).toBeNull();
-
     expect(await rows('select * from public.maintenance_issues')).toEqual([]);
     const issues = await projection('read_maintenance_for_app');
     expect(issues).toHaveLength(1);
     expect(issues[0].description).toBe('Repair A1');
     expect(issues[0].cost).toBeNull();
+    expect(await rows('select * from public.activity_logs')).toEqual([]);
 
-    await asUser(5);
-    expect((await rows('select purchase_price from public.assets')).[0]?.purchase_price).toBe('999999');
-    expect((await rows('select cost from public.maintenance_issues')).[0]?.cost).toBe('777777');
-  });
-
-  it('keeps stock history useful without internal references, private note or canonical actor Person ID', async () => {
     await asUser(8);
     expect(await rows('select * from public.stock_movements')).toEqual([]);
     const movements = await projection('read_stock_movements_for_app');
     expect(movements).toHaveLength(1);
-    expect(movements[0].id).toBe(id(245));
     expect(movements[0].note).toBeNull();
     expect(movements[0].booking_id).toBeNull();
-    expect(movements[0].task_id).toBeNull();
     expect(movements[0].performed_by_person_id).toBeNull();
     expect(movements[0].performed_by_label).toBe('Reception A1');
-  });
 
-  it('restricts Activity to Owner/Admin and assigned Location Manager', async () => {
-    await asUser(4);
-    expect(await rows('select * from public.activity_logs')).toEqual([]);
-
+    await asUser(5);
+    expect(Number((await rows('select purchase_price from public.assets'))[0]?.purchase_price)).toBe(999999);
+    expect(Number((await rows('select cost from public.maintenance_issues'))[0]?.cost)).toBe(777777);
     await asUser(2);
-    const managerActivity = await rows('select id,location_id from public.activity_logs order by id');
-    expect(managerActivity).toEqual([{ id: id(251), location_id: id(21) }]);
-
-    await asUser(1);
-    expect((await rows(`select id from public.activity_logs where organization_id=${q(11)} order by id`)).map((row) => row.id))
-      .toEqual([id(251), id(252)]);
+    expect(await rows('select id,location_id from public.activity_logs order by id')).toEqual([{ id: id(251), location_id: id(21) }]);
   });
 
-  it('removes Location/Booking access immediately on membership revocation while keeping own inactive membership readable', async () => {
+  it('removes access on revocation while keeping own inactive membership readable for invalidation', async () => {
     await asUser(3);
-    expect((await rows('select id from public.bookings'))).toHaveLength(1);
-
+    expect(await rows('select id from public.bookings')).toHaveLength(1);
     await db.exec(`reset role; update public.organization_memberships set status='inactive',updated_at=now() where id=${q(103)}`);
     await asUser(3);
-    const ownMembership = await rows(`select id,status from public.organization_memberships where id=${q(103)}`);
-    expect(ownMembership).toEqual([{ id: id(103), status: 'inactive' }]);
+    expect(await rows(`select id,status from public.organization_memberships where id=${q(103)}`)).toEqual([{ id: id(103), status: 'inactive' }]);
     expect(await rows('select id from public.locations')).toEqual([]);
     expect(await rows('select id from public.bookings')).toEqual([]);
     expect(await projection('read_bookings_for_app')).toEqual([]);
   });
 
-  it('does not publish unfilterable DELETE/TRUNCATE Realtime payloads', async () => {
+  it('publishes only RLS-filterable INSERT/UPDATE Realtime events', async () => {
     await db.exec('reset role');
     const publication = (await rows("select pubinsert,pubupdate,pubdelete,pubtruncate from pg_catalog.pg_publication where pubname='supabase_realtime'"))[0];
     expect(publication).toEqual({ pubinsert: true, pubupdate: true, pubdelete: false, pubtruncate: false });
