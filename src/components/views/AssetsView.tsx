@@ -235,6 +235,7 @@ export const AssetsView: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.location}</label>
               <select
                 required
+                disabled={Boolean(editingAsset)}
                 value={formData.locationId}
                 onChange={(e) => setFormData({ ...formData, locationId: e.target.value, spaceId: '' })}
                 className={fieldClass}
