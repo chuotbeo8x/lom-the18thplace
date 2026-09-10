@@ -126,7 +126,7 @@ describe('Phase 4 aggregate UI contracts', () => {
 
     const previous = tree.root.findByProps({ 'aria-label': 'Lùi 7 ngày' });
     await act(async () => previous.props.onClick());
-    const maintenanceCells = tree.root.findAll((node) => textOf(node) === 'Khóa bảo trì');
+    const maintenanceCells = tree.root.findAllByType('span').filter((node) => textOf(node).trim() === 'Khóa bảo trì');
     expect(maintenanceCells).toHaveLength(3); // reported operational day + next two visible dates only.
 
     await act(async () => tree.unmount());
