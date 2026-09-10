@@ -5,7 +5,18 @@ import { SupabaseInventoryService } from '../services/supabaseInventoryService';
 vi.mock('../lib/supabase', () => ({ requireSupabase: vi.fn() }));
 const mocked = <T,>(value: T) => value as T & ReturnType<typeof vi.fn>;
 const rpc = vi.fn();
-beforeEach(() => { rpc.mockReset(); mocked(requireSupabase).mockReturnValue({ rpc }); });
+const maybeSingle = vi.fn();
+const eq = vi.fn(() => ({ maybeSingle }));
+const select = vi.fn(() => ({ eq }));
+const from = vi.fn(() => ({ select }));
+beforeEach(() => {
+  rpc.mockReset();
+  maybeSingle.mockReset().mockResolvedValue({ data: { location_id: 'location' }, error: null });
+  eq.mockClear();
+  select.mockClear();
+  from.mockClear();
+  mocked(requireSupabase).mockReturnValue({ rpc, from } as any);
+});
 const movement = { organizationId: 'org', performedBy: 'person', actorName: 'Audit', locationId: 'location', inventoryItemId: 'item', type: 'transfer' as const,
   quantity: 5, unit: 'unit', fromStockLocationId: 'from', toStockLocationId: 'to' };
 describe('inventory transport failure boundary', () => {
