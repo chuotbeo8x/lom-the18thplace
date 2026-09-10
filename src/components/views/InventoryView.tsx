@@ -126,6 +126,7 @@ export const InventoryView: React.FC = () => {
   const [movementError, setMovementError] = useState<string | null>(null);
   const [movementSuccess, setMovementSuccess] = useState<string | null>(null);
   const [isSubmittingMovement, setIsSubmittingMovement] = useState(false);
+  const [minimumStockDrafts, setMinimumStockDrafts] = useState<Record<string, { value: string; base: number }>>({});
 
   // Active Locations List
   const activeLocationsList = useMemo(() => {
@@ -200,6 +201,51 @@ export const InventoryView: React.FC = () => {
   const canManageItems = hasCapabilityWithLocation(currentUser, 'manageInventoryItems', currentLocationId || undefined);
   const canManageStockLocs = hasCapabilityWithLocation(currentUser, 'manageStockLocations', currentLocationId || undefined);
   const canRecordMovement = hasCapabilityWithLocation(currentUser, 'recordStockMovement', currentLocationId || undefined);
+
+  const clearMinimumStockDraft = (key: string) => {
+    setMinimumStockDrafts((previous) => {
+      if (!(key in previous)) return previous;
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const commitMinimumStockDraft = (key: string, locationId: string, inventoryItemId: string, canonicalValue: number) => {
+    const draft = minimumStockDrafts[key];
+    if (!draft) return;
+
+    const raw = draft.value.trim();
+    const nextValue = raw === '' ? Number.NaN : Number(raw);
+    if (!Number.isFinite(nextValue) || nextValue < 0) {
+      clearMinimumStockDraft(key);
+      return;
+    }
+
+    if (draft.base !== canonicalValue) {
+      clearMinimumStockDraft(key);
+      void runMutation(async () => {
+        throw new Error('Định mức đã thay đổi trong lúc chỉnh sửa. Dữ liệu mới nhất đã được giữ lại.');
+      });
+      return;
+    }
+
+    if (nextValue === canonicalValue) {
+      clearMinimumStockDraft(key);
+      return;
+    }
+
+    void runMutation(async () => {
+      await updateLocationInventorySetting({
+        organizationId: organization.id,
+        locationId,
+        inventoryItemId,
+        minimumStock: nextValue,
+        active: true,
+      });
+      clearMinimumStockDraft(key);
+    });
+  };
 
   // Open Movement Modal handler
   const handleOpenMovementModal = (item?: InventoryItem, defaultType: StockMovementType = 'stock_in') => {
@@ -854,6 +900,8 @@ export const InventoryView: React.FC = () => {
                         (s) => s.locationId === loc.id && s.inventoryItemId === item.id
                       );
                       const minVal = setting?.minimumStock ?? item.minimumStock;
+                      const draftKey = `${loc.id}:${item.id}`;
+                      const draft = minimumStockDrafts[draftKey];
 
                       return (
                         <div key={loc.id} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-200">
@@ -861,18 +909,21 @@ export const InventoryView: React.FC = () => {
                           <input
                             type="number"
                             min="0"
-                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageStockLocations', loc.id)} value={minVal}
+                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageStockLocations', loc.id)}
+                            value={draft?.value ?? minVal}
                             onChange={(e) => {
-                              const val = Number(e.target.value);
-                              void runMutation(async () => {
-                              await updateLocationInventorySetting({
-      organizationId: organization.id,
-                                locationId: loc.id,
-                                inventoryItemId: item.id,
-                                minimumStock: val,
-                                active: true,
-                              });
-                              });
+                              const value = e.target.value;
+                              setMinimumStockDrafts((previous) => ({
+                                ...previous,
+                                [draftKey]: {
+                                  value,
+                                  base: previous[draftKey]?.base ?? minVal,
+                                },
+                              }));
+                            }}
+                            onBlur={() => commitMinimumStockDraft(draftKey, loc.id, item.id, minVal)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur();
                             }}
                             className="w-16 px-2 py-0.5 text-center font-mono text-xs font-bold border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
                           />
