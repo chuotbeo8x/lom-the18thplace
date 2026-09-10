@@ -2,8 +2,9 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
 import { Badge } from '../common/Badge';
-import { vi, formatDate } from '../../locales/vi';
+import { vi } from '../../locales/vi';
 import {
+  formatOperationalDate,
   isBookingArrivalForOperationalDay,
   isBookingDepartureForOperationalDay,
   isOpenMaintenanceIssue,
@@ -186,7 +187,7 @@ export const LocationOverview: React.FC<{
               >
                 <div className="min-w-0">
                   <div className="break-words text-xs font-semibold text-slate-900">{t.title}</div>
-                  <div className="text-[11px] text-slate-400">Hạn chót {formatDate(t.dueAt)}</div>
+                  <div className="text-[11px] text-slate-400">Hạn chót {formatOperationalDate(t.dueAt, activeLocation.timezone)}</div>
                 </div>
                 <div className="self-start min-[430px]:shrink-0 min-[430px]:self-auto"><Badge status={t.priority} size="sm" /></div>
               </div>
