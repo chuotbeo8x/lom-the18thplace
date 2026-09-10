@@ -97,7 +97,7 @@ describe('Phase 3 data presentation integrity', () => {
     const select = vi.fn(() => ({ single }));
     const secondEq = vi.fn(() => ({ select }));
     const firstEq = vi.fn(() => ({ eq: secondEq }));
-    const update = vi.fn(() => ({ eq: firstEq }));
+    const update = vi.fn((payload: Record<string, unknown>) => ({ eq: firstEq }));
     const from = vi.fn(() => ({ update }));
     mocked(requireSupabase).mockReturnValue({ from } as any);
 
@@ -107,7 +107,7 @@ describe('Phase 3 data presentation integrity', () => {
       space_id: 'space-a2',
       condition: 'needs_attention',
     }));
-    expect(update.mock.calls[0][0]).not.toHaveProperty('location_id');
+    expect(update.mock.calls[0]?.[0]).not.toHaveProperty('location_id');
     expect(firstEq).toHaveBeenCalledWith('id', 'asset-1');
     expect(secondEq).toHaveBeenCalledWith('location_id', 'loc-a');
     expect(select).toHaveBeenCalledWith('id');
