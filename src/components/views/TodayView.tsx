@@ -1,6 +1,15 @@
 import { canCompleteTask } from '../../services/supabaseTaskService';
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import {
+  formatOperationalDate,
+  formatOperationalTime,
+  isBookingArrivalForOperationalDay,
+  isBookingDepartureForOperationalDay,
+  isOpenMaintenanceIssue,
+  isTaskDueByOperationalDay,
+  isTaskOverdue,
+} from '../../services/operationalPresentation';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
@@ -60,37 +69,27 @@ export const TodayView: React.FC<{
     ? maintenanceIssues.filter((i) => i.locationId === currentLocationId)
     : maintenanceIssues;
 
-  // Filter Today Arrivals & Departures
-  const todayStr = new Date().toISOString().split('T')[0];
+  const now = new Date();
+  const timeZoneForLocation = (locationId: string) => locations.find((location) => location.id === locationId)?.timezone;
+  const activeTimeZone = currentLocationId ? timeZoneForLocation(currentLocationId) : undefined;
 
-  const todayArrivals = scopeBookings.filter((b) => {
-    const arrDate = b.startDateTime.split('T')[0];
-    return (
-      (arrDate === todayStr || b.bookingStatus === 'confirmed') &&
-      b.bookingStatus !== 'checked_in' &&
-      b.bookingStatus !== 'checked_out' &&
-      b.bookingStatus !== 'cancelled'
-    );
-  });
-
-  const todayDepartures = scopeBookings.filter((b) => {
-    const depDate = b.endDateTime.split('T')[0];
-    return (
-      (depDate === todayStr || b.bookingStatus === 'checked_in') &&
-      b.bookingStatus === 'checked_in'
-    );
-  });
+  // Today is derived from each record's canonical Location timezone. In the
+  // organization-wide view this means each Location contributes its own local day.
+  const todayArrivals = scopeBookings.filter((booking) =>
+    isBookingArrivalForOperationalDay(booking, now, timeZoneForLocation(booking.locationId))
+  );
+  const todayDepartures = scopeBookings.filter((booking) =>
+    isBookingDepartureForOperationalDay(booking, now, timeZoneForLocation(booking.locationId))
+  );
 
   const dirtySpaces = scopeSpaces.filter((s) => s.housekeepingStatus === 'dirty');
-  const overdueTasks = scopeTasks.filter((t) => {
-    if (t.status === 'completed' || t.status === 'cancelled') return false;
-    return new Date(t.dueAt).getTime() < Date.now();
-  });
-  const todayDueTasks = scopeTasks.filter(
-    (t) => t.status !== 'completed' && t.status !== 'cancelled'
+  const overdueTasks = scopeTasks.filter((task) => isTaskOverdue(task, now));
+  const todayDueTasks = scopeTasks.filter((task) =>
+    isTaskDueByOperationalDay(task, now, timeZoneForLocation(task.locationId))
   );
-  const criticalIssues = scopeIssues.filter(
-    (i) => (i.severity === 'critical' || i.severity === 'high') && i.status !== 'closed' && i.status !== 'resolved'
+  const openIssues = scopeIssues.filter(isOpenMaintenanceIssue);
+  const criticalIssues = openIssues.filter(
+    (issue) => issue.severity === 'critical' || issue.severity === 'high'
   );
 
   const handleCheckInSubmit = (booking: Booking) => runMutation(async () => {
@@ -127,7 +126,7 @@ export const TodayView: React.FC<{
             </span>
           </div>
           <p className="mt-1 break-words text-xs text-slate-500">
-            {formatDate(new Date())} • {currentLocationId ? locations.find((l) => l.id === currentLocationId)?.name : vi.app.allLocations}
+            {activeTimeZone ? formatOperationalDate(now, activeTimeZone) : formatDate(now)} • {currentLocationId ? locations.find((l) => l.id === currentLocationId)?.name : vi.app.allLocations}
           </p>
         </div>
 
@@ -274,7 +273,7 @@ export const TodayView: React.FC<{
                             {assignedSpaces.map((s) => s.name).join(', ') || 'Chưa gán phòng'} • {loc?.name}
                           </p>
                           <p className="mt-0.5 text-[11px] text-slate-400">
-                            Giờ dự kiến: {new Date(bk.startDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {bk.guestCount} khách
+                            Giờ dự kiến: {formatOperationalTime(bk.startDateTime, loc?.timezone)} • {bk.guestCount} khách
                           </p>
                         </div>
                         <button
@@ -303,6 +302,7 @@ export const TodayView: React.FC<{
                 <div className="space-y-2">
                   {todayDepartures.map((bk) => {
                     const assignedSpaces = scopeSpaces.filter((s) => bk.spaceIds.includes(s.id));
+                    const loc = locations.find((l) => l.id === bk.locationId);
                     return (
                       <div
                         key={bk.id}
@@ -319,7 +319,7 @@ export const TodayView: React.FC<{
                             {assignedSpaces.map((s) => s.name).join(', ')}
                           </p>
                           <p className="mt-0.5 text-[11px] text-slate-400">
-                            Hạn trả phòng: {new Date(bk.endDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            Hạn trả phòng: {formatOperationalTime(bk.endDateTime, loc?.timezone)}
                           </p>
                         </div>
                         <button
@@ -402,7 +402,7 @@ export const TodayView: React.FC<{
               <p className="py-4 text-center text-xs text-slate-500">Không có nhiệm vụ nào cần làm hôm nay.</p>
             ) : (
               todayDueTasks.slice(0, 5).map((task) => {
-                const isOverdue = new Date(task.dueAt).getTime() < Date.now();
+                const isOverdue = isTaskOverdue(task, now);
                 return (
                   <div
                     key={task.id}
@@ -459,7 +459,7 @@ export const TodayView: React.FC<{
           <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
             <div className="flex min-w-0 items-start gap-2">
               <Wrench className="mt-px h-5 w-5 shrink-0 text-indigo-600" />
-              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.today.openMaintenance} ({scopeIssues.length})</h2>
+              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.today.openMaintenance} ({openIssues.length})</h2>
             </div>
             <button
               onClick={() => onNavigate(currentLocationId ? 'loc_maintenance' : 'maintenance')}
@@ -470,10 +470,10 @@ export const TodayView: React.FC<{
           </div>
 
           <div className="space-y-3">
-            {scopeIssues.length === 0 ? (
-              <p className="py-4 text-center text-xs text-slate-500">Không có sự cố bảo trì nào.</p>
+            {openIssues.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-500">Không có sự cố bảo trì chưa xử lý.</p>
             ) : (
-              scopeIssues.map((iss) => (
+              openIssues.map((iss) => (
                 <div
                   key={iss.id}
                   className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 hover:border-slate-300"
@@ -487,7 +487,7 @@ export const TodayView: React.FC<{
                   </div>
                   <p className="break-words text-xs text-slate-700">{iss.description}</p>
                   <p className="text-[11px] text-slate-400">
-                    Báo cáo ngày {formatDate(iss.reportedAt)}
+                    Báo cáo ngày {formatOperationalDate(iss.reportedAt, timeZoneForLocation(iss.locationId))}
                   </p>
                 </div>
               ))
