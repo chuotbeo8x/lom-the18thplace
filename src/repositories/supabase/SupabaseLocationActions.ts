@@ -40,17 +40,30 @@ export class SupabaseLocationActions {
 
   async update(input: UpdateLocationInput): Promise<Location> {
     const client = requireSupabase();
-    const { data, error } = await client
-      .from('locations')
-      .update({
-        ...locationPayload(input),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', input.id)
-      .select('*')
-      .single();
-
+    const payload = locationPayload(input);
+    const { error } = await client.rpc('update_location_operational', {
+      p_location_id: input.id,
+      p_name: payload.name,
+      p_code: payload.code,
+      p_type: payload.type,
+      p_description: payload.description,
+      p_address: payload.address,
+      p_contact_phone: payload.contact_phone,
+      p_contact_email: payload.contact_email,
+      p_cover_image_url: payload.cover_image_url,
+      p_timezone: payload.timezone,
+      p_default_check_in_time: payload.default_check_in_time,
+      p_default_check_out_time: payload.default_check_out_time,
+      p_status: payload.status,
+    });
     if (error) throw error;
+
+    const { data, error: reloadError } = await client
+      .from('locations')
+      .select('*')
+      .eq('id', input.id)
+      .single();
+    if (reloadError) throw reloadError;
     return mapLocationRow(data);
   }
 }

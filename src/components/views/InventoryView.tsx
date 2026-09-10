@@ -1,5 +1,11 @@
 import { useMutation } from '../../hooks/useMutation';
-import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import {
+  hasCapability,
+  canManageInventoryCatalog,
+  canManageStockLocationsAtLocation,
+  canConfigureInventoryAtLocation,
+  canRecordStockMovementType,
+} from '../../services/permissionService';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -34,6 +40,17 @@ import {
   getActiveInventoryCategories,
   getActiveInventoryItems,
 } from '../../services/inventoryAggregatePresentation';
+
+const MOVEMENT_TYPE_OPTIONS: Array<{ value: StockMovementType; label: string }> = [
+  { value: 'stock_in', label: '📥 Nhập kho (Stock In)' },
+  { value: 'stock_out', label: '📤 Xuất kho (Stock Out)' },
+  { value: 'consumption', label: '🧹 Sử dụng buồng phòng / vận hành (Consumption)' },
+  { value: 'transfer', label: '🔄 Chuyển kho nội bộ (Transfer)' },
+  { value: 'adjustment_in', label: '📈 Điều chỉnh tăng (Adjustment In)' },
+  { value: 'adjustment_out', label: '📉 Điều chỉnh giảm (Adjustment Out)' },
+  { value: 'damaged', label: '⚠️ Ghi nhận hư hỏng (Damaged)' },
+  { value: 'lost', label: '🚨 Ghi nhận thất thoát (Lost)' },
+];
 
 export const InventoryView: React.FC = () => {
   const { organization,
@@ -197,10 +214,21 @@ export const InventoryView: React.FC = () => {
     });
   }, [itemSummaries, selectedCategoryId, selectedStatusFilter, searchQuery]);
 
-  // Capabilities check
-  const canManageItems = hasCapabilityWithLocation(currentUser, 'manageInventoryItems', currentLocationId || undefined);
-  const canManageStockLocs = hasCapabilityWithLocation(currentUser, 'manageStockLocations', currentLocationId || undefined);
-  const canRecordMovement = hasCapabilityWithLocation(currentUser, 'recordStockMovement', currentLocationId || undefined);
+  // Capabilities are UX projections only. The database/RPC remains authoritative.
+  const movementLocationId = currentLocationId || activeLocationsList[0]?.id || '';
+  const canManageItems = canManageInventoryCatalog(currentUser);
+  const canManageStockLocs = activeLocationsList.some((loc) =>
+    canManageStockLocationsAtLocation(currentUser, loc.id)
+  );
+  const allowedMovementOptions = movementLocationId
+    ? MOVEMENT_TYPE_OPTIONS.filter((option) =>
+        canRecordStockMovementType(currentUser, movementLocationId, option.value)
+      )
+    : [];
+  const canRecordMovement = allowedMovementOptions.length > 0;
+  const canRecordPrivilegedMovement = movementLocationId
+    ? canRecordStockMovementType(currentUser, movementLocationId, 'stock_in')
+    : false;
 
   const clearMinimumStockDraft = (key: string) => {
     setMinimumStockDrafts((previous) => {
@@ -248,9 +276,12 @@ export const InventoryView: React.FC = () => {
   };
 
   // Open Movement Modal handler
-  const handleOpenMovementModal = (item?: InventoryItem, defaultType: StockMovementType = 'stock_in') => {
+  const handleOpenMovementModal = (item?: InventoryItem, requestedType?: StockMovementType) => {
     const targetItem = item || activeInventoryItems[0];
-    if (!targetItem) return;
+    const defaultType = requestedType && allowedMovementOptions.some((option) => option.value === requestedType)
+      ? requestedType
+      : allowedMovementOptions[0]?.value;
+    if (!targetItem || !defaultType || !movementLocationId) return;
 
     setSelectedMovementItem(targetItem);
     setMovementForm({
@@ -282,6 +313,11 @@ export const InventoryView: React.FC = () => {
     }
 
     const locId = currentLocationId || locations[0]?.id || '';
+    if (!locId || !canRecordStockMovementType(currentUser, locId, movementForm.type)) {
+      setMovementError('Bạn không có quyền thực hiện loại biến động kho này.');
+      setIsSubmittingMovement(false);
+      return;
+    }
 
     const result = await recordStockMovement({
       locationId: locId,
@@ -403,7 +439,7 @@ export const InventoryView: React.FC = () => {
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-xl transition-colors shadow-2xs cursor-pointer"
             >
               <ArrowRightLeft className="w-4 h-4" />
-              <span>Biến động kho (Nhập/Xuất/Chuyển)</span>
+              <span>{canRecordPrivilegedMovement ? 'Biến động kho (Nhập/Xuất/Chuyển)' : 'Ghi nhận sử dụng vật tư'}</span>
             </button>
           )}
 
@@ -687,27 +723,33 @@ export const InventoryView: React.FC = () => {
                           <td className="py-3.5 px-4 text-right">
                             {canRecordMovement && (
                               <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  onClick={() => handleOpenMovementModal(item, 'stock_in')}
-                                  title="Nhập thêm hàng"
-                                  className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                                >
-                                  <ArrowDownLeft className="w-4 h-4" />
-                                </button>
-                                <button
-                                  onClick={() => handleOpenMovementModal(item, 'consumption')}
-                                  title="Xuất/Sử dụng"
-                                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                                >
-                                  <ArrowUpRight className="w-4 h-4" />
-                                </button>
-                                <button
-                                  onClick={() => handleOpenMovementModal(item, 'transfer')}
-                                  title="Chuyển kho"
-                                  className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                                >
-                                  <ArrowRightLeft className="w-4 h-4" />
-                                </button>
+                                {movementLocationId && canRecordStockMovementType(currentUser, movementLocationId, 'stock_in') && (
+                                  <button
+                                    onClick={() => handleOpenMovementModal(item, 'stock_in')}
+                                    title="Nhập thêm hàng"
+                                    className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    <ArrowDownLeft className="w-4 h-4" />
+                                  </button>
+                                )}
+                                {movementLocationId && canRecordStockMovementType(currentUser, movementLocationId, 'consumption') && (
+                                  <button
+                                    onClick={() => handleOpenMovementModal(item, 'consumption')}
+                                    title="Xuất/Sử dụng"
+                                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    <ArrowUpRight className="w-4 h-4" />
+                                  </button>
+                                )}
+                                {movementLocationId && canRecordStockMovementType(currentUser, movementLocationId, 'transfer') && (
+                                  <button
+                                    onClick={() => handleOpenMovementModal(item, 'transfer')}
+                                    title="Chuyển kho"
+                                    className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    <ArrowRightLeft className="w-4 h-4" />
+                                  </button>
+                                )}
                               </div>
                             )}
                           </td>
@@ -909,7 +951,7 @@ export const InventoryView: React.FC = () => {
                           <input
                             type="number"
                             min="0"
-                            disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageStockLocations', loc.id)}
+                            disabled={mutationPending || !canConfigureInventoryAtLocation(currentUser, loc.id)}
                             value={draft?.value ?? minVal}
                             onChange={(e) => {
                               const value = e.target.value;
@@ -1009,14 +1051,9 @@ export const InventoryView: React.FC = () => {
                   }
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
-                  <option value="stock_in">📥 Nhập kho (Stock In)</option>
-                  <option value="stock_out">📤 Xuất kho (Stock Out)</option>
-                  <option value="consumption">🧹 Sử dụng buồng phòng / vận hành (Consumption)</option>
-                  <option value="transfer">🔄 Chuyển kho nội bộ (Transfer)</option>
-                  <option disabled={!hasCapabilityWithLocation(currentUser, 'adjustStock', currentLocationId || locations[0]?.id)} value="adjustment_in">📈 Điều chỉnh tăng (Adjustment In)</option>
-                  <option disabled={!hasCapabilityWithLocation(currentUser, 'adjustStock', currentLocationId || locations[0]?.id)} value="adjustment_out">📉 Điều chỉnh giảm (Adjustment Out)</option>
-                  <option value="damaged">⚠️ Ghi nhận hư hỏng (Damaged)</option>
-                  <option value="lost">🚨 Ghi nhận thất thoát (Lost)</option>
+                  {allowedMovementOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
                 </select>
               </div>
 

@@ -1,4 +1,4 @@
-import { MaintenanceIssue, Person, PersonRole, Capability, Task } from '../types';
+import { MaintenanceIssue, Person, PersonRole, Capability, Task, StockMovementType } from '../types';
 
 export const ROLE_CAPABILITIES: Record<PersonRole, Capability[]> = {
   owner: [
@@ -50,9 +50,7 @@ export const ROLE_CAPABILITIES: Record<PersonRole, Capability[]> = {
     'assignTasks',
     'manageMaintenance',
     'viewReports',
-    'manageSettings',
     'viewInventory',
-    'manageInventoryItems',
     'manageStockLocations',
     'recordStockMovement',
     'adjustStock',
@@ -109,6 +107,8 @@ const MAINTENANCE_REPORTER_ROLES: PersonRole[] = [
   'security',
 ];
 const MANAGER_ROLES: PersonRole[] = ['owner', 'admin', 'location_manager'];
+const ORGANIZATION_ADMIN_ROLES: PersonRole[] = ['owner', 'admin'];
+const OPERATIONAL_STOCK_CONSUMER_ROLES: PersonRole[] = ['reception', 'housekeeping', 'maintenance'];
 
 function hasAnyRole(person: Person, roles: readonly PersonRole[]): boolean {
   return person.roles.some((role) => roles.includes(role));
@@ -153,6 +153,36 @@ export function hasCapabilityWithLocation(
 ): boolean {
   if (!person || !hasLocationScope(person, targetLocationId)) return false;
   return hasCapability(person, capability);
+}
+
+export function canCreateLocation(person: Person): boolean {
+  return hasAnyRole(person, ORGANIZATION_ADMIN_ROLES);
+}
+
+export function canUpdateLocationAtLocation(person: Person, locationId: string): boolean {
+  return hasRoleAtLocation(person, MANAGER_ROLES, locationId);
+}
+
+export function canManageInventoryCatalog(person: Person): boolean {
+  return hasAnyRole(person, ORGANIZATION_ADMIN_ROLES);
+}
+
+export function canManageStockLocationsAtLocation(person: Person, locationId: string): boolean {
+  return hasRoleAtLocation(person, MANAGER_ROLES, locationId);
+}
+
+export function canConfigureInventoryAtLocation(person: Person, locationId: string): boolean {
+  return hasRoleAtLocation(person, MANAGER_ROLES, locationId);
+}
+
+export function canRecordStockMovementType(
+  person: Person,
+  locationId: string,
+  type: StockMovementType
+): boolean {
+  if (!hasLocationScope(person, locationId)) return false;
+  if (hasAnyRole(person, MANAGER_ROLES)) return true;
+  return type === 'consumption' && hasAnyRole(person, OPERATIONAL_STOCK_CONSUMER_ROLES);
 }
 
 export function canManageSpaceDefinition(person: Person, locationId: string): boolean {
