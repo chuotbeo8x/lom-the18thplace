@@ -12,12 +12,7 @@ type ZonedParts = {
 };
 
 const TERMINAL_TASK_STATUSES = new Set<Task['status']>(['completed', 'cancelled']);
-const TERMINAL_ARRIVAL_STATUSES = new Set<Booking['bookingStatus']>([
-  'checked_in',
-  'checked_out',
-  'cancelled',
-  'no_show',
-]);
+const ARRIVAL_STATUSES = new Set<Booking['bookingStatus']>(['pending', 'confirmed']);
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -133,7 +128,7 @@ export function isBookingArrivalForOperationalDay(
   reference: DateInput,
   timeZone?: string
 ): boolean {
-  if (TERMINAL_ARRIVAL_STATUSES.has(booking.bookingStatus)) return false;
+  if (!ARRIVAL_STATUSES.has(booking.bookingStatus)) return false;
   const bookingDay = getOperationalDateKey(booking.startDateTime, timeZone);
   const referenceDay = getOperationalDateKey(reference, timeZone);
   return Boolean(bookingDay && referenceDay && bookingDay === referenceDay);
