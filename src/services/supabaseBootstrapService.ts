@@ -76,6 +76,19 @@ async function loadPeopleWithAccess(organizationId: string): Promise<Person[]> {
   return (peopleRows ?? []).map((row) => mapPersonRow(row, membershipByPersonId.get(row.id)));
 }
 
+export function resolveLocationManagers(locations: Location[], people: Person[]): Location[] {
+  return locations.map((location) => ({
+    ...location,
+    managerIds: people
+      .filter(
+        (person) =>
+          person.roles.includes('location_manager') &&
+          person.assignedLocationIds.includes(location.id)
+      )
+      .map((person) => person.id),
+  }));
+}
+
 export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> {
   const client = requireSupabase();
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
@@ -115,11 +128,12 @@ export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> 
     SupabaseOperationalReader.inventoryItems(orgId), SupabaseOperationalReader.stockLocations(orgId), SupabaseOperationalReader.stockBalances(orgId),
     SupabaseOperationalReader.stockMovements(orgId), SupabaseOperationalReader.inventorySettings(orgId),
   ]);
+  const locationsWithManagers = resolveLocationManagers(locations, people);
 
   return { state: 'ready', data: {
     userId: user.id, organization: mapOrganizationRow(organizationRow), membership,
     person: personRow ? mapPersonRow(personRow, membership) : null, people,
-    locations, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
+    locations: locationsWithManagers, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
     inventoryItems, stockLocations, stockBalances, stockMovements, locationInventorySettings,
   }};
 }
