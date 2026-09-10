@@ -12,14 +12,12 @@ const BOOKING_SELECT = `
 export class SupabaseBookingRepository implements IBookingRepository {
   async getAll(organizationId: string): Promise<Booking[]> {
     const client = requireSupabase();
-    const { data, error } = await client
-      .from('bookings')
-      .select(BOOKING_SELECT)
-      .eq('locations.organization_id', organizationId)
-      .order('start_at');
+    const { data, error } = await client.rpc('read_bookings_for_app', {
+      p_organization_id: organizationId,
+    });
 
     if (error) throw error;
-    return (data ?? []).map(mapBookingRow);
+    return (Array.isArray(data) ? data : []).map(mapBookingRow);
   }
 
   async getByLocation(locationId: string): Promise<Booking[]> {
@@ -162,8 +160,10 @@ export class SupabaseBookingRepository implements IBookingRepository {
     const client = requireSupabase();
     const channel = client
       .channel(`lom-bookings-${organizationId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'space_reservations' }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bookings' }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bookings' }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'space_reservations' }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'space_reservations' }, refresh)
       .subscribe();
 
     return () => {
