@@ -9,22 +9,10 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
-import { vi, formatCurrency, getLocalizedStatus } from '../../locales/vi';
+import { vi, formatCurrency } from '../../locales/vi';
 import {
-  BookOpen,
   Plus,
   Search,
-  Calendar,
-  User,
-  AlertCircle,
-  LogIn,
-  LogOut,
-  XCircle,
-  DollarSign,
-  Layers,
-  Phone,
-  Mail,
-  Clock,
   ShieldAlert,
 } from 'lucide-react';
 import {
@@ -33,6 +21,8 @@ import {
   BookingType,
   PaymentStatus,
 } from '../../types';
+
+type ReadScopedBooking = Booking & { readAccess?: 'full' | 'operations' | 'security' };
 
 export const BookingsView: React.FC = () => {
   const { organization, currentUser,
@@ -50,6 +40,8 @@ export const BookingsView: React.FC = () => {
   const [filterPayment, setFilterPayment] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
+
+  const canReadBookingSensitive = hasCapability(currentUser, 'manageBookings');
 
   // Form State
   const [formData, setFormData] = useState({
@@ -80,9 +72,9 @@ export const BookingsView: React.FC = () => {
     const matchesSearch =
       bk.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       bk.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      bk.customer.email.toLowerCase().includes(searchQuery.toLowerCase());
+      (canReadBookingSensitive && bk.customer.email.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesStatus = filterStatus === 'all' || bk.bookingStatus === filterStatus;
-    const matchesPayment = filterPayment === 'all' || bk.paymentStatus === filterPayment;
+    const matchesPayment = !canReadBookingSensitive || filterPayment === 'all' || bk.paymentStatus === filterPayment;
 
     return matchesSearch && matchesStatus && matchesPayment;
   });
@@ -232,16 +224,18 @@ export const BookingsView: React.FC = () => {
               <option value="cancelled">Đã hủy</option>
             </select>
 
-            <select
-              value={filterPayment}
-              onChange={(e) => setFilterPayment(e.target.value)}
-              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="all">Tất cả trạng thái thanh toán</option>
-              <option value="paid">Đã thanh toán</option>
-              <option value="unpaid">Chưa thanh toán</option>
-              <option value="partial">Thanh toán một phần</option>
-            </select>
+            {canReadBookingSensitive && (
+              <select
+                value={filterPayment}
+                onChange={(e) => setFilterPayment(e.target.value)}
+                className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="all">Tất cả trạng thái thanh toán</option>
+                <option value="paid">Đã thanh toán</option>
+                <option value="unpaid">Chưa thanh toán</option>
+                <option value="partial">Thanh toán một phần</option>
+              </select>
+            )}
           </div>
         </div>
       </div>
@@ -272,6 +266,7 @@ export const BookingsView: React.FC = () => {
                 filteredBookings.map((bk) => {
                   const loc = locations.find((l) => l.id === bk.locationId);
                   const assignedSpaces = spaces.filter((s) => bk.spaceIds.includes(s.id));
+                  const hasFullRead = ((bk as ReadScopedBooking).readAccess ?? 'full') === 'full';
 
                   return (
                     <tr key={bk.id} className="hover:bg-slate-50/80 transition-colors">
@@ -279,7 +274,7 @@ export const BookingsView: React.FC = () => {
                       <td className="py-3 px-4 max-w-56">
                         <div className="font-semibold text-slate-900 break-words">{bk.customer.name}</div>
                         <div className="text-[11px] text-slate-400 break-words">
-                          {bk.customer.phone} • {bk.guestCount} {vi.today.guests}
+                          {hasFullRead && bk.customer.phone ? `${bk.customer.phone} • ` : ''}{bk.guestCount} {vi.today.guests}
                         </div>
                       </td>
                       <td className="py-3 px-4 max-w-64">
@@ -300,10 +295,16 @@ export const BookingsView: React.FC = () => {
                         <Badge status={bk.bookingStatus} />
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900 whitespace-nowrap">
-                          {formatCurrency(bk.pricing.totalAmount, bk.pricing.currency)}
-                        </div>
-                        <Badge status={bk.paymentStatus} size="sm" />
+                        {hasFullRead ? (
+                          <>
+                            <div className="font-bold text-slate-900 whitespace-nowrap">
+                              {formatCurrency(bk.pricing.totalAmount, bk.pricing.currency)}
+                            </div>
+                            <Badge status={bk.paymentStatus} size="sm" />
+                          </>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Giới hạn quyền xem</span>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
