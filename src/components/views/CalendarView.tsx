@@ -2,7 +2,13 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
-import { vi, formatCurrency, formatDateTime } from '../../locales/vi';
+import { vi, formatCurrency } from '../../locales/vi';
+import {
+  bookingCoversCalendarDate,
+  formatOperationalDateTime,
+  isOpenMaintenanceIssue,
+  toCalendarDateKey,
+} from '../../services/operationalPresentation';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -36,6 +42,10 @@ export const CalendarView: React.FC = () => {
   const scopeIssues = currentLocationId
     ? maintenanceIssues.filter((i) => i.locationId === currentLocationId)
     : maintenanceIssues;
+
+  const selectedBookingLocation = selectedBooking
+    ? locations.find((location) => location.id === selectedBooking.locationId)
+    : undefined;
 
   // Generate 10 days array from startDate
   const days: Date[] = Array.from({ length: 10 }, (_, i) => {
@@ -146,23 +156,17 @@ export const CalendarView: React.FC = () => {
 
                     {/* Day Cells */}
                     {days.map((day, dIdx) => {
-                      const dayStart = new Date(day);
-                      dayStart.setHours(0, 0, 0, 0);
-                      const dayEnd = new Date(day);
-                      dayEnd.setHours(23, 59, 59, 999);
+                      const calendarDate = toCalendarDateKey(day);
 
-                      // Find booking that covers this space on this day
-                      const activeBooking = scopeBookings.find((b) => {
-                        if (!b.spaceIds.includes(space.id)) return false;
-                        if (b.bookingStatus === 'cancelled') return false;
-                        const bStart = new Date(b.startDateTime).getTime();
-                        const bEnd = new Date(b.endDateTime).getTime();
-                        return bStart <= dayEnd.getTime() && bEnd >= dayStart.getTime();
-                      });
+                      // Canonical reservations use [start,end); the helper preserves
+                      // that checkout boundary in the Location's operational timezone.
+                      const activeBooking = scopeBookings.find((booking) =>
+                        booking.spaceIds.includes(space.id) &&
+                        bookingCoversCalendarDate(booking, calendarDate, loc?.timezone)
+                      );
 
-                      // Find maintenance issue covering this space
                       const activeIssue = scopeIssues.find(
-                        (i) => i.spaceId === space.id && i.status !== 'closed' && i.status !== 'resolved'
+                        (issue) => issue.spaceId === space.id && isOpenMaintenanceIssue(issue)
                       );
 
                       return (
@@ -223,13 +227,13 @@ export const CalendarView: React.FC = () => {
               <div className="min-w-0">
                 <span className="font-semibold text-slate-500 block">Thời gian nhận phòng</span>
                 <span className="font-bold text-slate-900 break-words">
-                  {formatDateTime(selectedBooking.startDateTime)}
+                  {formatOperationalDateTime(selectedBooking.startDateTime, selectedBookingLocation?.timezone)}
                 </span>
               </div>
               <div className="min-w-0">
                 <span className="font-semibold text-slate-500 block">Thời gian trả phòng</span>
                 <span className="font-bold text-slate-900 break-words">
-                  {formatDateTime(selectedBooking.endDateTime)}
+                  {formatOperationalDateTime(selectedBooking.endDateTime, selectedBookingLocation?.timezone)}
                 </span>
               </div>
             </div>
@@ -252,7 +256,7 @@ export const CalendarView: React.FC = () => {
                 <strong className="text-slate-900">Số khách:</strong> {selectedBooking.guestCount}
               </p>
               <p>
-                <strong className="text-slate-900">Tổng giá tiền:</strong> {formatCurrency(selectedBooking.pricing.totalAmount)}
+                <strong className="text-slate-900">Tổng giá tiền:</strong> {formatCurrency(selectedBooking.pricing.totalAmount, selectedBooking.pricing.currency)}
               </p>
               {selectedBooking.notes && (
                 <p className="p-2 bg-amber-50 rounded border border-amber-200 text-amber-900 mt-2">
