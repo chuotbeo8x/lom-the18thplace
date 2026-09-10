@@ -54,14 +54,37 @@ describe('responsive UI foundation', () => {
     await act(async () => tree.unmount());
   });
 
-  it('mounts a real mobile account menu instead of a dead menu toggle', async () => {
+  it('opens mobile main navigation as an off-canvas drawer without expanding the header flow', async () => {
     const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
-    const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-account-menu' });
+    const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-main-menu' });
     expect(toggle.props['aria-expanded']).toBe(false);
+
     await act(async () => toggle.props.onClick());
-    expect(tree.root.findAllByProps({ id: 'mobile-account-menu' }).length).toBe(1);
-    expect(tree.root.findAllByProps({ id: 'mobile-account-menu' })[0].findAllByType('button').some(button => button.children.includes('Đăng xuất'))).toBe(true);
+
+    const drawer = tree.root.findByProps({ id: 'mobile-main-menu' });
+    expect(drawer.props.role).toBe('dialog');
+    expect(drawer.props['aria-modal']).toBe('true');
+    expect(drawer.props.className).not.toContain('fixed');
+    expect(drawer.props.className).toContain('slide-in-from-left');
+    expect(drawer.findAllByType('button').some(button => button.children.includes('Đăng xuất'))).toBe(true);
+    expect((globalThis as any).document.body.style.overflow).toBe('hidden');
     expect(withClass(tree, 'overflow-x-clip').length).toBe(1);
+
+    const mobileNav = drawer.findByProps({ 'aria-label': 'Điều hướng chính trên di động' });
+    const firstNavButton = mobileNav.findAllByType('button')[0];
+    expect(firstNavButton).toBeDefined();
+    await act(async () => firstNavButton.props.onClick());
+    expect(tree.root.findAllByProps({ id: 'mobile-main-menu' }).length).toBe(0);
+    expect((globalThis as any).document.body.style.overflow).toBe('');
+
+    await act(async () => tree.unmount());
+  });
+
+  it('keeps shell-level desktop content fluid instead of constraining it to max-w-7xl', async () => {
+    const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
+    expect(withClass(tree, 'max-w-7xl').length).toBe(0);
+    const main = tree.root.findByType('main');
+    expect(main.props.className).toContain('w-full');
     await act(async () => tree.unmount());
   });
 

@@ -1,6 +1,6 @@
 import { signOutSupabase } from '../../services/supabaseAuthService';
 import { useMutation } from '../../hooks/useMutation';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { vi, getLocalizedStatus } from '../../locales/vi';
 import {
@@ -73,10 +73,27 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     onSelectTab(tab);
   };
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
+
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col font-sans overflow-x-clip">
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
-        <div className="max-w-7xl mx-auto flex min-h-16 items-center gap-2 px-3 py-2 sm:px-6 sm:py-0 lg:px-8">
+        <div className="w-full flex min-h-16 items-center gap-2 px-3 py-2 sm:px-6 sm:py-0 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
             <button
               type="button"
@@ -197,9 +214,9 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
           <button
             type="button"
-            aria-label={mobileMenuOpen ? 'Đóng menu tài khoản' : 'Mở menu tài khoản'}
+            aria-label={mobileMenuOpen ? 'Đóng menu chính' : 'Mở menu chính'}
             aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-account-menu"
+            aria-controls="mobile-main-menu"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="md:hidden flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
           >
@@ -208,45 +225,14 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         </div>
 
         {mutationError && (
-          <div role="alert" className="max-w-7xl mx-auto px-3 pb-2 text-xs text-red-600 sm:px-6 lg:px-8">
+          <div role="alert" className="w-full px-3 pb-2 text-xs text-red-600 sm:px-6 lg:px-8">
             {mutationError}
           </div>
         )}
 
-        {mobileMenuOpen && (
-          <div id="mobile-account-menu" className="md:hidden border-t border-slate-100 bg-white px-3 py-3">
-            <div className="max-w-7xl mx-auto flex items-center gap-3">
-              {currentUser.avatar ? (
-                <img src={currentUser.avatar} alt={currentUser.name} className="w-9 h-9 shrink-0 rounded-full object-cover" />
-              ) : (
-                <div className="w-9 h-9 shrink-0 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold">
-                  {currentUser.name[0]}
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold text-slate-900">{currentUser.name}</div>
-                <div className="truncate text-xs text-slate-500">
-                  {currentUser.roles.map((role) => getLocalizedStatus(role)).join(', ')}
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={mutationPending}
-                onClick={() => void runMutation(async () => {
-                  await signOutSupabase();
-                  setMobileMenuOpen(false);
-                })}
-                className="min-h-11 shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-              >
-                Đăng xuất
-              </button>
-            </div>
-          </div>
-        )}
-
         {activeLocation && (
-          <div className="bg-slate-900 text-white px-3 py-2 border-t border-slate-800 text-xs sm:px-4">
-            <div className="max-w-7xl mx-auto w-full flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="bg-slate-900 text-white px-3 py-2 border-t border-slate-800 text-xs sm:px-6 lg:px-8">
+            <div className="w-full flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold text-slate-300">Không gian làm việc:</span>
                 <span className="min-w-0 break-words font-bold text-white">{activeLocation.name}</span>
@@ -268,7 +254,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
           </div>
         )}
 
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 border-t border-slate-100 overflow-x-auto overscroll-x-contain scrollbar-none">
+        <div className="hidden w-full border-t border-slate-100 px-3 sm:px-6 lg:px-8 md:block overflow-x-auto overscroll-x-contain scrollbar-none">
           <nav className="flex min-w-max space-x-1 py-1.5" aria-label="Điều hướng chính">
             {activeNavList.map((tab) => {
               const Icon = tab.icon;
@@ -293,10 +279,98 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         </div>
       </header>
 
-      <main className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8">{children}</main>
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" role="presentation">
+          <button
+            type="button"
+            aria-label="Đóng menu chính"
+            className="absolute inset-0 bg-slate-950/40 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside
+            id="mobile-main-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu chính"
+            className="absolute inset-y-0 left-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl animate-in slide-in-from-left duration-200"
+          >
+            <div className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 pt-[max(env(safe-area-inset-top),0px)]">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold text-slate-900">The 18th Place</div>
+                <div className="truncate text-[11px] text-slate-500">
+                  {activeLocation ? activeLocation.name : vi.app.allLocations}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng menu chính"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Điều hướng chính trên di động">
+              <div className="space-y-1">
+                {activeNavList.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = currentTab === tab.id;
+                  return (
+                    <button
+                      type="button"
+                      key={tab.id}
+                      onClick={() => selectTab(tab.id)}
+                      className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
+                        isActive
+                          ? 'bg-blue-50 text-blue-700'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
+                    >
+                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                      <span className="min-w-0 break-words">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+
+            <div className="border-t border-slate-200 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+              <div className="flex items-center gap-3">
+                {currentUser.avatar ? (
+                  <img src={currentUser.avatar} alt={currentUser.name} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600">
+                    {currentUser.name[0]}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold text-slate-900">{currentUser.name}</div>
+                  <div className="truncate text-xs text-slate-500">
+                    {currentUser.roles.map((role) => getLocalizedStatus(role)).join(', ')}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={mutationPending}
+                onClick={() => void runMutation(async () => {
+                  await signOutSupabase();
+                  setMobileMenuOpen(false);
+                })}
+                className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Đăng xuất
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <main className="flex-1 min-w-0 w-full px-3 py-4 sm:px-6 sm:py-6 lg:px-8">{children}</main>
 
       <footer className="bg-white border-t border-slate-200 py-4 mt-12 text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+        <div className="w-full px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <div className="min-w-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
             <span className="font-semibold text-slate-700">The 18th Place</span>
             <span>•</span>
