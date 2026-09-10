@@ -254,7 +254,10 @@ describe('Authorization Phase 3 — Location Manager boundary', () => {
     )`);
     expect((await rows(`select name from public.locations where id=${q(21)}`))[0].name).toBe('A1 Updated');
     await expectSqlReject(`select public.update_location_operational(${q(22)},'Sibling','a2','Villa / Homestay')`, /not authorized/i);
-    await expectSqlReject(`update public.locations set created_at='2000-01-01T00:00:00Z' where id=${q(21)}`, /permission/i);
+    const beforeCreatedAt = (await rows(`select created_at from public.locations where id=${q(21)}`))[0].created_at;
+    expect(await rows(`update public.locations set created_at='2000-01-01T00:00:00Z' where id=${q(21)} returning id`)).toHaveLength(0);
+    const afterCreatedAt = (await rows(`select created_at from public.locations where id=${q(21)}`))[0].created_at;
+    expect(String(afterCreatedAt)).toBe(String(beforeCreatedAt));
   });
 
   it('keeps Location create/delete and Organization settings out of Location Manager authority', async () => {
