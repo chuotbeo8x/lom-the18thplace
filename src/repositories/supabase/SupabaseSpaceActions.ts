@@ -5,50 +5,103 @@ import { mapSpaceRow } from './mappers';
 export type CreateSpaceInput = Omit<Space, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>;
 export type UpdateSpaceInput = Omit<Space, 'organizationId' | 'createdAt' | 'updatedAt'>;
 
-function spacePayload(input: CreateSpaceInput | UpdateSpaceInput) {
-  return {
-    location_id: input.locationId,
-    name: input.name.trim(),
-    code: input.code.trim(),
-    type: input.type,
-    description: input.description || null,
-    capacity: input.capacity,
-    floor_zone: input.floorZone || null,
-    images: input.images,
-    amenities: input.amenities,
-    operational_status: input.operationalStatus,
-    occupancy_status: input.occupancyStatus,
-    housekeeping_status: input.housekeepingStatus,
-  };
+const SPACE_SELECT = '*, locations!inner(organization_id)';
+
+function arraysEqual(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-const SPACE_SELECT = '*, locations!inner(organization_id)';
+function definitionChanged(current: Space, input: UpdateSpaceInput): boolean {
+  return current.name !== input.name.trim()
+    || current.code !== input.code.trim()
+    || current.type !== input.type
+    || current.description !== input.description
+    || current.capacity !== input.capacity
+    || (current.floorZone || '') !== (input.floorZone || '')
+    || !arraysEqual(current.images, input.images)
+    || !arraysEqual(current.amenities, input.amenities);
+}
 
 export class SupabaseSpaceActions {
   async create(input: CreateSpaceInput): Promise<Space> {
     const client = requireSupabase();
-    const { data, error } = await client
-      .from('spaces')
-      .insert(spacePayload(input))
-      .select(SPACE_SELECT)
-      .single();
-
+    const { data: id, error } = await client.rpc('create_space', {
+      p_location_id: input.locationId,
+      p_name: input.name,
+      p_code: input.code,
+      p_type: input.type,
+      p_description: input.description || null,
+      p_capacity: input.capacity,
+      p_floor_zone: input.floorZone || null,
+      p_images: input.images,
+      p_amenities: input.amenities,
+      p_operational_status: input.operationalStatus,
+      p_housekeeping_status: input.housekeepingStatus,
+    });
     if (error) throw error;
+
+    const { data, error: readError } = await client
+      .from('spaces')
+      .select(SPACE_SELECT)
+      .eq('id', String(id))
+      .single();
+    if (readError) throw readError;
     return mapSpaceRow(data);
   }
 
   async update(input: UpdateSpaceInput): Promise<Space> {
     const client = requireSupabase();
+    const { data: currentRow, error: currentError } = await client
+      .from('spaces')
+      .select(SPACE_SELECT)
+      .eq('id', input.id)
+      .single();
+    if (currentError) throw currentError;
+
+    const current = mapSpaceRow(currentRow);
+    if (current.locationId !== input.locationId) {
+      throw new Error('Space Location cannot be changed through the Space update boundary.');
+    }
+    if (current.occupancyStatus !== input.occupancyStatus) {
+      throw new Error('Space occupancy is controlled by the Booking lifecycle.');
+    }
+
+    if (definitionChanged(current, input)) {
+      const { error } = await client.rpc('update_space_definition', {
+        p_space_id: input.id,
+        p_name: input.name,
+        p_code: input.code,
+        p_type: input.type,
+        p_description: input.description || null,
+        p_capacity: input.capacity,
+        p_floor_zone: input.floorZone || null,
+        p_images: input.images,
+        p_amenities: input.amenities,
+      });
+      if (error) throw error;
+    }
+
+    if (current.operationalStatus !== input.operationalStatus) {
+      const { error } = await client.rpc('set_space_operational_status', {
+        p_space_id: input.id,
+        p_status: input.operationalStatus,
+      });
+      if (error) throw error;
+    }
+
+    if (current.housekeepingStatus !== input.housekeepingStatus) {
+      const { error } = await client.rpc('set_space_housekeeping_status', {
+        p_space_id: input.id,
+        p_status: input.housekeepingStatus,
+      });
+      if (error) throw error;
+    }
+
     const { data, error } = await client
       .from('spaces')
-      .update({
-        ...spacePayload(input),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', input.id)
       .select(SPACE_SELECT)
+      .eq('id', input.id)
       .single();
-
     if (error) throw error;
     return mapSpaceRow(data);
   }
