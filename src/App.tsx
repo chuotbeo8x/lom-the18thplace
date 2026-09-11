@@ -5,6 +5,7 @@ import { AppShell } from './components/layout/AppShell';
 import { TodayView } from './components/views/TodayView';
 import { LocationsView } from './components/views/LocationsView';
 import { SpacesView } from './components/views/SpacesView';
+import { OperationalSpacesView } from './components/views/OperationalSpacesView';
 import { BookingsView } from './components/views/BookingsView';
 import { CalendarView } from './components/views/CalendarView';
 import { TasksView } from './components/views/TasksView';
@@ -19,6 +20,7 @@ import { getLocationPresentationScope } from './services/locationPresentationSco
 import {
   AppViewId,
   canManagePeopleAccess,
+  canManageSpaceDefinition,
   resolveAuthorizedAppView,
 } from './services/permissionService';
 import { signOutSupabase } from './services/supabaseAuthService';
@@ -66,6 +68,7 @@ export function MainRouter() {
     ? currentLocationId
     : null;
   const effectiveTab = resolveAuthorizedAppView(currentUser, currentTab, authorizedLocationId);
+  const canAdministerSpaces = locations.some((location) => canManageSpaceDefinition(currentUser, location.id));
 
   React.useEffect(() => {
     if (currentLocationId && !authorizedLocationId) {
@@ -94,7 +97,7 @@ export function MainRouter() {
         return <LocationsView onOpenWorkspace={handleOpenWorkspace} />;
       case 'spaces':
       case 'loc_spaces':
-        return <SpacesView />;
+        return canAdministerSpaces ? <SpacesView /> : <OperationalSpacesView />;
       case 'bookings':
       case 'loc_bookings':
         return <BookingsView />;
