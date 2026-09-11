@@ -13,6 +13,7 @@ import { TasksView } from './components/views/TasksView';
 import { MaintenanceView } from './components/views/MaintenanceView';
 import { AssetsView } from './components/views/AssetsView';
 import { InventoryView } from './components/views/InventoryView';
+import { OperationalInventoryView } from './components/views/OperationalInventoryView';
 import { PeopleView } from './components/views/PeopleView';
 import { PeopleDirectoryView } from './components/views/PeopleDirectoryView';
 import { ActivityView } from './components/views/ActivityView';
@@ -23,6 +24,7 @@ import {
   canAccessAppView,
   canManagePeopleAccess,
   canManageSpaceDefinition,
+  canManageStockLocationsAtLocation,
   resolveAuthorizedAppView,
 } from './services/permissionService';
 import { signOutSupabase } from './services/supabaseAuthService';
@@ -67,6 +69,7 @@ export function MainRouter() {
     : null;
   const effectiveTab = resolveAuthorizedAppView(currentUser, currentTab, authorizedLocationId);
   const canAdministerSpaces = locations.some((location) => canManageSpaceDefinition(currentUser, location.id));
+  const canAdministerInventory = locations.some((location) => canManageStockLocationsAtLocation(currentUser, location.id));
   const hasBookingWorkspace = canAccessAppView(currentUser, 'bookings');
 
   React.useEffect(() => {
@@ -122,7 +125,7 @@ export function MainRouter() {
         return <AssetsView />;
       case 'inventory':
       case 'loc_inventory':
-        return <InventoryView />;
+        return canAdministerInventory ? <InventoryView /> : <OperationalInventoryView />;
       case 'people':
       case 'loc_people':
         return canManagePeopleAccess(currentUser) ? <PeopleView /> : <PeopleDirectoryView />;
