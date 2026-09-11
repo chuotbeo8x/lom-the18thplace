@@ -90,6 +90,17 @@ export const ROLE_CAPABILITIES: Record<PersonRole, Capability[]> = {
   ],
 };
 
+const ALL_ROLES: PersonRole[] = [
+  'owner',
+  'admin',
+  'location_manager',
+  'reception',
+  'housekeeping',
+  'maintenance',
+  'security',
+  'accountant',
+  'collaborator',
+];
 const TASK_WORKER_ROLES: PersonRole[] = [
   'reception',
   'housekeeping',
@@ -109,6 +120,103 @@ const MAINTENANCE_REPORTER_ROLES: PersonRole[] = [
 const MANAGER_ROLES: PersonRole[] = ['owner', 'admin', 'location_manager'];
 const ORGANIZATION_ADMIN_ROLES: PersonRole[] = ['owner', 'admin'];
 const OPERATIONAL_STOCK_CONSUMER_ROLES: PersonRole[] = ['reception', 'housekeeping', 'maintenance'];
+const BOOKING_WORKSPACE_ROLES: PersonRole[] = ['owner', 'admin', 'location_manager', 'reception'];
+const OPERATIONAL_BOOKING_CONTEXT_ROLES: PersonRole[] = [
+  'owner',
+  'admin',
+  'location_manager',
+  'reception',
+  'housekeeping',
+  'maintenance',
+  'security',
+];
+const TASK_SCREEN_ROLES: PersonRole[] = [
+  'owner',
+  'admin',
+  'location_manager',
+  'reception',
+  'housekeeping',
+  'maintenance',
+  'security',
+  'collaborator',
+];
+const ASSET_SCREEN_ROLES: PersonRole[] = ['owner', 'admin', 'location_manager', 'maintenance'];
+
+export type AppViewId =
+  | 'today'
+  | 'locations'
+  | 'calendar'
+  | 'spaces'
+  | 'bookings'
+  | 'tasks'
+  | 'maintenance'
+  | 'assets'
+  | 'inventory'
+  | 'people'
+  | 'activity'
+  | 'loc_overview'
+  | 'loc_spaces'
+  | 'loc_bookings'
+  | 'loc_tasks'
+  | 'loc_maintenance'
+  | 'loc_assets'
+  | 'loc_inventory'
+  | 'loc_people'
+  | 'loc_activity';
+
+export const PRIMARY_NAVIGATION_VIEW_IDS: readonly AppViewId[] = [
+  'today',
+  'locations',
+  'calendar',
+  'bookings',
+  'tasks',
+  'maintenance',
+  'assets',
+  'inventory',
+  'people',
+  'activity',
+];
+
+export const LOCATION_NAVIGATION_VIEW_IDS: readonly AppViewId[] = [
+  'loc_overview',
+  'loc_spaces',
+  'loc_bookings',
+  'loc_tasks',
+  'loc_maintenance',
+  'loc_assets',
+  'loc_inventory',
+  'loc_people',
+  'loc_activity',
+];
+
+const ALL_APP_VIEW_IDS: readonly AppViewId[] = [
+  ...PRIMARY_NAVIGATION_VIEW_IDS,
+  'spaces',
+  ...LOCATION_NAVIGATION_VIEW_IDS,
+];
+
+const APP_VIEW_ROLES: Record<AppViewId, readonly PersonRole[]> = {
+  today: ALL_ROLES,
+  locations: MANAGER_ROLES,
+  calendar: OPERATIONAL_BOOKING_CONTEXT_ROLES,
+  spaces: OPERATIONAL_BOOKING_CONTEXT_ROLES,
+  bookings: BOOKING_WORKSPACE_ROLES,
+  tasks: TASK_SCREEN_ROLES,
+  maintenance: MAINTENANCE_REPORTER_ROLES,
+  assets: ASSET_SCREEN_ROLES,
+  inventory: ALL_ROLES,
+  people: ALL_ROLES,
+  activity: MANAGER_ROLES,
+  loc_overview: ALL_ROLES,
+  loc_spaces: OPERATIONAL_BOOKING_CONTEXT_ROLES,
+  loc_bookings: BOOKING_WORKSPACE_ROLES,
+  loc_tasks: TASK_SCREEN_ROLES,
+  loc_maintenance: MAINTENANCE_REPORTER_ROLES,
+  loc_assets: ASSET_SCREEN_ROLES,
+  loc_inventory: ALL_ROLES,
+  loc_people: ALL_ROLES,
+  loc_activity: MANAGER_ROLES,
+};
 
 function hasAnyRole(person: Person, roles: readonly PersonRole[]): boolean {
   return person.roles.some((role) => roles.includes(role));
@@ -153,6 +261,66 @@ export function hasCapabilityWithLocation(
 ): boolean {
   if (!person || !hasLocationScope(person, targetLocationId)) return false;
   return hasCapability(person, capability);
+}
+
+export function isAppViewId(value: string): value is AppViewId {
+  return (ALL_APP_VIEW_IDS as readonly string[]).includes(value);
+}
+
+export function isLocationAppView(view: AppViewId): boolean {
+  return view.startsWith('loc_');
+}
+
+export function canAccessAppView(
+  person: Person,
+  view: AppViewId,
+  targetLocationId?: string
+): boolean {
+  if (!person) return false;
+  if (isLocationAppView(view)) {
+    if (!targetLocationId || !hasLocationScope(person, targetLocationId)) return false;
+  }
+  return hasAnyRole(person, APP_VIEW_ROLES[view]);
+}
+
+export function getPrimaryNavigationViews(person: Person): AppViewId[] {
+  return PRIMARY_NAVIGATION_VIEW_IDS.filter((view) => canAccessAppView(person, view));
+}
+
+export function getLocationNavigationViews(person: Person, locationId: string): AppViewId[] {
+  return LOCATION_NAVIGATION_VIEW_IDS.filter((view) => canAccessAppView(person, view, locationId));
+}
+
+/**
+ * Resolve stale/restored UI state against the current canonical authorization snapshot.
+ * This is a presentation fallback only; RLS/trusted RPCs remain authoritative.
+ */
+export function resolveAuthorizedAppView(
+  person: Person,
+  requestedView: string,
+  currentLocationId?: string | null
+): AppViewId {
+  const requested = isAppViewId(requestedView) ? requestedView : null;
+
+  if (currentLocationId) {
+    if (
+      requested &&
+      isLocationAppView(requested) &&
+      canAccessAppView(person, requested, currentLocationId)
+    ) {
+      return requested;
+    }
+    return canAccessAppView(person, 'loc_overview', currentLocationId) ? 'loc_overview' : 'today';
+  }
+
+  if (requested && !isLocationAppView(requested) && canAccessAppView(person, requested)) {
+    return requested;
+  }
+  return 'today';
+}
+
+export function canManagePeopleAccess(person: Person): boolean {
+  return hasAnyRole(person, ORGANIZATION_ADMIN_ROLES);
 }
 
 export function canCreateLocation(person: Person): boolean {
