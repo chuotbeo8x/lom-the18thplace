@@ -22,6 +22,7 @@ import { getLocationPresentationScope } from './services/locationPresentationSco
 import {
   AppViewId,
   canAccessAppView,
+  canManageInventoryCatalog,
   canManagePeopleAccess,
   canManageSpaceDefinition,
   canManageStockLocationsAtLocation,
@@ -69,7 +70,9 @@ export function MainRouter() {
     : null;
   const effectiveTab = resolveAuthorizedAppView(currentUser, currentTab, authorizedLocationId);
   const canAdministerSpaces = locations.some((location) => canManageSpaceDefinition(currentUser, location.id));
-  const canAdministerInventory = locations.some((location) => canManageStockLocationsAtLocation(currentUser, location.id));
+  const canAdministerInventory = canManageInventoryCatalog(currentUser) || locations.some(
+    (location) => canManageStockLocationsAtLocation(currentUser, location.id)
+  );
   const hasBookingWorkspace = canAccessAppView(currentUser, 'bookings');
 
   React.useEffect(() => {
