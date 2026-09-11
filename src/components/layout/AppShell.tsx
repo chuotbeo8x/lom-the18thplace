@@ -3,6 +3,7 @@ import { useMutation } from '../../hooks/useMutation';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { vi, getLocalizedStatus } from '../../locales/vi';
+import { AppViewId, canAccessAppView } from '../../services/permissionService';
 import {
   LayoutDashboard,
   Building2,
@@ -22,8 +23,8 @@ import {
 } from 'lucide-react';
 
 interface AppShellProps {
-  currentTab: string;
-  onSelectTab: (tab: string) => void;
+  currentTab: AppViewId;
+  onSelectTab: (tab: AppViewId) => void;
   children: React.ReactNode;
 }
 
@@ -33,7 +34,6 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     locations,
     currentLocationId,
     setCurrentLocationId,
-    activeLocation,
     currentUser,
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
@@ -41,7 +41,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
 
-  const mainTabs = [
+  const mainTabs: Array<{ id: AppViewId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'today', label: vi.nav.today, icon: LayoutDashboard },
     { id: 'locations', label: vi.nav.locations, icon: Building2 },
     { id: 'calendar', label: vi.nav.calendar, icon: Calendar },
@@ -54,7 +54,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     { id: 'activity', label: vi.nav.activity, icon: History },
   ];
 
-  const locationTabs = [
+  const locationTabs: Array<{ id: AppViewId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'loc_overview', label: vi.nav.locationOverview, icon: LayoutDashboard },
     { id: 'loc_spaces', label: vi.nav.spaces, icon: Layers },
     { id: 'loc_bookings', label: vi.nav.bookings, icon: BookOpen },
@@ -66,8 +66,18 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     { id: 'loc_activity', label: vi.nav.activity, icon: History },
   ];
 
-  const activeNavList = currentLocationId ? locationTabs : mainTabs;
-  const selectTab = (tab: string) => {
+  // Provider snapshots are already RLS-scoped. Still fail closed in the shell if a
+  // stale Location id survives for a render while a revocation refresh converges.
+  const authorizedCurrentLocationId = currentLocationId && locations.some((location) => location.id === currentLocationId)
+    ? currentLocationId
+    : null;
+  const authorizedActiveLocation = authorizedCurrentLocationId
+    ? locations.find((location) => location.id === authorizedCurrentLocationId) ?? null
+    : null;
+  const activeNavList = (authorizedCurrentLocationId ? locationTabs : mainTabs).filter((tab) =>
+    canAccessAppView(currentUser, tab.id, authorizedCurrentLocationId ?? undefined)
+  );
+  const selectTab = (tab: AppViewId) => {
     setMobileMenuOpen(false);
     onSelectTab(tab);
   };
@@ -129,7 +139,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
               >
                 <Compass className="w-4 h-4 shrink-0 text-blue-600" />
                 <span className="min-w-0 flex-1 truncate sm:max-w-[180px]">
-                  {activeLocation ? activeLocation.name : vi.app.allLocations}
+                  {authorizedActiveLocation ? authorizedActiveLocation.name : vi.app.allLocations}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
               </button>
@@ -149,7 +159,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                       selectTab('today');
                     }}
                     className={`min-h-10 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 ${
-                      currentLocationId === null ? 'font-semibold text-blue-600 bg-blue-50/50' : 'text-slate-700'
+                      authorizedCurrentLocationId === null ? 'font-semibold text-blue-600 bg-blue-50/50' : 'text-slate-700'
                     }`}
                   >
                     <span className="min-w-0 break-words">{vi.app.allLocations}</span>
@@ -170,7 +180,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                         selectTab('loc_overview');
                       }}
                       className={`min-h-10 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 ${
-                        currentLocationId === location.id
+                        authorizedCurrentLocationId === location.id
                           ? 'font-semibold text-blue-600 bg-blue-50/50'
                           : 'text-slate-700'
                       }`}
@@ -283,7 +293,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold text-slate-900">The 18th Place</div>
                   <div className="truncate text-[11px] text-slate-500">
-                    {activeLocation ? activeLocation.name : vi.app.allLocations}
+                    {authorizedActiveLocation ? authorizedActiveLocation.name : vi.app.allLocations}
                   </div>
                 </div>
               </div>
