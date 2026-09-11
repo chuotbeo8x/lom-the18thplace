@@ -1,0 +1,116 @@
+import React from 'react';
+import { Search, SlidersHorizontal } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { useMutation } from '../../hooks/useMutation';
+import { Badge } from '../common/Badge';
+import { getLocalizedStatus, vi } from '../../locales/vi';
+import { canSetSpaceHousekeepingStatus } from '../../services/permissionService';
+import type { SpaceHousekeepingStatus } from '../../types';
+
+/**
+ * Operational Space presentation for roles that may need room/area context but
+ * do not own structural Space administration. Housekeeping can change only the
+ * housekeeping dimension; occupancy remains Booking-owned and operational
+ * status remains manager-owned.
+ */
+export const OperationalSpacesView: React.FC = () => {
+  const { currentUser, spaces, locations, currentLocationId, updateSpaceStatuses } = useApp();
+  const { runMutation, mutationPending, mutationError } = useMutation();
+  const [searchQuery, setSearchQuery] = React.useState('');
+
+  const scopeSpaces = currentLocationId
+    ? spaces.filter((space) => space.locationId === currentLocationId)
+    : spaces;
+  const query = searchQuery.trim().toLowerCase();
+  const filteredSpaces = scopeSpaces.filter((space) =>
+    !query || space.name.toLowerCase().includes(query) || space.code.toLowerCase().includes(query)
+  );
+
+  const updateHousekeeping = (spaceId: string, status: SpaceHousekeepingStatus) => runMutation(async () => {
+    const space = spaces.find((candidate) => candidate.id === spaceId);
+    if (!space || !canSetSpaceHousekeepingStatus(currentUser, space.locationId)) return;
+    await updateSpaceStatuses(space.id, undefined, undefined, status);
+  });
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
+
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-6">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{vi.spaces.title}</h1>
+        <p className="mt-1 text-xs text-slate-500">
+          Trạng thái vận hành của các không gian trong phạm vi cơ sở được phân công ({filteredSpaces.length} không gian)
+        </p>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={vi.spaces.searchPlaceholder}
+            className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-3 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {filteredSpaces.map((space) => {
+          const location = locations.find((candidate) => candidate.id === space.locationId);
+          const mayUpdateHousekeeping = canSetSpaceHousekeepingStatus(currentUser, space.locationId);
+          return (
+            <article key={space.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+              <div className="relative h-32 bg-slate-100">
+                {space.images[0] && <img src={space.images[0]} alt="" className="h-full w-full object-cover" />}
+                <span className="absolute left-3 top-3 rounded bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] text-white">
+                  {space.code}
+                </span>
+              </div>
+
+              <div className="space-y-3 p-4">
+                <div>
+                  <h2 className="break-words text-sm font-bold text-slate-900">{space.name}</h2>
+                  <p className="mt-0.5 break-words text-[11px] text-slate-500">
+                    {location?.name} {space.floorZone ? `• ${space.floorZone}` : ''}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge status={space.operationalStatus} label={`Vận hành: ${getLocalizedStatus(space.operationalStatus)}`} size="sm" />
+                  <Badge status={space.occupancyStatus} label={`Hiện trạng: ${getLocalizedStatus(space.occupancyStatus)}`} size="sm" />
+                  <Badge status={space.housekeepingStatus} label={`Vệ sinh: ${getLocalizedStatus(space.housekeepingStatus)}`} size="sm" />
+                </div>
+
+                {mayUpdateHousekeeping && (
+                  <div className="border-t border-slate-100 pt-3">
+                    <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                      <SlidersHorizontal className="h-3.5 w-3.5" /> Trạng thái vệ sinh
+                    </label>
+                    <select
+                      disabled={mutationPending}
+                      value={space.housekeepingStatus}
+                      onChange={(event) => void updateHousekeeping(space.id, event.target.value as SpaceHousekeepingStatus)}
+                      className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-60 sm:text-xs"
+                    >
+                      <option value="clean">Đã dọn dẹp (Sẵn sàng)</option>
+                      <option value="dirty">Chưa dọn dẹp (Cần vệ sinh)</option>
+                      <option value="inspecting">Đang kiểm tra chất lượng</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+
+        {filteredSpaces.length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 md:col-span-2 lg:col-span-3">
+            Không có không gian nào trong phạm vi hiện tại.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
