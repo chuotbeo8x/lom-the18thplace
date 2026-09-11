@@ -1,5 +1,5 @@
 import { useMutation } from '../../hooks/useMutation';
-import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import { canCreateLocation, canUpdateLocationAtLocation } from '../../services/permissionService';
 import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
@@ -46,6 +46,7 @@ export const LocationsView: React.FC<{
   });
 
   const handleOpenCreateModal = () => {
+    if (!canCreateLocation(currentUser)) return;
     setEditingLocation(null);
     setFormData({
       name: '',
@@ -66,6 +67,7 @@ export const LocationsView: React.FC<{
   };
 
   const handleOpenEditModal = (loc: Location) => {
+    if (!canUpdateLocationAtLocation(currentUser, loc.id)) return;
     setEditingLocation(loc);
     setFormData({
       name: loc.name,
@@ -90,12 +92,14 @@ export const LocationsView: React.FC<{
     if (!formData.name || !formData.code) return;
 
     if (editingLocation) {
+      if (!canUpdateLocationAtLocation(currentUser, editingLocation.id)) return;
       assertEditSnapshotCurrent(editingLocation, locations.find((location) => location.id === editingLocation.id), 'Địa điểm');
       await updateLocation({
         ...editingLocation,
         ...formData,
       });
     } else {
+      if (!canCreateLocation(currentUser)) return;
       await addLocation({
         organizationId: organization.id,
         ...formData,
@@ -117,13 +121,15 @@ export const LocationsView: React.FC<{
             Quản lý cơ sở vật chất, villa, văn phòng, nhà chung và địa điểm sự kiện (Tổng cộng {locations.length} địa điểm)
           </p>
         </div>
-        <button
-          disabled={mutationPending || !hasCapability(currentUser, 'manageOrganization')}
-          onClick={handleOpenCreateModal}
-          className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto"
-        >
-          <Plus className="h-4 w-4" /> {vi.locations.addLocation}
-        </button>
+        {canCreateLocation(currentUser) && (
+          <button
+            disabled={mutationPending}
+            onClick={handleOpenCreateModal}
+            className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto"
+          >
+            <Plus className="h-4 w-4" /> {vi.locations.addLocation}
+          </button>
+        )}
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
@@ -157,6 +163,7 @@ export const LocationsView: React.FC<{
         {filteredLocations.map((loc) => {
           const locSpaces = spaces.filter((s) => s.locationId === loc.id);
           const managers = people.filter((p) => loc.managerIds.includes(p.id));
+          const canEdit = canUpdateLocationAtLocation(currentUser, loc.id);
 
           return (
             <div
@@ -215,14 +222,16 @@ export const LocationsView: React.FC<{
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 border-t border-slate-100 bg-slate-50 p-3 min-[430px]:grid-cols-2">
-                <button
-                  disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageLocations', loc.id)}
-                  onClick={() => handleOpenEditModal(loc)}
-                  className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
-                >
-                  <Edit2 className="h-3.5 w-3.5" /> Chỉnh sửa
-                </button>
+              <div className={`grid grid-cols-1 gap-2 border-t border-slate-100 bg-slate-50 p-3 ${canEdit ? 'min-[430px]:grid-cols-2' : ''}`}>
+                {canEdit && (
+                  <button
+                    disabled={mutationPending}
+                    onClick={() => handleOpenEditModal(loc)}
+                    className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
+                  >
+                    <Edit2 className="h-3.5 w-3.5" /> Chỉnh sửa
+                  </button>
+                )}
                 <button
                   onClick={() => onOpenWorkspace(loc.id)}
                   className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700"

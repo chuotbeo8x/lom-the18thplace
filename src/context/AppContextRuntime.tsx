@@ -77,12 +77,13 @@ export interface AppContextType {
 export const AppRuntimeContext = createContext<AppContextType | undefined>(undefined);
 
 export function scopeStockMovementsForLocation(
-  movements: StockMovement[],
+  movements: StockMovement[] | undefined,
   currentLocationId: string | null
 ): StockMovement[] {
+  const availableMovements = movements ?? [];
   return currentLocationId
-    ? movements.filter((movement) => movement.locationId === currentLocationId)
-    : movements;
+    ? availableMovements.filter((movement) => movement.locationId === currentLocationId)
+    : availableMovements;
 }
 
 export const useApp = () => {
