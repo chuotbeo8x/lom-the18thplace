@@ -3,6 +3,7 @@ import { useApp } from './context/AppContext';
 import { SupabaseAppProvider } from './context/SupabaseAppProvider';
 import { AppShell } from './components/layout/AppShell';
 import { TodayView } from './components/views/TodayView';
+import { OperationalTodayView } from './components/views/OperationalTodayView';
 import { LocationsView } from './components/views/LocationsView';
 import { SpacesView } from './components/views/SpacesView';
 import { OperationalSpacesView } from './components/views/OperationalSpacesView';
@@ -19,6 +20,7 @@ import { LocationOverview } from './components/views/LocationOverview';
 import { getLocationPresentationScope } from './services/locationPresentationScope';
 import {
   AppViewId,
+  canAccessAppView,
   canManagePeopleAccess,
   canManageSpaceDefinition,
   resolveAuthorizedAppView,
@@ -54,21 +56,18 @@ export function MainRouter() {
   const [currentTab, setCurrentTab] = useState<AppViewId>('today');
   const { setCurrentLocationId, currentLocationId, currentUser, locations } = useApp();
 
-  // `locations` is already the backend/RLS-authorized snapshot. Keep the provider
-  // mounted so membership/location additions can revalidate, but never render an
-  // operational empty-state as if a restricted user still had a valid workspace.
-  if (getLocationPresentationScope(currentUser, locations) === 'none') {
-    return <NoLocationAccess />;
-  }
+  const locationPresentationScope = getLocationPresentationScope(currentUser, locations);
 
-  // Fail closed synchronously if a stale selected Location survives for one render
-  // while the provider is processing an authorization refresh. This prevents old
-  // Location tabs/content from flashing before provider state finishes converging.
+  // `locations` is the backend/RLS-authorized snapshot. Fail closed synchronously
+  // if a stale selected Location survives for one render while authorization is
+  // revalidating, so old Location tabs/content never flash before provider state
+  // finishes converging.
   const authorizedLocationId = currentLocationId && locations.some((location) => location.id === currentLocationId)
     ? currentLocationId
     : null;
   const effectiveTab = resolveAuthorizedAppView(currentUser, currentTab, authorizedLocationId);
   const canAdministerSpaces = locations.some((location) => canManageSpaceDefinition(currentUser, location.id));
+  const hasBookingWorkspace = canAccessAppView(currentUser, 'bookings');
 
   React.useEffect(() => {
     if (currentLocationId && !authorizedLocationId) {
@@ -78,6 +77,13 @@ export function MainRouter() {
       setCurrentTab(effectiveTab);
     }
   }, [authorizedLocationId, currentLocationId, currentTab, effectiveTab, setCurrentLocationId]);
+
+  // Keep the provider mounted so membership/location additions can revalidate,
+  // but never render an operational empty-state as if a restricted user still had
+  // a valid workspace. Hooks stay unconditional so assignment revocation is safe.
+  if (locationPresentationScope === 'none') {
+    return <NoLocationAccess />;
+  }
 
   const selectAuthorizedTab = (requested: string) => {
     setCurrentTab(resolveAuthorizedAppView(currentUser, requested, authorizedLocationId));
@@ -92,7 +98,9 @@ export function MainRouter() {
   const renderContent = () => {
     switch (effectiveTab) {
       case 'today':
-        return <TodayView onNavigate={selectAuthorizedTab} />;
+        return hasBookingWorkspace
+          ? <TodayView onNavigate={selectAuthorizedTab} />
+          : <OperationalTodayView onNavigate={selectAuthorizedTab} />;
       case 'locations':
         return <LocationsView onOpenWorkspace={handleOpenWorkspace} />;
       case 'spaces':
@@ -122,9 +130,11 @@ export function MainRouter() {
       case 'loc_activity':
         return <ActivityView />;
       case 'loc_overview':
-        return <LocationOverview onNavigate={selectAuthorizedTab} />;
+        return hasBookingWorkspace
+          ? <LocationOverview onNavigate={selectAuthorizedTab} />
+          : <OperationalTodayView onNavigate={selectAuthorizedTab} />;
       default:
-        return <TodayView onNavigate={selectAuthorizedTab} />;
+        return <OperationalTodayView onNavigate={selectAuthorizedTab} />;
     }
   };
 
