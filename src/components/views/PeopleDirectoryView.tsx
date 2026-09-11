@@ -16,11 +16,11 @@ export const PeopleDirectoryView: React.FC = () => {
   const scopedPeople = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return people.filter((person) => {
-      if (currentLocationId && !person.assignedLocationIds.includes(currentLocationId)) return false;
+      if (currentLocationId && !(person.assignedLocationIds ?? []).includes(currentLocationId)) return false;
       if (!query) return true;
-      return [person.name, person.email, person.phone]
-        .filter(Boolean)
-        .some((value) => value.toLowerCase().includes(query));
+      return [person.name, person.email, person.phone].some(
+        (value) => typeof value === 'string' && value.toLowerCase().includes(query)
+      );
     });
   }, [people, currentLocationId, searchQuery]);
 
@@ -48,7 +48,8 @@ export const PeopleDirectoryView: React.FC = () => {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {scopedPeople.map((person) => {
-          const assignedLocations = locations.filter((location) => person.assignedLocationIds.includes(location.id));
+          const assignedLocationIds = person.assignedLocationIds ?? [];
+          const assignedLocations = locations.filter((location) => assignedLocationIds.includes(location.id));
           return (
             <article key={person.id} className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
               <div className="flex min-w-0 items-center gap-3">
