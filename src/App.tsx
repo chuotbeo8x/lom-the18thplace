@@ -12,9 +12,15 @@ import { MaintenanceView } from './components/views/MaintenanceView';
 import { AssetsView } from './components/views/AssetsView';
 import { InventoryView } from './components/views/InventoryView';
 import { PeopleView } from './components/views/PeopleView';
+import { PeopleDirectoryView } from './components/views/PeopleDirectoryView';
 import { ActivityView } from './components/views/ActivityView';
 import { LocationOverview } from './components/views/LocationOverview';
 import { getLocationPresentationScope } from './services/locationPresentationScope';
+import {
+  AppViewId,
+  canManagePeopleAccess,
+  resolveAuthorizedAppView,
+} from './services/permissionService';
 import { signOutSupabase } from './services/supabaseAuthService';
 import { useMutation } from './hooks/useMutation';
 
@@ -42,8 +48,8 @@ function NoLocationAccess() {
   );
 }
 
-function MainRouter() {
-  const [currentTab, setCurrentTab] = useState<string>('today');
+export function MainRouter() {
+  const [currentTab, setCurrentTab] = useState<AppViewId>('today');
   const { setCurrentLocationId, currentLocationId, currentUser, locations } = useApp();
 
   // `locations` is already the backend/RLS-authorized snapshot. Keep the provider
@@ -53,15 +59,37 @@ function MainRouter() {
     return <NoLocationAccess />;
   }
 
+  // Fail closed synchronously if a stale selected Location survives for one render
+  // while the provider is processing an authorization refresh. This prevents old
+  // Location tabs/content from flashing before provider state finishes converging.
+  const authorizedLocationId = currentLocationId && locations.some((location) => location.id === currentLocationId)
+    ? currentLocationId
+    : null;
+  const effectiveTab = resolveAuthorizedAppView(currentUser, currentTab, authorizedLocationId);
+
+  React.useEffect(() => {
+    if (currentLocationId && !authorizedLocationId) {
+      setCurrentLocationId(null);
+    }
+    if (currentTab !== effectiveTab) {
+      setCurrentTab(effectiveTab);
+    }
+  }, [authorizedLocationId, currentLocationId, currentTab, effectiveTab, setCurrentLocationId]);
+
+  const selectAuthorizedTab = (requested: string) => {
+    setCurrentTab(resolveAuthorizedAppView(currentUser, requested, authorizedLocationId));
+  };
+
   const handleOpenWorkspace = (locId: string) => {
+    if (!locations.some((location) => location.id === locId)) return;
     setCurrentLocationId(locId);
     setCurrentTab('loc_overview');
   };
 
   const renderContent = () => {
-    switch (currentTab) {
+    switch (effectiveTab) {
       case 'today':
-        return <TodayView onNavigate={(tab) => setCurrentTab(tab)} />;
+        return <TodayView onNavigate={selectAuthorizedTab} />;
       case 'locations':
         return <LocationsView onOpenWorkspace={handleOpenWorkspace} />;
       case 'spaces':
@@ -86,20 +114,20 @@ function MainRouter() {
         return <InventoryView />;
       case 'people':
       case 'loc_people':
-        return <PeopleView />;
+        return canManagePeopleAccess(currentUser) ? <PeopleView /> : <PeopleDirectoryView />;
       case 'activity':
       case 'loc_activity':
         return <ActivityView />;
       case 'loc_overview':
-        return <LocationOverview onNavigate={(tab) => setCurrentTab(tab)} />;
+        return <LocationOverview onNavigate={selectAuthorizedTab} />;
       default:
-        return <TodayView onNavigate={(tab) => setCurrentTab(tab)} />;
+        return <TodayView onNavigate={selectAuthorizedTab} />;
     }
   };
 
   return (
-    <AppShell currentTab={currentTab} onSelectTab={(tab) => setCurrentTab(tab)}>
-      <React.Fragment key={currentLocationId ?? 'all'}>{renderContent()}</React.Fragment>
+    <AppShell currentTab={effectiveTab} onSelectTab={selectAuthorizedTab}>
+      <React.Fragment key={authorizedLocationId ?? 'all'}>{renderContent()}</React.Fragment>
     </AppShell>
   );
 }
