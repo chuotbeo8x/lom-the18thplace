@@ -4,6 +4,7 @@ import { describe, expect, it, vi as mock } from 'vitest';
 import { AppContext, type AppContextType } from '../context/AppContext';
 import { OperationalTodayView } from '../components/views/OperationalTodayView';
 import { OperationalSpacesView } from '../components/views/OperationalSpacesView';
+import { vi } from '../locales/vi';
 import type { Person, PersonRole } from '../types';
 
 function person(role: PersonRole): Person {
@@ -89,13 +90,13 @@ describe('Authorization Phase 4 restricted operational views', () => {
     );
 
     const buttons = buttonTexts(tree).join(' | ');
-    expect(buttons).toContain('Kho');
-    expect(buttons).toContain('Nhân sự');
-    expect(buttons).not.toContain('Đặt phòng');
-    expect(buttons).not.toContain('Lịch');
-    expect(buttons).not.toContain('Nhiệm vụ');
-    expect(buttons).not.toContain('Bảo trì');
-    expect(buttons).not.toContain('Tài sản');
+    expect(buttons).toContain(vi.nav.inventory);
+    expect(buttons).toContain(vi.nav.people);
+    expect(buttons).not.toContain(vi.nav.bookings);
+    expect(buttons).not.toContain(vi.nav.calendar);
+    expect(buttons).not.toContain(vi.nav.tasks);
+    expect(buttons).not.toContain(vi.nav.maintenance);
+    expect(buttons).not.toContain(vi.nav.assets);
     expect(textOf(tree.root)).not.toContain('Tài chính');
 
     await act(async () => tree.unmount());
