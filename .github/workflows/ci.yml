@@ -44,6 +44,24 @@ jobs:
         with:
           node-version: '24'
 
+      # Temporary independent-review tooling; removed after retrieving the CLI-generated file.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.117.0
+
+      - name: Generate independent review migration file
+        shell: pwsh
+        run: |
+          supabase --version
+          supabase migration new --help
+          supabase migration new authorization_independent_final_review
+          if ($LASTEXITCODE -ne 0) { throw 'Migration file generation failed' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-review-migration
+          path: supabase/migrations/*_authorization_independent_final_review.sql
+
       - name: Native PostgreSQL concurrency
         timeout-minutes: 8
         shell: pwsh
