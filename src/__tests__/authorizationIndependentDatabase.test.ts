@@ -47,7 +47,7 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec('begin'); await asUser(1); });
-afterEach(async () => { await db.exec('reset role; rollback'); });
+afterEach(async () => { await db.exec('rollback; reset role'); });
 
 describe('Independent authorization review: Booking identity through generated Tasks', () => {
   it.each([
