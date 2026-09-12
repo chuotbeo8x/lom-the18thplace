@@ -57,7 +57,7 @@ function NoLocationAccess() {
 
 export function MainRouter() {
   const [currentTab, setCurrentTab] = useState<AppViewId>('today');
-  const { setCurrentLocationId, currentLocationId, currentUser, locations } = useApp();
+  const { setCurrentLocationId, currentLocationId, currentUser, organization, locations } = useApp();
 
   const locationPresentationScope = getLocationPresentationScope(currentUser, locations);
 
@@ -74,6 +74,19 @@ export function MainRouter() {
     (location) => canManageStockLocationsAtLocation(currentUser, location.id)
   );
   const hasBookingWorkspace = canAccessAppView(currentUser, 'bookings');
+
+  // A Realtime bootstrap can change authority while the same view stays mounted.
+  // Discard entity/editor state from the previous authority, including in the
+  // global workspace. Stable sets preserve unsaved work on ordinary refreshes.
+  const authorizationScopeKey = JSON.stringify([
+    organization.id,
+    currentUser.id,
+    currentUser.status,
+    [...currentUser.roles].sort(),
+    [...(currentUser.assignedLocationIds ?? [])].sort(),
+    locations.map((location) => location.id).sort(),
+    authorizedLocationId,
+  ]);
 
   React.useEffect(() => {
     if (currentLocationId && !authorizedLocationId) {
@@ -146,7 +159,7 @@ export function MainRouter() {
 
   return (
     <AppShell currentTab={effectiveTab} onSelectTab={selectAuthorizedTab}>
-      <React.Fragment key={authorizedLocationId ?? 'all'}>{renderContent()}</React.Fragment>
+      <React.Fragment key={authorizationScopeKey}>{renderContent()}</React.Fragment>
     </AppShell>
   );
 }
