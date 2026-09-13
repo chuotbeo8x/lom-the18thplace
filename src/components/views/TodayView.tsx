@@ -116,6 +116,16 @@ export const TodayView: React.FC<{
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
+      {checkInError && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {checkInError}
+        </p>
+      )}
+      {checkInWarning && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          {checkInWarning}
+        </p>
+      )}
       {/* Top Banner / Header */}
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-6">
         <div className="min-w-0">
@@ -251,6 +261,7 @@ export const TodayView: React.FC<{
                     const assignedSpaces = scopeSpaces.filter((s) => bk.spaceIds.includes(s.id));
                     const isDirty = assignedSpaces.some((s) => s.housekeepingStatus === 'dirty');
                     const loc = locations.find((l) => l.id === bk.locationId);
+                    const canRequestCheckIn = bk.bookingStatus === 'confirmed';
 
                     return (
                       <div
@@ -277,10 +288,11 @@ export const TodayView: React.FC<{
                           </p>
                         </div>
                         <button
-                          disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleCheckInSubmit(bk)}
-                          className="min-h-11 w-full shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 min-[430px]:w-auto"
+                          disabled={mutationPending || !canRequestCheckIn || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)}
+                          onClick={() => handleCheckInSubmit(bk)}
+                          className="min-h-11 w-full shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 min-[430px]:w-auto"
                         >
-                          {vi.today.checkInAction}
+                          {canRequestCheckIn ? vi.today.checkInAction : 'Cần xác nhận'}
                         </button>
                       </div>
                     );
