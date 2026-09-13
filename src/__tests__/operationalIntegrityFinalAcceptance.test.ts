@@ -47,21 +47,6 @@ const taskFor = async (bookingId: string, systemKey: string) => (await rows(`
   where booking_id='${bookingId}' and system_key='${systemKey}'
 `))[0] as { id: string; status: string };
 
-const prepareCheckout = async (bookingId: string) => {
-  await setStatus(bookingId, 'confirmed');
-  const preparation = await taskFor(bookingId, 'booking_pre_arrival');
-  await db.exec(`select public.complete_task_with_operations('${preparation.id}','Prepared')`);
-  await setStatus(bookingId, 'checked_in');
-  await setStatus(bookingId, 'checked_out');
-};
-
-const createHousekeepingTask = async (space: number) => (await rows(`
-  select public.create_task_with_checklist(
-    ${q(21)},p_space_id=>${q(space)},p_title=>'Standalone housekeeping',
-    p_type=>'housekeeping',p_assigned_to_person_id=>${q(63)},p_status=>'todo'
-  ) id
-`))[0].id as string;
-
 beforeAll(async () => {
   db = new PGlite({ extensions: { btree_gist } });
   await db.exec(`
@@ -197,13 +182,23 @@ describe('Operational Integrity final acceptance: joined guest lifecycle', () =>
     expect((await rows(`select count(*)::int n from space_reservations where reservation_kind='maintenance' and active`))[0].n).toBe(0);
   });
 
-  it.each(['cancelled','no_show'])('converges %s without checkout and keeps any critical incident blocking the released dates', async (status) => {
-    const bookingId=await createBooking(); await setStatus(bookingId,'confirmed');
+  it.each([['confirmed','cancelled'],['confirmed','no_show'],['pending','no_show']])('converges %s -> %s without checkout and keeps any critical incident blocking the released dates', async (initial, status) => {
+    const bookingId=await createBooking(); if(initial==='confirmed')await setStatus(bookingId,'confirmed');
     const issueId=await createCriticalIssue(); await setStatus(bookingId,status);
     expect((await rows(`select count(*)::int n from tasks where booking_id='${bookingId}' and status='cancelled'`))[0].n).toBe(2);
     expect((await rows(`select housekeeping_status,occupancy_status from spaces where id=${q(31)}`))[0]).toEqual({housekeeping_status:'clean',occupancy_status:'vacant'});
     await expectSqlReject(`select public.create_booking_with_spaces(${q(21)},array[${q(31)}::uuid],'New',now(),now()+interval '1 hour')`,/critical maintenance/i);
     await resolveAssignedIssue(issueId);
+  });
+
+  it('keeps new maintenance internals uncallable by client roles and preserves exposed-table RLS', async () => {
+    for(const role of ['anon','authenticated']) {
+      for(const signature of ['private.reserve_critical_maintenance_gaps(uuid,uuid)','private.guard_critical_maintenance_booking_reservation()']) {
+        expect((await rows(`select has_function_privilege('${role}','${signature}','EXECUTE') allowed`))[0].allowed).toBe(false);
+      }
+    }
+    expect((await rows(`select count(*)::int n from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind='r' and not c.relrowsecurity`))[0].n).toBe(0);
   });
 
   it.each(['location','role','membership'])('rejects an assigned worker after %s revocation with no partial completion', async (kind) => {
