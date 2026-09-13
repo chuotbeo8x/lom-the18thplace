@@ -53,6 +53,43 @@ try {
  assert.equal((await admin.query('select count(*)::int n from space_reservations')).rows[0].n,1);
  assert.equal((await admin.query('select count(*)::int n from tasks')).rows[0].n,2);
  console.log('VERIFIED_NATIVE_BOOKING',{winner:pa,loser:pb,blocked, ...bookingResult,bookings:1,reservations:1,tasks:2});
+ // Final acceptance: concurrent preparation completion must produce one effect.
+ const bookingId=(await admin.query('select id from bookings')).rows[0].id;
+ const prepId=(await admin.query("select id from tasks where system_key='booking_pre_arrival'")).rows[0].id;
+ await auth(a); await a.query('select public.set_booking_status($1,\'confirmed\')',[bookingId]); await a.query('commit');
+ const requireBlocked=async(waiter,holder)=>{
+   for(let i=0;i<50;i++) {
+     if((await admin.query('select $1::int=any(pg_blocking_pids($2)) blocked',[holder,waiter])).rows[0].blocked)return;
+     await new Promise(r=>setTimeout(r,100));
+   }
+   assert.fail('Expected native transaction lock contention');
+ };
+ await auth(a); await auth(b);
+ await a.query('select public.complete_task_with_operations($1,\'Prepared\')',[prepId]);
+ const repeatedCompletion=b.query('select public.complete_task_with_operations($1,\'Retry\')',[prepId]);
+ await requireBlocked(pb,pa); await a.query('commit'); await repeatedCompletion; await b.query('commit');
+ assert.equal((await admin.query("select count(*)::int n from activity_logs where entity_id=$1 and action='TASK_COMPLETED'",[prepId])).rows[0].n,1);
+ console.log('VERIFIED_NATIVE_TASK_IDEMPOTENCY',{taskId:prepId,concurrentCalls:2,completionEffects:1});
+
+ // Booking wins the Space lock; a later critical report still records the real issue.
+ await auth(a); await auth(b);
+ const duringIncidentBooking=(await a.query(`select public.create_booking_with_spaces(${q(21)},array[${q(32)}::uuid],'Incident Booking',now()-interval '1 hour',now()+interval '1 day') id`)).rows[0].id;
+ const incidentWaiting=b.query(`select public.create_maintenance_issue(${q(21)},${q(32)},null,'Native reporter',null,'critical','Critical issue during reservation') id`);
+ await requireBlocked(pb,pa); await a.query('commit'); const incidentId=(await incidentWaiting).rows[0].id; await b.query('commit');
+ assert.equal((await admin.query('select count(*)::int n from space_reservations where booking_id=$1 and active',[duringIncidentBooking])).rows[0].n,1);
+ assert.equal((await admin.query('select count(*)::int n from tasks where maintenance_issue_id=$1',[incidentId])).rows[0].n,1);
+ assert.equal((await admin.query("select count(*)::int n from space_reservations a join space_reservations b on a.id<b.id and a.space_id=b.space_id and a.active and b.active and a.during&&b.during")).rows[0].n,0);
+ console.log('VERIFIED_NATIVE_BOOKING_THEN_INCIDENT',{bookingId:duringIncidentBooking,incidentId,bookingReservations:1,repairTasks:1,overlappingActiveReservations:0});
+
+ // Critical report wins; a waiting new Booking must fail with no partial rows.
+ await auth(a); await auth(b);
+ await a.query(`select public.create_maintenance_issue(${q(22)},${q(33)},null,'Native reporter',null,'critical','Critical issue before booking')`);
+ const blockedBooking=b.query(`select public.create_booking_with_spaces(${q(22)},array[${q(33)}::uuid],'Critical Block Loser',now(),now()+interval '1 day')`).then(()=>({committed:true}),e=>({committed:false,code:e.code}));
+ await requireBlocked(pb,pa); await a.query('commit'); const incidentLoser=await blockedBooking; await b.query('rollback');
+ assert.deepEqual(incidentLoser,{committed:false,code:'23P01'});
+ assert.equal((await admin.query("select count(*)::int n from bookings where customer_name='Critical Block Loser'")).rows[0].n,0);
+ assert.equal((await admin.query(`select count(*)::int n from tasks where location_id=${q(22)} and booking_id is not null`)).rows[0].n,0);
+ console.log('VERIFIED_NATIVE_INCIDENT_THEN_BOOKING',{...incidentLoser,partialBookings:0,partialGeneratedTasks:0});
  await auth(a); await move(a,'stock_in',null,81,100,'baseline A'); await move(a,'stock_in',null,82,100,'baseline B'); await a.query('commit');
  await auth(a); await auth(b);
  await Promise.all([move(a,'stock_out',81,null,1,'deadlock A debit'),move(b,'stock_out',82,null,1,'deadlock B debit')]);

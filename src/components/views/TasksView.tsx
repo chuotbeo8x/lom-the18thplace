@@ -25,7 +25,7 @@ import {
   CheckCircle2,
   Layers,
 } from 'lucide-react';
-import { TaskPriority, TaskStatus, TaskType } from '../../types';
+import { Task, TaskPriority, TaskStatus, TaskType } from '../../types';
 
 export const TasksView: React.FC = () => {
   const { organization, currentUser,
@@ -36,6 +36,7 @@ export const TasksView: React.FC = () => {
     people,
     currentLocationId,
     addTask,
+    updateTask,
     toggleChecklistItem,
     completeTask,
   } = useApp();
@@ -152,6 +153,32 @@ export const TasksView: React.FC = () => {
 
   const fieldClass = 'min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500';
 
+  const renderTaskAssignee = (task: Task) => {
+    const assignee = people.find((person) => person.id === task.assignedTo);
+    const generatedBookingWork = task.systemKey === 'booking_pre_arrival' || task.systemKey === 'booking_post_checkout';
+    if (!generatedBookingWork || ['completed', 'cancelled'].includes(task.status) || !canAssignTaskAtLocation(currentUser, task.locationId)) {
+      return <span className="min-w-0 break-words">{assignee?.name || 'Chưa gán'}</span>;
+    }
+    const candidates = people.filter((person) => person.status === 'active' && canWorkOnTask(person, { ...task, assignedTo: person.id }));
+    return (
+      <select aria-label={`Phân công: ${task.title}`} value={task.assignedTo || ''} disabled={mutationPending}
+        className="min-h-11 w-full min-w-0 max-w-48 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700"
+        onChange={(event) => runMutation(async () => {
+          const current = tasks.find((candidate) => candidate.id === task.id);
+          if (!current || ['completed', 'cancelled'].includes(current.status) || !canAssignTaskAtLocation(currentUser, current.locationId)) {
+            throw new Error('Công việc không còn khả dụng để phân công.');
+          }
+          const assignedTo = event.target.value || undefined;
+          if (assignedTo && !candidates.some((person) => person.id === assignedTo)) throw new Error('Người phụ trách không còn khả dụng.');
+          await updateTask({ ...current, assignedTo });
+        })}>
+        <option value="">Chưa phân công</option>
+        {task.assignedTo && !candidates.some((person) => person.id === task.assignedTo) && <option value={task.assignedTo}>Người phụ trách không còn khả dụng</option>}
+        {candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+      </select>
+    );
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
@@ -228,7 +255,7 @@ export const TasksView: React.FC = () => {
                           </div>
                         )}
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400">
-                          <div className="flex min-w-0 items-center gap-1">{assignee?.avatar ? <img src={assignee.avatar} className="w-4 h-4 rounded-full object-cover shrink-0" /> : <User className="w-3 h-3 text-slate-400 shrink-0" />}<span className="min-w-0 break-words">{assignee?.name || 'Chưa gán'}</span></div>
+                          <div className="flex min-w-0 items-center gap-1">{assignee?.avatar ? <img src={assignee.avatar} className="w-4 h-4 rounded-full object-cover shrink-0" /> : <User className="w-3 h-3 text-slate-400 shrink-0" />}{renderTaskAssignee(task)}</div>
                           {task.status !== 'completed' && canWork ? (
                             <button type="button" disabled={mutationPending || !canCompleteTask(task, bookings)} onClick={() => setCompletingTask(task)} className="min-h-10 shrink-0 rounded-md px-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">{vi.tasks.complete}</button>
                           ) : task.status === 'completed' ? (
@@ -252,13 +279,12 @@ export const TasksView: React.FC = () => {
               <thead><tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px]"><th className="py-3 px-4">{vi.tasks.modal.taskTitle}</th><th className="py-3 px-4">{vi.tasks.modal.taskType}</th><th className="py-3 px-4">{vi.tasks.modal.priority}</th><th className="py-3 px-4">Trạng thái</th><th className="py-3 px-4">{vi.tasks.modal.assignee}</th><th className="py-3 px-4">{vi.tasks.modal.dueDate}</th><th className="py-3 px-4 text-right">Thao tác</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredTasks.map((t) => {
-                  const assignee = people.find((p) => p.id === t.assignedTo);
                   const location = locations.find((loc) => loc.id === t.locationId);
                   const canWork = canWorkOnTask(currentUser, t);
                   return (
                     <tr key={t.id} className="hover:bg-slate-50">
                       <td className="py-3 px-4 max-w-80"><div className="font-semibold text-slate-900 break-words">{t.title}</div><div className="text-[11px] text-slate-400 line-clamp-2 break-words">{t.description}</div></td>
-                      <td className="py-3 px-4 uppercase text-[10px] font-bold text-slate-500">{t.type}</td><td className="py-3 px-4"><Badge status={t.priority} size="sm" /></td><td className="py-3 px-4"><Badge status={t.status} size="sm" /></td><td className="py-3 px-4 max-w-48 break-words">{assignee?.name || 'Chưa gán'}</td><td className="py-3 px-4 whitespace-nowrap">{formatOperationalDate(t.dueAt, location?.timezone)}</td>
+                      <td className="py-3 px-4 uppercase text-[10px] font-bold text-slate-500">{t.type}</td><td className="py-3 px-4"><Badge status={t.priority} size="sm" /></td><td className="py-3 px-4"><Badge status={t.status} size="sm" /></td><td className="py-3 px-4 max-w-48 break-words">{renderTaskAssignee(t)}</td><td className="py-3 px-4 whitespace-nowrap">{formatOperationalDate(t.dueAt, location?.timezone)}</td>
                       <td className="py-3 px-4 text-right">{t.status !== 'completed' && canWork && <button type="button" disabled={mutationPending || !canCompleteTask(t, bookings)} onClick={() => setCompletingTask(t)} className="min-h-10 whitespace-nowrap rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700">{vi.tasks.complete}</button>}</td>
                     </tr>
                   );
