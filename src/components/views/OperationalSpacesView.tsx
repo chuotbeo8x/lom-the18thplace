@@ -5,6 +5,7 @@ import { useMutation } from '../../hooks/useMutation';
 import { Badge } from '../common/Badge';
 import { getLocalizedStatus, vi } from '../../locales/vi';
 import { canSetSpaceHousekeepingStatus } from '../../services/permissionService';
+import { getPendingBookingTurnoverForSpace } from '../../services/bookingTurnoverPresentation';
 import type { SpaceHousekeepingStatus } from '../../types';
 
 /**
@@ -14,7 +15,7 @@ import type { SpaceHousekeepingStatus } from '../../types';
  * status remains manager-owned.
  */
 export const OperationalSpacesView: React.FC = () => {
-  const { currentUser, spaces, locations, currentLocationId, updateSpaceStatuses } = useApp();
+  const { currentUser, spaces, bookings, tasks, locations, currentLocationId, updateSpaceStatuses } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
   const [searchQuery, setSearchQuery] = React.useState('');
 
@@ -60,6 +61,7 @@ export const OperationalSpacesView: React.FC = () => {
         {filteredSpaces.map((space) => {
           const location = locations.find((candidate) => candidate.id === space.locationId);
           const mayUpdateHousekeeping = canSetSpaceHousekeepingStatus(currentUser, space.locationId);
+          const pendingTurnover = getPendingBookingTurnoverForSpace(space.id, bookings, tasks);
           return (
             <article key={space.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
               <div className="relative h-32 bg-slate-100">
@@ -83,6 +85,12 @@ export const OperationalSpacesView: React.FC = () => {
                   <Badge status={space.housekeepingStatus} label={`Vệ sinh: ${getLocalizedStatus(space.housekeepingStatus)}`} size="sm" />
                 </div>
 
+                {pendingTurnover && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+                    Phòng đang chờ hoàn tất công việc vệ sinh sau checkout. Hãy hoàn thành nhiệm vụ turnover để chuyển phòng sang sạch.
+                  </p>
+                )}
+
                 {mayUpdateHousekeeping && (
                   <div className="border-t border-slate-100 pt-3">
                     <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
@@ -94,7 +102,7 @@ export const OperationalSpacesView: React.FC = () => {
                       onChange={(event) => void updateHousekeeping(space.id, event.target.value as SpaceHousekeepingStatus)}
                       className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-60 sm:text-xs"
                     >
-                      <option value="clean">Đã dọn dẹp (Sẵn sàng)</option>
+                      <option value="clean" disabled={Boolean(pendingTurnover)}>Đã dọn dẹp (Sẵn sàng)</option>
                       <option value="dirty">Chưa dọn dẹp (Cần vệ sinh)</option>
                       <option value="inspecting">Đang kiểm tra chất lượng</option>
                     </select>
