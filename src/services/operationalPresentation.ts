@@ -192,7 +192,7 @@ export function bookingCoversCalendarDate(
   calendarDate: string,
   timeZone?: string
 ): boolean {
-  if (booking.bookingStatus === 'cancelled') return false;
+  if (booking.bookingStatus === 'cancelled' || booking.bookingStatus === 'no_show') return false;
   const start = zonedParts(booking.startDateTime, timeZone);
   const end = zonedParts(booking.endDateTime, timeZone);
   if (!start || !end) return false;
