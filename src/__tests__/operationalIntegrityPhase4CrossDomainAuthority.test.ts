@@ -127,6 +127,7 @@ describe('Operational Integrity Phase 4 - cross-domain lifecycle authority', () 
     await db.exec(`select public.set_space_operational_status(${q(32)},'unavailable')`);
     const issueId = await createCriticalIssue(32);
 
+    expect((await rows(`select space_block_restore_active from public.maintenance_issues where id='${issueId}'`))[0].space_block_restore_active).toBe(false);
     expect((await rows(`select operational_status from public.spaces where id=${q(32)}`))[0].operational_status).toBe('unavailable');
     await resolveAssignedIssue(issueId);
 
@@ -134,8 +135,19 @@ describe('Operational Integrity Phase 4 - cross-domain lifecycle authority', () 
     expect((await rows(`select operational_status from public.spaces where id=${q(32)}`))[0].operational_status).toBe('unavailable');
   });
 
-  it('3. normal active Space still follows the critical Maintenance block lifecycle', async () => {
+  it('3. critical Maintenance preserves a standalone maintenance Space through resolution', async () => {
+    await db.exec(`select public.set_space_operational_status(${q(32)},'maintenance')`);
+    const issueId = await createCriticalIssue(32);
+
+    expect((await rows(`select space_block_restore_active from public.maintenance_issues where id='${issueId}'`))[0].space_block_restore_active).toBe(false);
+    await resolveAssignedIssue(issueId);
+
+    expect((await rows(`select operational_status from public.spaces where id=${q(32)}`))[0].operational_status).toBe('maintenance');
+  });
+
+  it('4. active Space restored to active only when critical Maintenance applied the maintenance projection', async () => {
     const issueId = await createCriticalIssue(31);
+    expect((await rows(`select space_block_restore_active from public.maintenance_issues where id='${issueId}'`))[0].space_block_restore_active).toBe(true);
     expect((await rows(`select operational_status from public.spaces where id=${q(31)}`))[0].operational_status).toBe('maintenance');
 
     await resolveAssignedIssue(issueId);
@@ -144,7 +156,7 @@ describe('Operational Integrity Phase 4 - cross-domain lifecycle authority', () 
     expect((await rows(`select operational_status from public.spaces where id=${q(31)}`))[0].operational_status).toBe('active');
   });
 
-  it('4. standalone housekeeping Task may complete but cannot clean a Booking-governed turnover Space', async () => {
+  it('5. standalone housekeeping Task may complete but cannot clean a Booking-governed turnover Space', async () => {
     const bookingId = await createBooking();
     await prepareCheckout(bookingId);
     const standaloneTask = await createHousekeepingTask(31);
@@ -158,7 +170,7 @@ describe('Operational Integrity Phase 4 - cross-domain lifecycle authority', () 
     expect((await rows(`select status from public.tasks where id='${turnover.id}'`))[0].status).toBe('todo');
   });
 
-  it('5. unrelated standalone housekeeping Task still cleans an ungoverned Space', async () => {
+  it('6. unrelated standalone housekeeping Task still cleans an ungoverned Space', async () => {
     await asUser(3);
     await db.exec(`select public.set_space_housekeeping_status(${q(33)},'dirty')`);
     await asUser(1);
@@ -171,7 +183,7 @@ describe('Operational Integrity Phase 4 - cross-domain lifecycle authority', () 
     expect((await rows(`select housekeeping_status from public.spaces where id=${q(33)}`))[0].housekeeping_status).toBe('clean');
   });
 
-  it('6. canonical Booking turnover Task still cleans every governed Space', async () => {
+  it('7. canonical Booking turnover Task still cleans every governed Space', async () => {
     const bookingId = await createBooking([31, 32]);
     await prepareCheckout(bookingId);
     const turnover = await taskFor(bookingId, 'booking_post_checkout');
@@ -182,7 +194,7 @@ describe('Operational Integrity Phase 4 - cross-domain lifecycle authority', () 
     expect((await rows(`select status from public.tasks where id='${turnover.id}'`))[0].status).toBe('completed');
   });
 
-  it('7. Maintenance role cannot manufacture Booking occupancy or lifecycle state', async () => {
+  it('8. Maintenance role cannot manufacture Booking occupancy or lifecycle state', async () => {
     const bookingId = await createBooking();
     await setStatus(bookingId, 'confirmed');
     const preparation = await taskFor(bookingId, 'booking_pre_arrival');
@@ -194,9 +206,10 @@ describe('Operational Integrity Phase 4 - cross-domain lifecycle authority', () 
     await expectSqlReject(`select public.set_booking_status('${bookingId}','checked_out')`, /not authorized/i);
   });
 
-  it('8. standalone manager Space operations remain available without a Maintenance block', async () => {
+  it('9. standalone manager Space operations remain available without a Maintenance block', async () => {
     await asUser(2);
     await db.exec(`select public.set_space_operational_status(${q(33)},'unavailable')`);
+    await db.exec(`select public.set_space_operational_status(${q(33)},'maintenance')`);
     await db.exec(`select public.set_space_operational_status(${q(33)},'active')`);
     expect((await rows(`select operational_status from public.spaces where id=${q(33)}`))[0].operational_status).toBe('active');
   });
