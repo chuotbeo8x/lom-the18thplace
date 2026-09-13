@@ -15,6 +15,11 @@ const asUser = async (n: number) => db.exec(`reset role; set request.jwt.claim.s
 const booking = async (space = 31, start = '2030-01-01', end = '2030-01-02') =>
   (await rows(`select public.create_booking_with_spaces(${q(21)},array[${q(space)}::uuid],'Guest','${start}','${end}') as id`))[0].id;
 const status = (b: string, s: string) => db.exec(`select public.set_booking_status('${b}','${s}')`);
+const prepareCheckIn = async (b: string) => {
+  await status(b, 'confirmed');
+  const task = (await rows(`select id from public.tasks where booking_id='${b}' and system_key='booking_pre_arrival'`))[0].id;
+  await db.exec(`select public.complete_task_with_operations('${task}')`);
+};
 const issue = async () => (await rows(`select public.create_maintenance_issue(${q(21)},${q(31)},null,'Reporter',null,'critical','Broken',array[]::text[]) as id`))[0].id;
 const resolveIssue = async (issueId: string) => {
   await db.exec(`select public.set_maintenance_issue_status('${issueId}','triaged')`);
@@ -134,7 +139,7 @@ describe('Post-merge database integrity', () => {
     await expect(db.exec(`update public.space_reservations set active=false`)).rejects.toThrow();
   });
   it('keeps checkout idempotent after housekeeping', async () => {
-    const b=await booking(); await status(b,'confirmed'); await status(b,'checked_in'); await status(b,'checked_out');
+    const b=await booking(); await prepareCheckIn(b); await status(b,'checked_in'); await status(b,'checked_out');
     const t=(await rows(`select id from public.tasks where booking_id='${b}' and system_key='booking_post_checkout'`))[0].id;
     await db.exec(`select public.complete_task_with_operations('${t}')`);
     await status(b,'checked_out');
@@ -143,7 +148,7 @@ describe('Post-merge database integrity', () => {
   });
   it('cleans all spaces of a multi-space checkout task', async () => {
     const b=(await rows(`select public.create_booking_with_spaces(${q(21)},array[${q(31)}::uuid,${q(32)}::uuid],'Guest','2030-01-01','2030-01-02') id`))[0].id;
-    await status(b,'confirmed'); await status(b,'checked_in'); await status(b,'checked_out');
+    await prepareCheckIn(b); await status(b,'checked_in'); await status(b,'checked_out');
     const t=(await rows(`select id from public.tasks where booking_id='${b}' and system_key='booking_post_checkout'`))[0].id;
     await db.exec(`select public.complete_task_with_operations('${t}')`);
     expect((await rows(`select count(*)::int n from public.spaces where location_id=${q(21)} and housekeeping_status='dirty'`))[0].n).toBe(0);
@@ -223,11 +228,11 @@ describe('Post-merge database integrity', () => {
     await expect(db.exec(`select public.update_task_core('${t}',p_title=>'Reopened')`)).rejects.toThrow(/terminal/);
   });
   it('enforces check-in readiness in the database', async () => {
-    const b=await booking();await status(b,'confirmed');await db.exec(`select public.set_space_operational_status(${q(31)},'unavailable')`);
-    await expect(status(b,'checked_in')).rejects.toThrow(/ready/);
+    const b=await booking();await prepareCheckIn(b);await db.exec(`select public.set_space_operational_status(${q(31)},'unavailable')`);
+    await expect(status(b,'checked_in')).rejects.toThrow(/not operationally active/);
   });
   it('prevents space reassignment after check-in', async () => {
-    const b=await booking();await status(b,'confirmed');await status(b,'checked_in');
+    const b=await booking();await prepareCheckIn(b);await status(b,'checked_in');
     await expect(db.exec(`select public.update_booking_with_spaces('${b}',array[${q(32)}::uuid],'Guest','2030-01-01','2030-01-02','overnight',1,p_booking_status=>'checked_in')`)).rejects.toThrow(/reassign/);
   });
   it('rejects pre-checkout housekeeping completion', async () => {
