@@ -179,6 +179,7 @@ describe('Operational Integrity Phase 3 - cancellation and no-show convergence',
     await asUser(2);
 
     await expectSqlReject(`select public.set_booking_status('${bookingId}','cancelled')`, /not authorized/i);
+    await asUser(1);
     expect((await rows(`select booking_status from public.bookings where id='${bookingId}'`))[0].booking_status).toBe('pending');
   });
 
