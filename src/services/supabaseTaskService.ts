@@ -21,20 +21,20 @@ export async function completeTaskWithOperations(
   }
 }
 
-function isCheckedOutBookingTask(task: Task, bookings: Booking[]): boolean {
+function isCheckedOutBookingTask(task: Task, bookings: Booking[] = []): boolean {
   return bookings.some((booking) => booking.id === task.bookingId && booking.bookingStatus === 'checked_out');
 }
 
-export function canWorkTaskChecklist(task: Task, bookings: Booking[]): boolean {
+export function canWorkTaskChecklist(task: Task, bookings: Booking[] = []): boolean {
   if (['completed', 'cancelled'].includes(task.status)) return false;
   if (task.systemKey !== 'booking_post_checkout') return true;
   return task.status !== 'blocked' && isCheckedOutBookingTask(task, bookings);
 }
 
-export function canCompleteTask(task: Task, bookings: Booking[]): boolean {
+export function canCompleteTask(task: Task, bookings: Booking[] = []): boolean {
   if (['completed', 'cancelled'].includes(task.status)) return false;
   if (task.systemKey !== 'booking_post_checkout') return true;
   return task.status !== 'blocked'
     && isCheckedOutBookingTask(task, bookings)
-    && task.checklist.every((item) => item.completed);
+    && (task.checklist ?? []).every((item) => item.completed);
 }
