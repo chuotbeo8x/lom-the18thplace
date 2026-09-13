@@ -10,6 +10,14 @@ const q = (n: number) => `'${id(n)}'`;
 const rows = async (sql: string) => (await db.query<any>(sql)).rows;
 const asUser = async (n: number) => db.exec(`reset role; set request.jwt.claim.sub=${q(n)}; set role authenticated;`);
 const setStatus = (bookingId: string, status: string) => db.exec(`select public.set_booking_status('${bookingId}','${status}')`);
+const expectSqlRejection = async (savepoint: string, operation: () => Promise<unknown>, pattern: RegExp) => {
+  await db.exec(`savepoint ${savepoint}`);
+  try {
+    await expect(operation()).rejects.toThrow(pattern);
+  } finally {
+    await db.exec(`rollback to savepoint ${savepoint}; release savepoint ${savepoint}`);
+  }
+};
 
 const createBooking = async (spaceIds = [31]) => (await rows(`
   select public.create_booking_with_spaces(
@@ -84,7 +92,7 @@ describe('Operational Integrity Phase 1 - authoritative check-in readiness', () 
     await confirmAndPrepare(bookingId);
     await db.exec(`select public.set_space_housekeeping_status(${q(31)},'dirty')`);
 
-    await expect(setStatus(bookingId, 'checked_in')).rejects.toThrow(/housekeeping is dirty/i);
+    await expectSqlRejection('dirty_space', () => setStatus(bookingId, 'checked_in'), /housekeeping is dirty/i);
     expect((await rows(`select booking_status from public.bookings where id='${bookingId}'`))[0].booking_status).toBe('confirmed');
   });
 
@@ -92,7 +100,7 @@ describe('Operational Integrity Phase 1 - authoritative check-in readiness', () 
     const bookingId = await createBooking();
     await setStatus(bookingId, 'confirmed');
 
-    await expect(setStatus(bookingId, 'checked_in')).rejects.toThrow(/pre-arrival preparation task is incomplete/i);
+    await expectSqlRejection('incomplete_prearrival', () => setStatus(bookingId, 'checked_in'), /pre-arrival preparation task is incomplete/i);
   });
 
   it('4. active critical Maintenance state blocks check-in', async () => {
@@ -103,7 +111,7 @@ describe('Operational Integrity Phase 1 - authoritative check-in readiness', () 
       values(${q(21)},${q(31)},'critical','Unsafe electrical fault','in_progress');`);
     await asUser(1);
 
-    await expect(setStatus(bookingId, 'checked_in')).rejects.toThrow(/critical maintenance block/i);
+    await expectSqlRejection('critical_maintenance', () => setStatus(bookingId, 'checked_in'), /critical maintenance block/i);
   });
 
   it('5. occupied Space blocks check-in', async () => {
@@ -112,7 +120,7 @@ describe('Operational Integrity Phase 1 - authoritative check-in readiness', () 
     await db.exec(`reset role; update public.spaces set occupancy_status='occupied' where id=${q(31)}`);
     await asUser(1);
 
-    await expect(setStatus(bookingId, 'checked_in')).rejects.toThrow(/is occupied/i);
+    await expectSqlRejection('occupied_space', () => setStatus(bookingId, 'checked_in'), /is occupied/i);
   });
 
   it('6. one unready Space blocks the whole multi-Space Booking', async () => {
@@ -120,7 +128,7 @@ describe('Operational Integrity Phase 1 - authoritative check-in readiness', () 
     await confirmAndPrepare(bookingId);
     await db.exec(`select public.set_space_housekeeping_status(${q(32)},'dirty')`);
 
-    await expect(setStatus(bookingId, 'checked_in')).rejects.toThrow(/Room 2.*housekeeping is dirty/i);
+    await expectSqlRejection('multi_space_dirty', () => setStatus(bookingId, 'checked_in'), /Room 2.*housekeeping is dirty/i);
     expect((await rows(`select count(*)::int n from public.spaces where occupancy_status='occupied'`))[0].n).toBe(0);
   });
 
@@ -133,7 +141,7 @@ describe('Operational Integrity Phase 1 - authoritative check-in readiness', () 
       values('${taskId}','Verify arrival setup',false,0);`);
     await asUser(1);
 
-    await expect(db.exec(`select public.complete_task_with_operations('${taskId}')`)).rejects.toThrow(/checklist is incomplete/i);
+    await expectSqlRejection('incomplete_checklist', () => db.exec(`select public.complete_task_with_operations('${taskId}')`), /checklist is incomplete/i);
     const itemId = (await rows(`select id from public.task_checklist_items where task_id='${taskId}'`))[0].id;
     await db.exec(`select public.set_task_checklist_item_completed('${itemId}',true)`);
     await db.exec(`select public.complete_task_with_operations('${taskId}')`);
@@ -148,9 +156,9 @@ describe('Operational Integrity Phase 1 - authoritative check-in readiness', () 
     const taskId = await preparationTask(bookingId);
     await asUser(2);
 
-    await expect(db.exec(`select public.complete_task_with_operations('${taskId}')`)).rejects.toThrow(/not authorized/i);
-    await expect(db.exec(`update public.tasks set status='completed' where id='${taskId}'`)).rejects.toThrow(/permission/i);
-    await expect(setStatus(bookingId, 'checked_in')).rejects.toThrow(/pre-arrival preparation task is incomplete/i);
+    await expectSqlRejection('unauthorized_complete', () => db.exec(`select public.complete_task_with_operations('${taskId}')`), /not authorized/i);
+    await expectSqlRejection('unauthorized_direct_task', () => db.exec(`update public.tasks set status='completed' where id='${taskId}'`), /permission/i);
+    await expectSqlRejection('unauthorized_checkin', () => setStatus(bookingId, 'checked_in'), /pre-arrival preparation task is incomplete/i);
   });
 
   it('9. direct canonical table mutation remains closed', async () => {
@@ -158,12 +166,12 @@ describe('Operational Integrity Phase 1 - authoritative check-in readiness', () 
     const taskId = await preparationTask(bookingId);
     await asUser(2);
 
-    await expect(db.exec(`update public.space_reservations set active=false where booking_id='${bookingId}'`)).rejects.toThrow(/permission/i);
-    await expect(db.exec(`update public.tasks set status='completed' where id='${taskId}'`)).rejects.toThrow(/permission/i);
+    await expectSqlRejection('direct_reservation', () => db.exec(`update public.space_reservations set active=false where booking_id='${bookingId}'`), /permission/i);
+    await expectSqlRejection('direct_task', () => db.exec(`update public.tasks set status='completed' where id='${taskId}'`), /permission/i);
   });
 
   it('10. existing reservation collision concurrency invariant is unchanged', async () => {
     await createBooking();
-    await expect(createBooking()).rejects.toThrow(/exclusion/i);
+    await expectSqlRejection('booking_overlap', () => createBooking(), /exclusion/i);
   });
 });
