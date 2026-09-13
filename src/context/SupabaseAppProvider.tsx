@@ -40,7 +40,7 @@ import {
   upsertLocationInventorySetting,
 } from '../services/supabaseOperationalActions';
 import { hasCapabilityWithLocation } from '../services/permissionService';
-import { validateBookingConflict, validateCheckInReadiness } from '../services/bookingService';
+import { validateBookingConflict } from '../services/bookingService';
 
 const bookingRepository = new SupabaseBookingRepository();
 const locationActions = new SupabaseLocationActions();
@@ -414,17 +414,12 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return { success: false, error: 'Tài khoản hiện tại không có quyền thực hiện thao tác này.' };
     }
 
-    let warnings: string[] = [];
-    if (newStatus === 'checked_in') {
-      const readiness = validateCheckInReadiness(booking, data.spaces);
-      warnings = readiness.warnings;
-      if (!readiness.canCheckIn) return { success: false, error: readiness.blockers.join('; ') };
-    }
-
+    // Booking lifecycle and check-in readiness are authoritative in the trusted RPC.
+    // The client submits intent and presents the server reason; it does not manufacture readiness.
     const result = await bookingRepository.updateStatus(bookingId, newStatus, booking.locationId);
     if (!result.success) return result;
     await refresh();
-    return { success: true, warnings };
+    return { success: true };
   };
 
   const addTask: AppContextType['addTask'] = async (task) => {
