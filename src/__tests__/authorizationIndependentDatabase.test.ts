@@ -88,7 +88,9 @@ describe('Independent authorization review: Booking identity through generated T
     const legacy = await rows(`select * from public.tasks where booking_id='${booking}'`);
     expect(legacy).toHaveLength(2);
     expect(legacy.every((task) => task.title.includes(guest))).toBe(true);
+    const preparation = legacy.find((task) => task.system_key === 'booking_pre_arrival').id;
     await db.exec(`select public.set_booking_status('${booking}','confirmed');
+      select public.complete_task_with_operations('${preparation}','Prepared before migration');
       select public.set_booking_status('${booking}','checked_in');
       select public.set_booking_status('${booking}','checked_out');`);
     const completed = legacy.find((task) => task.system_key === 'booking_post_checkout').id;
