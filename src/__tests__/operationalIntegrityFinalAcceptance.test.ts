@@ -171,6 +171,23 @@ describe('Operational Integrity final acceptance: joined guest lifecycle', () =>
     expect((await rows(`select operational_status from spaces where id=${q(31)}`))[0].operational_status).toBe('active');
   });
 
+  it('preserves an existing stay reservation when guest details change during critical Maintenance', async () => {
+    const bookingId=await arrive(); await asUser(1); await createCriticalIssue();
+    const reservations=await rows(`select id,during,active from space_reservations where booking_id='${bookingId}' order by id`);
+    await db.exec(`select public.update_booking_with_spaces(id,array[${q(31)}::uuid],customer_name,
+      start_at,end_at,type,guest_count,p_booking_status=>booking_status,p_customer_phone=>'Updated guest contact')
+      from public.bookings where id='${bookingId}'`);
+    expect(await rows(`select id,during,active from space_reservations where booking_id='${bookingId}' order by id`)).toEqual(reservations);
+    expect((await rows(`select customer_phone,booking_status from bookings where id='${bookingId}'`))[0]).toEqual({customer_phone:'Updated guest contact',booking_status:'checked_in'});
+  });
+
+  it('preserves the original Maintenance time boundary for a Booking wholly before the incident', async () => {
+    await createCriticalIssue();
+    const bookingId=(await rows(`select public.create_booking_with_spaces(${q(21)},array[${q(31)}::uuid],
+      'Historical guest',now()-interval '3 days',now()-interval '2 days') id`))[0].id;
+    expect(bookingId).toBeTruthy();
+  });
+
   it('retains blocking and restore provenance until the last of two critical incidents resolves', async () => {
     await arrive(); await asUser(1);
     const first=await createCriticalIssue(), second=await createCriticalIssue();

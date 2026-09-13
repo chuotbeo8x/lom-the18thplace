@@ -35,7 +35,8 @@ begin
     and old.space_id=new.space_id and old.booking_id=new.booking_id
     and old.during=new.during then return new; end if;
   if exists(select 1 from public.maintenance_issues where space_id=new.space_id
-    and severity='critical' and status not in ('resolved','closed')) then
+    and severity='critical' and status not in ('resolved','closed')
+    and new.during && tstzrange(reported_at,'infinity','[)')) then
     raise exception using errcode='23P01',message='critical maintenance exclusion blocks new booking reservations';
   end if;
   return new;
@@ -253,3 +254,120 @@ revoke all on function private.set_space_operational_status(uuid,text) from publ
 grant execute on function private.create_maintenance_issue(uuid,uuid,uuid,text,uuid,text,text,text[]) to authenticated;
 grant execute on function private.set_maintenance_issue_status(uuid,text,text) to authenticated;
 grant execute on function private.set_space_operational_status(uuid,text) to authenticated;
+
+-- Preserve existing guest-detail edits under the new critical admission guard.
+create or replace function private.update_booking_with_spaces(
+  p_booking_id uuid,
+  p_space_ids uuid[],
+  p_customer_name text,
+  p_start_at timestamptz,
+  p_end_at timestamptz,
+  p_type text,
+  p_guest_count integer,
+  p_customer_email text default null,
+  p_customer_phone text default null,
+  p_customer_identification text default null,
+  p_source text default null,
+  p_booking_status text default 'pending',
+  p_payment_status text default 'unpaid',
+  p_base_amount numeric default 0,
+  p_cleaning_fee numeric default 0,
+  p_tax_amount numeric default 0,
+  p_discount_amount numeric default 0,
+  p_total_amount numeric default 0,
+  p_currency text default 'VND',
+  p_deposit_amount numeric default 0,
+  p_notes text default null,
+  p_special_requests text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_booking public.bookings%rowtype;
+  v_space_id uuid;
+  v_active boolean;
+  v_reservations_changed boolean;
+begin
+  select * into v_booking from public.bookings where id = p_booking_id for update;
+  if not found then raise exception 'booking not found'; end if;
+
+  if not private.has_location_role(v_booking.location_id, array['owner','admin','location_manager','reception']::text[]) then
+    raise exception 'not authorized';
+  end if;
+
+  if p_start_at >= p_end_at then raise exception 'invalid booking interval'; end if;
+  if coalesce(array_length(p_space_ids, 1), 0) = 0 then raise exception 'booking requires at least one space'; end if;
+  if p_booking_status <> v_booking.booking_status then
+    raise exception 'booking status must be changed through set_booking_status';
+  end if;
+  if p_payment_status not in ('unpaid','partial','paid','refunded') then raise exception 'invalid payment status'; end if;
+  if p_type not in ('overnight','day_use','event','internal','maintenance_block') then raise exception 'invalid booking type'; end if;
+  if p_guest_count <= 0 then raise exception 'guest count must be positive'; end if;
+
+  if exists(
+    select 1
+    from unnest(p_space_ids) s(id)
+    left join public.spaces sp on sp.id = s.id and sp.location_id = v_booking.location_id
+    where sp.id is null
+  ) then
+    raise exception 'space does not belong to booking location';
+  end if;
+
+  if v_booking.booking_status in ('checked_in','checked_out','cancelled','no_show') and
+    (select array_agg(x order by x) from unnest(p_space_ids) x) is distinct from
+    (select array_agg(space_id order by space_id) from public.space_reservations where booking_id=p_booking_id and reservation_kind='booking')
+  then raise exception 'cannot reassign spaces after arrival or closure'; end if;
+  v_active := v_booking.booking_status in ('pending','confirmed','checked_in');
+
+  -- Metadata-only edits retain the existing commitment. Replacing unchanged rows
+  -- would incorrectly treat the occupied guest as new admission during an incident.
+  v_reservations_changed :=
+    (select array_agg(x order by x) from unnest(p_space_ids) x) is distinct from
+    (select array_agg(space_id order by space_id) from public.space_reservations
+      where booking_id=p_booking_id and reservation_kind='booking')
+    or exists(select 1 from public.space_reservations where booking_id=p_booking_id
+      and reservation_kind='booking' and (
+        during is distinct from tstzrange(p_start_at,p_end_at,'[)')
+        or active is distinct from v_active or location_id<>v_booking.location_id
+      ));
+  if v_reservations_changed then
+    delete from public.space_reservations
+    where booking_id = p_booking_id and reservation_kind = 'booking';
+  end if;
+
+  update public.bookings
+  set customer_name = p_customer_name,
+      customer_email = p_customer_email,
+      customer_phone = p_customer_phone,
+      customer_identification = p_customer_identification,
+      guest_count = p_guest_count,
+      start_at = p_start_at,
+      end_at = p_end_at,
+      type = p_type,
+      source = p_source,
+      payment_status = p_payment_status,
+      base_amount = p_base_amount,
+      cleaning_fee = p_cleaning_fee,
+      tax_amount = p_tax_amount,
+      discount_amount = p_discount_amount,
+      total_amount = p_total_amount,
+      currency = upper(p_currency)::char(3),
+      deposit_amount = p_deposit_amount,
+      notes = p_notes,
+      special_requests = p_special_requests,
+      updated_at = now()
+  where id = p_booking_id;
+
+  if v_reservations_changed then
+    foreach v_space_id in array p_space_ids loop
+      insert into public.space_reservations(location_id, space_id, booking_id, reservation_kind, during, active)
+      values(v_booking.location_id, v_space_id, p_booking_id, 'booking', tstzrange(p_start_at, p_end_at, '[)'), v_active);
+    end loop;
+  end if;
+  perform private.append_activity((select organization_id from public.locations where id=v_booking.location_id),v_booking.location_id,'booking',p_booking_id,'BOOKING_UPDATED','Updated booking details');
+end;
+$$;
+
