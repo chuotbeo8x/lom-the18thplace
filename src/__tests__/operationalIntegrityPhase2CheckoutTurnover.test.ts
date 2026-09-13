@@ -125,7 +125,23 @@ describe('Operational Integrity Phase 2 - checkout and turnover integrity', () =
 
     await expectSqlReject(`select public.set_task_checklist_item_completed('${itemId}',true)`, /checked out/i);
     await expectSqlReject(`select public.complete_task_with_operations('${turnover.id}')`, /checked out/i);
-    await expectSqlReject(`select public.update_task_core('${turnover.id}',p_status=>'todo')`, /blocked until checkout/i);
+    await expectSqlReject(`
+      select public.update_task_core(
+        t.id,
+        p_space_id=>t.space_id,
+        p_booking_id=>t.booking_id,
+        p_asset_id=>t.asset_id,
+        p_maintenance_issue_id=>t.maintenance_issue_id,
+        p_title=>t.title,
+        p_description=>t.description,
+        p_type=>t.type,
+        p_priority=>t.priority,
+        p_assigned_to_person_id=>t.assigned_to_person_id,
+        p_due_at=>t.due_at,
+        p_status=>'todo'
+      )
+      from public.tasks t where t.id='${turnover.id}'
+    `, /blocked until checkout/i);
   });
 
   it('4. valid checklist-backed turnover completion changes Space to clean', async () => {
