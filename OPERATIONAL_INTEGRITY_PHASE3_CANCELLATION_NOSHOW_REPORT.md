@@ -5,7 +5,7 @@
 - Repository: `chuotbeo8x/lom-the18thplace`
 - Starting `main`: `8cc12ab2395eda5c737f25e24a8a9623ce57e9fe`
 - Branch: `codex/operational-integrity-phase3-cancel-noshow`
-- Phase 1 and Phase 2 boundaries are treated as established and are not reopened.
+- Phase 1 and Phase 2 boundaries are treated as established and were not reopened.
 
 ## Reproduced defects
 
@@ -45,7 +45,7 @@ No RLS, role, Booking transition, reservation exclusion, Task completion, Mainte
 
 ## UI / Realtime convergence
 
-Existing Today and Location Overview projections already exclude terminal Tasks (`completed` / `cancelled`) from active operational work. Booking arrival/departure projections already exclude terminal Booking states. The provider's existing Realtime table set includes `bookings`, `space_reservations`, `spaces`, and `tasks`, so the canonical terminal transaction triggers the existing debounced bootstrap refresh path. A regression contract now locks those inputs.
+Existing Today and Location Overview projections already exclude terminal Tasks (`completed` / `cancelled`) from active operational work. Booking arrival/departure projections already exclude terminal Booking states. The provider's existing Realtime table set includes `bookings`, `space_reservations`, `spaces`, and `tasks`, so the canonical terminal transaction triggers the existing debounced bootstrap refresh path. A regression contract locks those inputs.
 
 Calendar required one narrow correction: `no_show` now follows `cancelled` for occupancy projection while preserving the canonical Booking status itself.
 
@@ -68,8 +68,26 @@ Additional focused projection and Realtime contract tests cover Calendar, Today/
 
 ## Validation
 
-Pending final CI validation on the branch head. No hosted migration application or production deployment is part of this phase.
+Validated implementation/test head:
+
+- `411731c4cf0af703ae66674249e504dab4df082c`
+- CI #255: **SUCCESS**
+
+Applicable validation passed:
+
+- native PostgreSQL migration replay and concurrency audit;
+- TypeScript/lint;
+- full `bun test` suite, including all 10 Phase 3 database regressions;
+- independent Vitest run;
+- dependency audit;
+- production build.
+
+The hosted Authorization Phase 1 integration step remained skipped by its pre-existing workflow condition. No hosted migration was applied and no production deployment was performed.
 
 ## Phase 3 conclusion
 
-Implementation is intentionally narrow: terminal Booking state now converges dependent generated work without deleting history or inventing financial semantics. Final PASS status is contingent on full CI validation.
+**PASS WITH FIXES.**
+
+Terminal Booking state now converges dependent generated work without deleting history, manufacturing checkout work, or inventing financial semantics. Cancellation and no-show remain distinct Booking states while sharing only the operational terminal behavior supported by the existing domain.
+
+Phase 4 was not started. This branch/PR is intentionally left unmerged and undeployed at the end of Phase 3.
