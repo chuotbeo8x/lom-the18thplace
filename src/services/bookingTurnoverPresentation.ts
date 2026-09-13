@@ -11,8 +11,8 @@ export interface PendingBookingTurnover {
  */
 export function getPendingBookingTurnoverForSpace(
   spaceId: string,
-  bookings: Booking[],
-  tasks: Task[]
+  bookings: Booking[] = [],
+  tasks: Task[] = []
 ): PendingBookingTurnover | null {
   for (const booking of bookings) {
     if (booking.bookingStatus !== 'checked_out' || !booking.spaceIds.includes(spaceId)) continue;
