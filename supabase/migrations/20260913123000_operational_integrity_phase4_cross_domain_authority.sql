@@ -171,6 +171,10 @@ begin
         where booking_id=v_task.booking_id and reservation_kind='booking'
       );
     else
+      -- Serialize with checkout/turnover Space transitions first. The governance
+      -- query below is a separate statement so READ COMMITTED sees a checkout
+      -- that may have committed while this standalone Task was waiting.
+      perform 1 from public.spaces where id=v_task.space_id for update;
       update public.spaces s
       set housekeeping_status='clean',updated_at=now()
       where s.id=v_task.space_id
