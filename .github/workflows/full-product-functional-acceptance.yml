@@ -7,6 +7,7 @@ on:
 
 env:
   LOM_ACCEPTANCE_ID: 35725639992
+  LOM_AUTH_BOOTSTRAP_RUN_ID: 34476502907
 
 concurrency:
   group: full-product-acceptance-${{ github.event.pull_request.number || github.ref }}
