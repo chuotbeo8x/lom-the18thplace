@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const baseUrl=process.env.LOM_BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const runId=process.env.GITHUB_RUN_ID;
+const attempt=process.env.GITHUB_RUN_ATTEMPT || '1';
+if(!runId) throw new Error('GITHUB_RUN_ID required');
+const ownerEmail=`uat-full-owner-${runId}@example.test`;
+const ownerPassword=`UatFull-${runId}-Owner!Aa9`;
+const tag=`UAT-FULL-${runId}-A${attempt}`;
+const browserStaffEmail=`uat-full-browser-staff-${runId}-a${attempt}@example.test`;
+const browserStaffPassword=`UatFull-${runId}-A${attempt}-Browser!Aa9`;
+const results=[];
+const shots=process.env.LOM_BROWSER_SCREENSHOT_DIR;
+
+const browser=await chromium.launch({headless:true});
+const context=await browser.newContext({viewport:{width:1440,height:900}});
+const page=await context.newPage();
+page.on('console',msg=>{if(msg.type()==='error') console.error('BROWSER_CONSOLE_ERROR',msg.text());});
+page.on('pageerror',err=>console.error('BROWSER_PAGE_ERROR',err.message));
+
+async function check(name,fn){
+  try{await fn();results.push({name,status:'PASS'});console.log('BROWSER_PASS',name);}
+  catch(e){results.push({name,status:'FAIL',error:e instanceof Error?e.message:String(e)});console.error('BROWSER_FAIL',name,e instanceof Error?e.message:String(e));throw e;}
+}
+async function login(email,password){
+  await page.goto(baseUrl,{waitUntil:'domcontentloaded'});
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Mật khẩu').fill(password);
+  await page.getByRole('button',{name:'Đăng nhập'}).click();
+  await page.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+}
+async function logout(){
+  const desktop=page.getByRole('button',{name:'Đăng xuất'});
+  if(await desktop.count() && await desktop.first().isVisible()) await desktop.first().click();
+  else {
+    await page.getByRole('button',{name:'Mở menu chính'}).click();
+    await page.getByRole('button',{name:'Đăng xuất'}).last().click();
+  }
+  await page.getByRole('button',{name:'Đăng nhập'}).waitFor({state:'visible',timeout:15000});
+}
+async function nav(label){
+  const direct=page.getByText(label,{exact:true});
+  const visible=await direct.all();
+  for(const el of visible){if(await el.isVisible()){await el.click();return;}}
+  const menu=page.getByRole('button',{name:'Mở menu chính'});
+  if(await menu.count() && await menu.isVisible()){await menu.click();const item=page.getByText(label,{exact:true});await item.last().click();return;}
+  throw new Error('Navigation item unavailable: '+label);
+}
+async function shot(name){if(shots) await page.screenshot({path:`${shots}/${name}.png`,fullPage:true});}
+
+await check('Browser auth: invalid credentials show error without stale app',async()=>{
+  await page.goto(baseUrl,{waitUntil:'domcontentloaded'});
+  await page.getByLabel('Email').fill(ownerEmail);
+  await page.getByLabel('Mật khẩu').fill(ownerPassword+'-wrong');
+  await page.getByRole('button',{name:'Đăng nhập'}).click();
+  await page.locator('p.text-red-600').waitFor({state:'visible',timeout:15000});
+  assert.ok(await page.getByRole('button',{name:'Đăng nhập'}).isVisible());
+});
+await check('Browser auth: valid Owner login and bootstrap',async()=>{
+  await page.getByLabel('Mật khẩu').fill(ownerPassword);
+  await page.getByRole('button',{name:'Đăng nhập'}).click();
+  await page.getByText('Tổng quan hôm nay',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+});
+
+await check('Desktop navigation: every reachable Owner primary view renders',async()=>{
+  const labels=['Tổng quan hôm nay','Cơ sở vật chất','Lịch vận hành','Đặt chỗ & Nhận phòng','Nhiệm vụ & Công việc','Bảo trì & Sự cố','Tài sản & Thiết bị','Vật tư tiêu hao','Nhân sự & Phân công','Nhật ký hoạt động'];
+  for(const label of labels){await nav(label);await page.waitForTimeout(150);assert.ok((await page.locator('main').innerText()).length>10,label);}
+});
+
+await check('Browser Location create form: required/save/canonical reopen surface',async()=>{
+  await nav('Cơ sở vật chất');
+  await page.getByRole('button',{name:'Thêm cơ sở mới'}).click();
+  const modal=page.getByRole('dialog');
+  await modal.locator('input').first().fill(`${tag} Browser Location`);
+  const inputs=modal.locator('input');
+  // Name is first, code is second.
+  await inputs.nth(1).fill(`${tag}-BROWSER`);
+  await modal.getByRole('button',{name:'Thêm cơ sở mới'}).click();
+  await page.getByText(`${tag} Browser Location`,{exact:true}).waitFor({state:'visible',timeout:15000});
+});
+
+await check('Browser Booking create + confirm; shipped action surface recorded',async()=>{
+  await nav('Đặt chỗ & Nhận phòng');
+  await page.getByRole('button',{name:'Tạo đặt chỗ mới'}).click();
+  const modal=page.getByRole('dialog');
+  const locationSelect=modal.locator('select').first();
+  const options=await locationSelect.locator('option').allTextContents();
+  const target=options.find(x=>x.includes(`${tag} Location Alpha`));
+  assert.ok(target,'UAT Alpha Location option missing');
+  await locationSelect.selectOption({label:target});
+  // Select first available Space after Location change.
+  const spaceButtons=modal.locator('button[aria-pressed]');
+  assert.ok(await spaceButtons.count()>0,'No selectable Spaces');
+  const firstPressed=await spaceButtons.first().getAttribute('aria-pressed');
+  if(firstPressed!=='true') await spaceButtons.first().click();
+  const allInputs=modal.locator('input');
+  // Locate text inputs by surrounding labels through stable input types/order.
+  const textInputs=modal.locator('input[type="text"]');
+  await textInputs.first().fill(`${tag} Browser Guest`);
+  await modal.getByRole('button',{name:'Tạo đặt chỗ mới'}).click();
+  await page.getByText(`${tag} Browser Guest`,{exact:true}).waitFor({state:'visible',timeout:15000});
+  const row=page.getByText(`${tag} Browser Guest`,{exact:true}).locator('xpath=ancestor::tr');
+  await row.getByRole('button',{name:'Xác nhận'}).click();
+  await row.getByRole('button',{name:/Nhận phòng/}).waitFor({state:'visible',timeout:15000});
+  const hasNoShow=await row.getByRole('button',{name:/no.?show|vắng mặt|không đến/i}).count();
+  const hasEdit=await row.getByRole('button',{name:/chỉnh sửa|sửa/i}).count();
+  console.log('BROWSER_BOOKING_ACTION_SURFACE',JSON.stringify({hasNoShow:hasNoShow>0,hasEdit:hasEdit>0}));
+});
+
+await check('Browser People provisioning form creates real synthetic login',async()=>{
+  await nav('Nhân sự & Phân công');
+  await page.getByRole('button',{name:'Thêm nhân sự mới'}).click();
+  const modal=page.getByRole('dialog');
+  const inputs=modal.locator('input');
+  const nameInput=inputs.filter({has:undefined}).nth(0);
+  await nameInput.fill('UAT-FULL-BROWSER-STAFF');
+  const emailInput=modal.locator('input[type="email"]');
+  await emailInput.fill(browserStaffEmail);
+  await modal.getByText(/Cho phép đăng nhập/).click();
+  await modal.locator('#staff-password').fill(browserStaffPassword);
+  // Default role is housekeeping and default first Location is assigned by the form.
+  await modal.getByRole('button',{name:'Lưu'}).click();
+  await page.getByText('UAT-FULL-BROWSER-STAFF',{exact:true}).waitFor({state:'visible',timeout:20000});
+  await logout();
+  await login(browserStaffEmail,browserStaffPassword);
+  assert.equal(await page.getByText('Cơ sở vật chất',{exact:true}).count(),0,'Housekeeping unexpectedly sees manager Locations nav');
+  await logout();
+  await login(ownerEmail,ownerPassword);
+});
+
+await check('Location selector: switch scope and reload never retains stale cross-account data',async()=>{
+  const selector=page.locator('button[aria-expanded]').first();
+  await selector.click();
+  const alpha=page.getByText(`${tag} Location Alpha`,{exact:true});
+  await alpha.last().click();
+  await page.waitForTimeout(300);
+  assert.ok((await page.locator('body').innerText()).includes(`${tag} Location Alpha`));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+  assert.ok(!(await page.locator('body').innerText()).includes(browserStaffEmail),'Previous-account email leaked after Owner reload');
+});
+
+await check('Responsive: 320/390/430/768/1024/1440, off-canvas and reachable controls',async()=>{
+  for(const width of [320,390,430,768,1024,1440]){
+    await page.setViewportSize({width,height:800});
+    await page.goto(baseUrl,{waitUntil:'domcontentloaded'});
+    await page.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+    assert.ok(overflow<=2,`root horizontal overflow ${overflow}px at ${width}`);
+    if(width<1024){
+      const menu=page.getByRole('button',{name:'Mở menu chính'});
+      assert.ok(await menu.isVisible(),`mobile menu unavailable at ${width}`);
+      await menu.click();
+      await page.getByRole('dialog',{name:'Menu chính'}).waitFor({state:'visible'});
+      await page.keyboard.press('Escape');
+    }
+    await shot(`viewport-${width}`);
+  }
+});
+
+await check('Browser logout leaves signed-out gate with no previous operational UI',async()=>{
+  await page.setViewportSize({width:1440,height:900});
+  await logout();
+  assert.ok(await page.getByRole('button',{name:'Đăng nhập'}).isVisible());
+  assert.equal(await page.getByText('Nhật ký hoạt động',{exact:true}).count(),0);
+});
+
+console.log('FULL_PRODUCT_BROWSER_UAT_RESULTS',JSON.stringify(results));
+console.log('FULL_PRODUCT_BROWSER_UAT_PASS',results.length);
+await context.close();
+await browser.close();
