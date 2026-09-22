@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  LOM_ACCEPTANCE_ID: 35725639992
+
 concurrency:
   group: full-product-acceptance-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
