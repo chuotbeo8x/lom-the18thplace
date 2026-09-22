@@ -13,8 +13,8 @@ if (!url || !key || !runId || !executionId) throw new Error('Missing acceptance 
 
 const orgCode = `uat-full-${runId}`;
 const tag = `UAT-FULL-${runId}-R${executionId}-A${attempt}`;
-const ownerEmail = `uat-full-owner-${runId}@example.test`;
-const ownerPassword = `UatFull-${runId}-Owner!Aa9`;
+const ownerEmail = `uat-full-owner-${executionId}@gmail.com`;
+const ownerPassword = `UatFull-${executionId}-Owner!Aa9`;
 const passwordFor = (role) => `UatFull-${runId}-R${executionId}-A${attempt}-${role}!Aa9`;
 const emailFor = (role) => `uat-full-${role.toLowerCase().replaceAll('_','-')}-${runId}-r${executionId}-a${attempt}@example.test`;
 
@@ -68,12 +68,16 @@ const row = (c, table, values) => data(c.from(table).insert(values).select('*').
 const maybe = (c, table, column, value) => data(c.from(table).select('*').eq(column, value).maybeSingle(), `read:${table}`);
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-const ownerLogin = await owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword });
+let ownerLogin = await owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword });
 if (ownerLogin.error) {
-  if (!globalThis.Bun?.password?.hash) throw new Error('Bun password hashing is required for synthetic Owner bootstrap');
-  const passwordHash = await globalThis.Bun.password.hash(ownerPassword, { algorithm: 'bcrypt', cost: 12 });
-  console.error('UAT_BOOTSTRAP_REQUIRED', JSON.stringify({ runId, ownerEmail, orgCode, passwordHash }));
-  process.exit(42);
+  ownerLogin = await owner.auth.signUp({
+    email: ownerEmail,
+    password: ownerPassword,
+    options: { data: { full_product_uat: executionId } },
+  });
+  if (ownerLogin.error) throw new Error(`owner signup: ${ownerLogin.error.message}`);
+  assert.ok(ownerLogin.data.session, 'Owner signup did not establish an authenticated session');
+  await data(owner.rpc('claim_membership_invitation'), 'owner invitation claim');
 }
 
 let org;
