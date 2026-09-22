@@ -56,6 +56,13 @@ const expectDenied = async (promise, label) => {
   return r.error;
 };
 const rpc = (c, name, args = {}) => data(c.rpc(name, args), `rpc:${name}`);
+const invokeAsSignedIn = async (c, name, body, label) => {
+  const session = await data(c.auth.getSession(), `${label} session`);
+  const token = session.session?.access_token;
+  assert.ok(token, `${label}: authenticated session token missing`);
+  assert.equal(token.split('.').length, 3, `${label}: session access token is not a JWT`);
+  return data(c.functions.invoke(name, { body, headers: { Authorization: `Bearer ${token}` } }), label);
+};
 const row = (c, table, values) => data(c.from(table).insert(values).select('*').single(), `insert:${table}`);
 const maybe = (c, table, column, value) => data(c.from(table).select('*').eq(column, value).maybeSingle(), `read:${table}`);
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -170,7 +177,7 @@ await check('People/access: provision all nine synthetic staff through real staf
     const locationIds = spec.locs.map(x => x === 'A' ? locA.id : locB.id);
     const body = { action:'provision', organizationId:org.id, personId:null, email, password,
       roles:spec.roles, locationIds, profile:{ name:`UAT-FULL-${name}`, phone:'0000000000', avatar:'', availabilityNote:`${tag} synthetic` } };
-    const provisioned = await data(owner.functions.invoke('staff-accounts',{body}), `provision ${name}`);
+    const provisioned = await invokeAsSignedIn(owner, 'staff-accounts', body, `provision ${name}`);
     const person = await data(owner.from('people').select('*').eq('id', provisioned.personId).single());
     const membership = await data(owner.from('organization_memberships').select('*').eq('person_id', person.id).eq('organization_id',org.id).single());
     const assignments = await data(owner.from('membership_locations').select('location_id').eq('membership_id',membership.id));
