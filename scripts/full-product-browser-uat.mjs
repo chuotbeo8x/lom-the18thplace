@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const baseUrl=process.env.LOM_BROWSER_BASE_URL || 'http://127.0.0.1:3000';
-const runId=process.env.GITHUB_RUN_ID;
+const runId=process.env.LOM_ACCEPTANCE_ID || process.env.GITHUB_RUN_ID;
 const attempt=process.env.GITHUB_RUN_ATTEMPT || '1';
 if(!runId) throw new Error('GITHUB_RUN_ID required');
 const ownerEmail=`uat-full-owner-${runId}@example.test`;
