@@ -9,10 +9,13 @@ const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const runId = process.env.LOM_ACCEPTANCE_ID || process.env.GITHUB_RUN_ID;
 const executionId = process.env.GITHUB_RUN_ID || runId;
 const attempt = process.env.GITHUB_RUN_ATTEMPT || '1';
-if (!url || !key || !runId || !executionId) throw new Error('Missing acceptance runtime configuration');
+const bootstrapRunId = process.env.LOM_AUTH_BOOTSTRAP_RUN_ID;
+if (!url || !key || !runId || !executionId || !bootstrapRunId) throw new Error('Missing acceptance runtime configuration');
 
 const orgCode = `uat-full-${runId}`;
 const tag = `UAT-FULL-${runId}-R${executionId}-A${attempt}`;
+const bootstrapEmail = 'authp1-uat-20260910-12b440-owner@gmail.com';
+const bootstrapPassword = `AuthP1-12b440-${bootstrapRunId}!Aa1`;
 const ownerEmail = `uat-full-owner-${executionId}@gmail.com`;
 const ownerPassword = `UatFull-${executionId}-Owner!Aa9`;
 const passwordFor = (role) => `UatFull-${runId}-R${executionId}-A${attempt}-${role}!Aa9`;
@@ -24,6 +27,7 @@ const client = (persist = false, storage) => {
   clients.push(c);
   return c;
 };
+const bootstrap = client();
 const owner = client();
 const results = [];
 const manifest = { runId, executionId, attempt, tag, orgCode, ownerEmail, people: {}, locations: {}, spaces: {} };
@@ -68,23 +72,48 @@ const row = (c, table, values) => data(c.from(table).insert(values).select('*').
 const maybe = (c, table, column, value) => data(c.from(table).select('*').eq(column, value).maybeSingle(), `read:${table}`);
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-let ownerLogin = await owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword });
-if (ownerLogin.error) {
-  ownerLogin = await owner.auth.signUp({
-    email: ownerEmail,
-    password: ownerPassword,
-    options: { data: { full_product_uat: executionId } },
-  });
-  if (ownerLogin.error) throw new Error(`owner signup: ${ownerLogin.error.message}`);
-  assert.ok(ownerLogin.data.session, 'Owner signup did not establish an authenticated session');
-  await data(owner.rpc('claim_membership_invitation'), 'owner invitation claim');
-}
+const bootstrapLogin = await bootstrap.auth.signInWithPassword({ email: bootstrapEmail, password: bootstrapPassword });
+if (bootstrapLogin.error) throw new Error(`bootstrap Owner sign-in: ${bootstrapLogin.error.message}`);
 
-let org;
+let org = await data(bootstrap.from('organizations').select('*').eq('code', orgCode).single(), 'bootstrap organization');
+assert.equal(org.code, orgCode);
+
+const ownerPersonId = await rpc(bootstrap, 'save_person_profile', {
+  p_organization_id: org.id,
+  p_person_id: null,
+  p_name: `${tag} Owner`,
+  p_email: ownerEmail,
+  p_phone: '0000000000',
+  p_avatar_url: null,
+  p_status: 'active',
+  p_availability_note: 'Synthetic full-product acceptance Owner',
+  p_roles: ['owner'],
+  p_location_ids: [],
+});
+await invokeAsSignedIn(bootstrap, 'staff-accounts', {
+  action: 'provision',
+  organizationId: org.id,
+  personId: ownerPersonId,
+  email: ownerEmail,
+  password: ownerPassword,
+  roles: ['owner'],
+  locationIds: [],
+  profile: {
+    name: `${tag} Owner`,
+    phone: '0000000000',
+    avatar: '',
+    availabilityNote: 'Synthetic full-product acceptance Owner',
+  },
+}, 'bootstrap provision UAT-FULL-OWNER');
+
+const ownerLogin = await owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword });
+if (ownerLogin.error) throw new Error(`provisioned Owner sign-in: ${ownerLogin.error.message}`);
+
 await check('Auth: valid Owner login and exact synthetic identity', async () => {
   assert.equal(ownerLogin.data.user.email, ownerEmail);
-  org = await data(owner.from('organizations').select('*').eq('code', orgCode).single(), 'owner organization');
-  assert.equal(org.code, orgCode);
+  const ownerMembership = await data(owner.from('organization_memberships').select('roles,status,person_id').single(), 'owner membership');
+  assert.ok(ownerMembership.roles.includes('owner'));
+  assert.equal(ownerMembership.status, 'active');
 });
 
 await check('Auth: invalid credentials rejected', async () => {
