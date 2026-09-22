@@ -7,15 +7,16 @@ import { createClient } from '@supabase/supabase-js';
 const url = process.env.VITE_SUPABASE_URL;
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const runId = process.env.LOM_ACCEPTANCE_ID || process.env.GITHUB_RUN_ID;
+const executionId = process.env.GITHUB_RUN_ID || runId;
 const attempt = process.env.GITHUB_RUN_ATTEMPT || '1';
-if (!url || !key || !runId) throw new Error('Missing acceptance runtime configuration');
+if (!url || !key || !runId || !executionId) throw new Error('Missing acceptance runtime configuration');
 
 const orgCode = `uat-full-${runId}`;
-const tag = `UAT-FULL-${runId}-A${attempt}`;
+const tag = `UAT-FULL-${runId}-R${executionId}-A${attempt}`;
 const ownerEmail = `uat-full-owner-${runId}@example.test`;
 const ownerPassword = `UatFull-${runId}-Owner!Aa9`;
-const passwordFor = (role) => `UatFull-${runId}-A${attempt}-${role}!Aa9`;
-const emailFor = (role) => `uat-full-${role.toLowerCase().replaceAll('_','-')}-${runId}-a${attempt}@example.test`;
+const passwordFor = (role) => `UatFull-${runId}-R${executionId}-A${attempt}-${role}!Aa9`;
+const emailFor = (role) => `uat-full-${role.toLowerCase().replaceAll('_','-')}-${runId}-r${executionId}-a${attempt}@example.test`;
 
 const clients = [];
 const client = (persist = false, storage) => {
@@ -25,7 +26,7 @@ const client = (persist = false, storage) => {
 };
 const owner = client();
 const results = [];
-const manifest = { runId, attempt, tag, orgCode, ownerEmail, people: {}, locations: {}, spaces: {} };
+const manifest = { runId, executionId, attempt, tag, orgCode, ownerEmail, people: {}, locations: {}, spaces: {} };
 
 const check = async (name, fn) => {
   try {
