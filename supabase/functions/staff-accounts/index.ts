@@ -14,8 +14,20 @@ const auth=createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{
 const sql=postgres(env('SUPABASE_DB_URL'),{prepare:false,max:1,connect_timeout:10,idle_timeout:20,ssl:'require'});
 Deno.serve(handler({
   async authenticate(token) {
-    const {data,error}=await auth.auth.getUser(token);
-    return error?null:data.user?.id??null;
+    // Verify modern asymmetric (and legacy) Supabase access tokens without
+    // depending on the Auth /user network path, then require the exact session
+    // to still exist before allowing this sensitive administrative mutation.
+    const {data,error}=await auth.auth.getClaims(token);
+    const claims=data?.claims;
+    const actor=typeof claims?.sub==='string'?claims.sub:null;
+    const sessionId=typeof claims?.session_id==='string'?claims.session_id:null;
+    const isUuid=(value:string|null)=>Boolean(value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value));
+    if(error || !isUuid(actor) || !isUuid(sessionId)) return null;
+    const active=await sql`select 1 from auth.sessions
+      where id=${sessionId}::uuid and user_id=${actor}::uuid
+        and (not_after is null or not_after > now())
+      limit 1`;
+    return active.length===1?actor:null;
   },
   execute: (actor, input) => executeStaff(sql,auth,actor,input),
 }));
