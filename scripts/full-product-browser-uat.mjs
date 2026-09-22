@@ -3,13 +3,14 @@ import { chromium } from 'playwright';
 
 const baseUrl=process.env.LOM_BROWSER_BASE_URL || 'http://127.0.0.1:3000';
 const runId=process.env.LOM_ACCEPTANCE_ID || process.env.GITHUB_RUN_ID;
+const executionId=process.env.GITHUB_RUN_ID || runId;
 const attempt=process.env.GITHUB_RUN_ATTEMPT || '1';
-if(!runId) throw new Error('GITHUB_RUN_ID required');
+if(!runId || !executionId) throw new Error('GITHUB_RUN_ID required');
 const ownerEmail=`uat-full-owner-${runId}@example.test`;
 const ownerPassword=`UatFull-${runId}-Owner!Aa9`;
-const tag=`UAT-FULL-${runId}-A${attempt}`;
-const browserStaffEmail=`uat-full-browser-staff-${runId}-a${attempt}@example.test`;
-const browserStaffPassword=`UatFull-${runId}-A${attempt}-Browser!Aa9`;
+const tag=`UAT-FULL-${runId}-R${executionId}-A${attempt}`;
+const browserStaffEmail=`uat-full-browser-staff-${runId}-r${executionId}-a${attempt}@example.test`;
+const browserStaffPassword=`UatFull-${runId}-R${executionId}-A${attempt}-Browser!Aa9`;
 const results=[];
 const shots=process.env.LOM_BROWSER_SCREENSHOT_DIR;
 
