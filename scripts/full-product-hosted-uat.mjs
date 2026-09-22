@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const url = process.env.VITE_SUPABASE_URL;
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const runId = process.env.GITHUB_RUN_ID;
+const runId = process.env.LOM_ACCEPTANCE_ID || process.env.GITHUB_RUN_ID;
 const attempt = process.env.GITHUB_RUN_ATTEMPT || '1';
 if (!url || !key || !runId) throw new Error('Missing acceptance runtime configuration');
 
@@ -40,7 +40,14 @@ const check = async (name, fn) => {
 };
 const data = async (promise, label = 'request') => {
   const r = await promise;
-  if (r.error) throw new Error(`${label}: ${r.error.code || ''} ${r.error.message || r.error}`.trim());
+  if (r.error) {
+    let detail = '';
+    try {
+      const response = r.error.context;
+      if (response && typeof response.clone === 'function') detail = await response.clone().text();
+    } catch {}
+    throw new Error(`${label}: ${r.error.code || ''} ${r.error.message || r.error}${detail ? ` | response=${detail}` : ''}`.trim());
+  }
   return r.data;
 };
 const expectDenied = async (promise, label) => {
