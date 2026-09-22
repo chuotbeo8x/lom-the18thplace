@@ -55,7 +55,9 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 const ownerLogin = await owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword });
 if (ownerLogin.error) {
-  console.error('UAT_BOOTSTRAP_REQUIRED', JSON.stringify({ runId, ownerEmail, orgCode }));
+  if (!globalThis.Bun?.password?.hash) throw new Error('Bun password hashing is required for synthetic Owner bootstrap');
+  const passwordHash = await globalThis.Bun.password.hash(ownerPassword, { algorithm: 'bcrypt', cost: 12 });
+  console.error('UAT_BOOTSTRAP_REQUIRED', JSON.stringify({ runId, ownerEmail, orgCode, passwordHash }));
   process.exit(42);
 }
 
