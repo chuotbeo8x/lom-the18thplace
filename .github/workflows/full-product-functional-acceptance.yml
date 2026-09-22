@@ -98,7 +98,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
         run: |
           $ErrorActionPreference = 'Stop'
-          node scripts/full-product-hosted-uat.mjs
+          bun scripts/full-product-hosted-uat.mjs
           if ($LASTEXITCODE -ne 0) { throw "Hosted full-product UAT exited $LASTEXITCODE" }
 
       - name: Install transient browser runtime
