@@ -215,10 +215,56 @@ await check('Browser role/viewport matrix: exact nav projection and scoped Locat
         const present=await dropdown.getByText(locationNames[loc],{exact:true}).count()>0;
         assert.equal(present,spec.locs.includes(loc),`${role}: Location ${loc} scope mismatch`);
       }
+      if(shots) await rolePage.screenshot({path:`${shots}/role-${role.toLowerCase()}-1440.png`,fullPage:true});
       console.log('BROWSER_ROLE_MATRIX_PASS',role,JSON.stringify({widths,locations:spec.locs}));
     }finally{
       await roleContext.close();
     }
+  }
+});
+
+await check('Browser revocation: assigned Location disappears from an existing staff session after Owner removes it',async()=>{
+  const staffContext=await browser.newContext({viewport:{width:1440,height:900}});
+  const staffPage=await staffContext.newPage();
+  try{
+    await staffPage.goto(baseUrl,{waitUntil:'domcontentloaded'});
+    await staffPage.locator('input[type="email"]').first().fill(browserStaffEmail);
+    await staffPage.locator('input[type="password"]').first().fill(browserStaffPassword);
+    await staffPage.getByRole('button',{name:'Đăng nhập'}).click();
+    await staffPage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+
+    let staffSelector=staffPage.locator('button[aria-expanded]').first();
+    await staffSelector.click();
+    let staffDropdown=staffSelector.locator('xpath=following-sibling::div[1]');
+    await staffDropdown.waitFor({state:'visible'});
+    assert.equal(await staffDropdown.getByText(`${tag} Location Alpha`,{exact:true}).count(),1,'Browser staff must see assigned Location before revocation');
+    await staffSelector.click();
+
+    await page.setViewportSize({width:1440,height:900});
+    await nav('Nhân sự & Phân công');
+    const staffEmail=page.getByText(browserStaffEmail,{exact:true});
+    await staffEmail.waitFor({state:'visible',timeout:15000});
+    const card=staffEmail.locator('xpath=ancestor::div[contains(@class,"flex-col") and .//button[contains(.,"Chỉnh sửa hồ sơ")]][1]');
+    await card.getByRole('button',{name:/Chỉnh sửa hồ sơ/}).click();
+    const editModal=page.getByRole('dialog');
+    const alphaText=editModal.getByText(`${tag} Location Alpha (${tag}-A)`,{exact:true});
+    const alphaCheckbox=alphaText.locator('xpath=preceding-sibling::input[@type="checkbox"]');
+    assert.equal(await alphaCheckbox.isChecked(),true,'Browser staff Location A assignment missing before revocation');
+    await alphaCheckbox.click();
+    await editModal.getByRole('button',{name:'Lưu'}).click();
+    await editModal.waitFor({state:'hidden',timeout:20000});
+
+    await staffPage.reload({waitUntil:'domcontentloaded'});
+    await staffPage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+    staffSelector=staffPage.locator('button[aria-expanded]').first();
+    await staffSelector.click();
+    staffDropdown=staffSelector.locator('xpath=following-sibling::div[1]');
+    await staffDropdown.waitFor({state:'visible'});
+    assert.equal(await staffDropdown.getByText(`${tag} Location Alpha`,{exact:true}).count(),0,'Revoked Location remained visible after canonical reload');
+    assert.equal(await staffDropdown.getByText(`${tag} Location Beta Updated`,{exact:true}).count(),0,'Unassigned sibling Location leaked after revocation');
+    if(shots) await staffPage.screenshot({path:`${shots}/revocation-browser-staff.png`,fullPage:true});
+  }finally{
+    await staffContext.close();
   }
 });
 
