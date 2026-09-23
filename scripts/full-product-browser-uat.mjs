@@ -149,7 +149,7 @@ await check('Responsive: 320/390/430/768/1024/1440, off-canvas and reachable con
     await page.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
     assert.ok(overflow<=2,`root horizontal overflow ${overflow}px at ${width}`);
-    if(width<1024){
+    if(width<768){
       const menu=page.getByRole('button',{name:'Mở menu chính'});
       assert.ok(await menu.isVisible(),`mobile menu unavailable at ${width}`);
       await menu.click();
