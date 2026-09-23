@@ -194,11 +194,33 @@ Status: **NO ERROR EVENTS OBSERVED IN QUERY WINDOW**
 
 This is not a guarantee that no operational errors exist.
 
-Both Vercel grouped runtime errors and raw runtime-log access through the connected tool returned HTTP 403 for the project.
+Both Vercel grouped runtime errors and raw runtime-log access through the connected tool returned HTTP 403 for the LOM project.
 
-Status: **NOT PROVEN**
+Further scope verification showed the connected Vercel account can currently list team `budgo` but only exposes the `fundhub` project; `lom-the18thplace` is not visible through this OAuth scope.
 
-Do not convert this access limitation into a product PASS. Before broad rollout either restore sufficient Vercel observability access or formally use another production error-monitoring path.
+Status: **NOT PROVEN — CONNECTOR SCOPE BLOCKER**
+
+This is a connector/project-access limitation, not evidence of a LOM runtime failure.
+
+Before broad rollout either restore sufficient Vercel project/observability access for LOM or formally use another production error-monitoring path.
+
+## Frontend deployment readiness
+
+GitHub's Vercel integration for PR #33 reported the LOM deployment as **Ignored / Skipped Deployment** rather than producing a new frontend deployment for the acceptance branch.
+
+The connected Vercel OAuth scope cannot currently inspect the LOM project directly.
+
+Status: **NOT PROVEN FOR MERGED MAIN**
+
+Before beginning the real-staff pilot:
+
+- identify the exact deployed LOM URL;
+- verify that the deployment is built from the intended merged `main` SHA;
+- verify it points to the intended Supabase project;
+- perform one owner login smoke check and one restricted-role smoke check on that deployed frontend;
+- do not run the pilot against an older frontend merely because hosted backend acceptance passed.
+
+No deployment was forced during this readiness gate.
 
 ## Backup / restore
 
@@ -359,8 +381,9 @@ Blocking/open items:
 
 1. Current Supabase tier is Free; leaked-password protection cannot be enabled on this tier.
 2. Current Supabase tier does not provide managed automatic daily backups/PITR; implement off-site backup or upgrade tier before broad rollout.
-3. Vercel production runtime observability is still inaccessible through the connected tool (403); establish an observable path.
-4. Remove the disabled acceptance bootstrap Edge Function when a supported deletion path is available and it is no longer needed.
-5. Complete controlled real-staff pilot and remediate only reproduced operational defects.
+3. The exact LOM frontend deployment for merged main is not yet proven; GitHub/Vercel reports skipped deployment and the connected Vercel scope cannot inspect the project.
+4. Vercel production runtime observability is inaccessible through the connected scope; establish an observable path.
+5. Remove the disabled acceptance bootstrap Edge Function when a supported deletion path is available and it is no longer needed.
+6. Complete controlled real-staff pilot and remediate only reproduced operational defects.
 
 No product-code change is justified by the evidence collected in this readiness gate so far.
