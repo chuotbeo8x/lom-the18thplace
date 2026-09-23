@@ -468,6 +468,17 @@ await check('Auth: logout invalidates local session state', async () => {
   assert.equal(session.session,null);
 });
 
+await check('Browser matrix setup: restore canonical Reception and Multirole assignments after revocation evidence', async () => {
+  const reception=staff.RECEPTION;
+  await rpc(owner,'save_person_profile',{p_organization_id:org.id,p_person_id:reception.person.id,p_name:reception.person.name,p_email:reception.email,p_phone:reception.person.phone,p_avatar_url:reception.person.avatar_url,p_status:'active',p_availability_note:'browser matrix',p_roles:['reception'],p_location_ids:[locA.id]});
+  const multi=staff.MULTIROLE;
+  await rpc(owner,'save_person_profile',{p_organization_id:org.id,p_person_id:multi.person.id,p_name:multi.person.name,p_email:multi.email,p_phone:multi.person.phone,p_avatar_url:multi.person.avatar_url,p_status:'active',p_availability_note:'browser matrix',p_roles:['reception','housekeeping'],p_location_ids:[locA.id,locB.id]});
+  const receptionLocations=await data(reception.client.from('locations').select('id').in('id',[locA.id,locB.id]));
+  assert.deepEqual(receptionLocations.map(x=>x.id).sort(),[locA.id]);
+  const multiLocations=await data(multi.client.from('locations').select('id').in('id',[locA.id,locB.id]));
+  assert.deepEqual(multiLocations.map(x=>x.id).sort(),[locA.id,locB.id].sort());
+});
+
 console.log('UAT_MANIFEST', JSON.stringify(manifest));
 console.log('UAT_RESULTS', JSON.stringify(results));
 console.log('FULL_PRODUCT_HOSTED_UAT_PASS', results.length);
