@@ -141,8 +141,7 @@ await check('Auth: session restore in a fresh client', async () => {
   const b = client(true, storage);
   const s = await data(b.auth.getSession(), 'session restore');
   assert.equal(s.session?.user?.email, ownerEmail);
-  await a.auth.signOut();
-  await b.auth.signOut();
+  await data(a.auth.signOut({ scope: 'local' }), 'persisted local sign-out');
 });
 
 let locA, locB, spaceA, spaceB, spaceC;
