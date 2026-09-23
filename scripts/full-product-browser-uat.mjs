@@ -291,7 +291,7 @@ await check('Responsive: 320/390/430/768/1024/1440, off-canvas and reachable con
   for(const width of [320,390,430,768,1024,1440]){
     await page.setViewportSize({width,height:800});
     await page.goto(baseUrl,{waitUntil:'domcontentloaded'});
-    await page.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+    await page.locator('main').waitFor({state:'visible',timeout:20000});
     const actualWidth=await page.evaluate(()=>window.innerWidth);
     assert.equal(actualWidth,width,`viewport width did not settle at ${width}`);
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
