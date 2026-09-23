@@ -111,7 +111,18 @@ if (ownerLogin.error) throw new Error(`provisioned Owner sign-in: ${ownerLogin.e
 
 await check('Auth: valid Owner login and exact synthetic identity', async () => {
   assert.equal(ownerLogin.data.user.email, ownerEmail);
-  const ownerMembership = await data(owner.from('organization_memberships').select('roles,status,person_id').single(), 'owner membership');
+  const ownerMembership = await data(
+    owner.from('organization_memberships')
+      .select('organization_id,user_id,person_id,roles,status')
+      .eq('organization_id', org.id)
+      .eq('user_id', ownerLogin.data.user.id)
+      .eq('person_id', ownerPersonId)
+      .single(),
+    'owner membership'
+  );
+  assert.equal(ownerMembership.organization_id, org.id);
+  assert.equal(ownerMembership.user_id, ownerLogin.data.user.id);
+  assert.equal(ownerMembership.person_id, ownerPersonId);
   assert.ok(ownerMembership.roles.includes('owner'));
   assert.equal(ownerMembership.status, 'active');
 });
