@@ -142,6 +142,80 @@ await check('Location selector: switch scope and reload never retains stale cros
   assert.ok(!(await page.locator('body').innerText()).includes(browserStaffEmail),'Previous-account email leaked after Owner reload');
 });
 
+await check('Browser role/viewport matrix: exact nav projection and scoped Locations',async()=>{
+  const widths=[320,390,430,768,1024,1440];
+  const ownerNav=['Tổng quan hôm nay','Cơ sở vật chất','Lịch vận hành','Đặt chỗ & Nhận phòng','Nhiệm vụ & Công việc','Bảo trì & Sự cố','Tài sản & Thiết bị','Vật tư tiêu hao','Nhân sự & Phân công','Nhật ký hoạt động'];
+  const receptionNav=['Tổng quan hôm nay','Lịch vận hành','Đặt chỗ & Nhận phòng','Nhiệm vụ & Công việc','Bảo trì & Sự cố','Vật tư tiêu hao','Nhân sự & Phân công'];
+  const housekeepingNav=['Tổng quan hôm nay','Lịch vận hành','Nhiệm vụ & Công việc','Bảo trì & Sự cố','Vật tư tiêu hao','Nhân sự & Phân công'];
+  const maintenanceNav=['Tổng quan hôm nay','Lịch vận hành','Nhiệm vụ & Công việc','Bảo trì & Sự cố','Tài sản & Thiết bị','Vật tư tiêu hao','Nhân sự & Phân công'];
+  const roleEmail=(role)=>`uat-full-${role.toLowerCase().replaceAll('_','-')}-${runId}-r${executionId}-a${attempt}@example.test`;
+  const rolePassword=(role)=>`UatFull-${runId}-R${executionId}-A${attempt}-${role}!Aa9`;
+  const matrix={
+    OWNER:{email:ownerEmail,password:ownerPassword,nav:ownerNav,locs:['A','B']},
+    ADMIN:{email:roleEmail('ADMIN'),password:rolePassword('ADMIN'),nav:ownerNav,locs:['A','B']},
+    MANAGER:{email:roleEmail('MANAGER'),password:rolePassword('MANAGER'),nav:ownerNav,locs:['A','B']},
+    RECEPTION:{email:roleEmail('RECEPTION'),password:rolePassword('RECEPTION'),nav:receptionNav,locs:['A']},
+    HOUSEKEEPING:{email:roleEmail('HOUSEKEEPING'),password:rolePassword('HOUSEKEEPING'),nav:housekeepingNav,locs:['A']},
+    MAINTENANCE:{email:roleEmail('MAINTENANCE'),password:rolePassword('MAINTENANCE'),nav:maintenanceNav,locs:['A']},
+    SECURITY:{email:roleEmail('SECURITY'),password:rolePassword('SECURITY'),nav:housekeepingNav,locs:['A']},
+    ACCOUNTANT:{email:roleEmail('ACCOUNTANT'),password:rolePassword('ACCOUNTANT'),nav:['Tổng quan hôm nay','Vật tư tiêu hao','Nhân sự & Phân công'],locs:['A']},
+    COLLABORATOR:{email:roleEmail('COLLABORATOR'),password:rolePassword('COLLABORATOR'),nav:['Tổng quan hôm nay','Nhiệm vụ & Công việc','Vật tư tiêu hao','Nhân sự & Phân công'],locs:['A']},
+    MULTIROLE:{email:roleEmail('MULTIROLE'),password:rolePassword('MULTIROLE'),nav:receptionNav,locs:['A','B']},
+  };
+  const locationNames={A:`${tag} Location Alpha`,B:`${tag} Location Beta Updated`};
+
+  for(const [role,spec] of Object.entries(matrix)){
+    const roleContext=await browser.newContext({viewport:{width:1440,height:900}});
+    const rolePage=await roleContext.newPage();
+    try{
+      await rolePage.goto(baseUrl,{waitUntil:'domcontentloaded'});
+      await rolePage.getByLabel('Email').fill(spec.email);
+      await rolePage.getByLabel('Mật khẩu').fill(spec.password);
+      await rolePage.getByRole('button',{name:'Đăng nhập'}).click();
+      await rolePage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+
+      for(const width of widths){
+        await rolePage.setViewportSize({width,height:800});
+        await rolePage.goto(baseUrl,{waitUntil:'domcontentloaded'});
+        await rolePage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+        const overflow=await rolePage.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+        assert.ok(overflow<=2,`${role}: root horizontal overflow ${overflow}px at ${width}`);
+        let labels;
+        if(width<768){
+          const menu=rolePage.getByRole('button',{name:'Mở menu chính'});
+          assert.ok(await menu.isVisible(),`${role}: mobile menu unavailable at ${width}`);
+          await menu.click();
+          const dialog=rolePage.getByRole('dialog',{name:'Menu chính'});
+          await dialog.waitFor({state:'visible'});
+          labels=await dialog.locator('nav[aria-label="Điều hướng chính trên di động"] button span').allInnerTexts();
+          await rolePage.getByRole('button',{name:'Đóng menu chính'}).last().click();
+          await dialog.waitFor({state:'hidden'});
+        }else{
+          const desktopNav=rolePage.locator('nav[aria-label="Điều hướng chính"]');
+          await desktopNav.waitFor({state:'visible'});
+          labels=await desktopNav.locator('button span').allInnerTexts();
+        }
+        assert.deepEqual(labels,spec.nav,`${role}: navigation mismatch at ${width}px`);
+      }
+
+      await rolePage.setViewportSize({width:1440,height:900});
+      await rolePage.goto(baseUrl,{waitUntil:'domcontentloaded'});
+      await rolePage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+      const selector=rolePage.locator('button[aria-expanded]').first();
+      await selector.click();
+      const dropdown=selector.locator('xpath=following-sibling::div[1]');
+      await dropdown.waitFor({state:'visible'});
+      for(const loc of ['A','B']){
+        const present=await dropdown.getByText(locationNames[loc],{exact:true}).count()>0;
+        assert.equal(present,spec.locs.includes(loc),`${role}: Location ${loc} scope mismatch`);
+      }
+      console.log('BROWSER_ROLE_MATRIX_PASS',role,JSON.stringify({widths,locations:spec.locs}));
+    }finally{
+      await roleContext.close();
+    }
+  }
+});
+
 await check('Responsive: 320/390/430/768/1024/1440, off-canvas and reachable controls',async()=>{
   for(const width of [320,390,430,768,1024,1440]){
     await page.setViewportSize({width,height:800});
