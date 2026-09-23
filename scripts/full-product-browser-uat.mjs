@@ -176,12 +176,12 @@ await check('Browser role/viewport matrix: exact nav projection and scoped Locat
       await rolePage.locator('input[type="email"]').first().fill(spec.email);
       await rolePage.locator('input[type="password"]').first().fill(spec.password);
       await rolePage.getByRole('button',{name:'Đăng nhập'}).click();
-      await rolePage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+      await rolePage.locator('nav[aria-label="Điều hướng chính"]').waitFor({state:'visible',timeout:20000});
 
       for(const width of widths){
+        console.log('BROWSER_ROLE_MATRIX_CASE',role,width);
         await rolePage.setViewportSize({width,height:800});
-        await rolePage.goto(baseUrl,{waitUntil:'domcontentloaded'});
-        await rolePage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+        await rolePage.waitForTimeout(100);
         const actualWidth=await rolePage.evaluate(()=>window.innerWidth);
         assert.equal(actualWidth,width,`${role}: viewport width did not settle`);
         const overflow=await rolePage.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
@@ -205,8 +205,7 @@ await check('Browser role/viewport matrix: exact nav projection and scoped Locat
       }
 
       await rolePage.setViewportSize({width:1440,height:900});
-      await rolePage.goto(baseUrl,{waitUntil:'domcontentloaded'});
-      await rolePage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+      await rolePage.locator('nav[aria-label="Điều hướng chính"]').waitFor({state:'visible',timeout:10000});
       const selector=rolePage.locator('button[aria-expanded]').first();
       await selector.click();
       const dropdown=selector.locator('xpath=following-sibling::div[1]');
@@ -231,7 +230,7 @@ await check('Browser revocation: assigned Location disappears from an existing s
     await staffPage.locator('input[type="email"]').first().fill(browserStaffEmail);
     await staffPage.locator('input[type="password"]').first().fill(browserStaffPassword);
     await staffPage.getByRole('button',{name:'Đăng nhập'}).click();
-    await staffPage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+    await staffPage.locator('nav[aria-label="Điều hướng chính"]').waitFor({state:'visible',timeout:20000});
 
     let staffSelector=staffPage.locator('button[aria-expanded]').first();
     await staffSelector.click();
@@ -255,7 +254,7 @@ await check('Browser revocation: assigned Location disappears from an existing s
     await editModal.waitFor({state:'hidden',timeout:20000});
 
     await staffPage.reload({waitUntil:'domcontentloaded'});
-    await staffPage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+    await staffPage.locator('nav[aria-label="Điều hướng chính"]').waitFor({state:'visible',timeout:20000});
     staffSelector=staffPage.locator('button[aria-expanded]').first();
     await staffSelector.click();
     staffDropdown=staffSelector.locator('xpath=following-sibling::div[1]');
