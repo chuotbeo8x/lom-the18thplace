@@ -11,6 +11,7 @@ const ownerPassword=`UatFull-${executionId}-Owner!Aa9`;
 const tag=`UAT-FULL-${runId}-R${executionId}-A${attempt}`;
 const browserStaffEmail=`uat-full-browser-staff-${runId}-r${executionId}-a${attempt}@example.test`;
 const browserStaffPassword=`UatFull-${runId}-R${executionId}-A${attempt}-Browser!Aa9`;
+const browserStaffName=`${tag} Browser Staff`;
 const results=[];
 const shots=process.env.LOM_BROWSER_SCREENSHOT_DIR;
 
@@ -114,14 +115,18 @@ await check('Browser People provisioning form creates real synthetic login',asyn
   const modal=page.getByRole('dialog');
   const inputs=modal.locator('input');
   const nameInput=inputs.filter({has:undefined}).nth(0);
-  await nameInput.fill('UAT-FULL-BROWSER-STAFF');
+  await nameInput.fill(browserStaffName);
   const emailInput=modal.locator('input[type="email"]');
   await emailInput.fill(browserStaffEmail);
   await modal.getByText(/Cho phép đăng nhập/).click();
   await modal.locator('#staff-password').fill(browserStaffPassword);
   // Default role is housekeeping and default first Location is assigned by the form.
   await modal.getByRole('button',{name:'Lưu'}).click();
-  await page.getByText('UAT-FULL-BROWSER-STAFF',{exact:true}).waitFor({state:'visible',timeout:20000});
+  const canonicalEmail=page.getByText(browserStaffEmail,{exact:true});
+  await canonicalEmail.waitFor({state:'visible',timeout:20000});
+  assert.equal(await canonicalEmail.count(),1,'Browser fixture email must identify exactly one canonical Person card');
+  const personCard=canonicalEmail.locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]');
+  assert.equal(await personCard.getByText(browserStaffName,{exact:true}).count(),1,'Unique browser fixture name missing from canonical Person card');
   await logout();
   await login(browserStaffEmail,browserStaffPassword);
   assert.equal(await page.getByText('Cơ sở vật chất',{exact:true}).count(),0,'Housekeeping unexpectedly sees manager Locations nav');
