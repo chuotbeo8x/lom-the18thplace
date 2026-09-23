@@ -177,12 +177,14 @@ await check('Browser role/viewport matrix: exact nav projection and scoped Locat
         await rolePage.setViewportSize({width,height:800});
         await rolePage.goto(baseUrl,{waitUntil:'domcontentloaded'});
         await rolePage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+        const actualWidth=await rolePage.evaluate(()=>window.innerWidth);
+        assert.equal(actualWidth,width,`${role}: viewport width did not settle`);
         const overflow=await rolePage.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
         assert.ok(overflow<=2,`${role}: root horizontal overflow ${overflow}px at ${width}`);
         let labels;
         if(width<768){
           const menu=rolePage.getByRole('button',{name:'Mở menu chính'});
-          assert.ok(await menu.isVisible(),`${role}: mobile menu unavailable at ${width}`);
+          await menu.waitFor({state:'visible',timeout:10000});
           await menu.click();
           const dialog=rolePage.getByRole('dialog',{name:'Menu chính'});
           await dialog.waitFor({state:'visible'});
@@ -220,11 +222,13 @@ await check('Responsive: 320/390/430/768/1024/1440, off-canvas and reachable con
     await page.setViewportSize({width,height:800});
     await page.goto(baseUrl,{waitUntil:'domcontentloaded'});
     await page.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+    const actualWidth=await page.evaluate(()=>window.innerWidth);
+    assert.equal(actualWidth,width,`viewport width did not settle at ${width}`);
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
     assert.ok(overflow<=2,`root horizontal overflow ${overflow}px at ${width}`);
     if(width<768){
       const menu=page.getByRole('button',{name:'Mở menu chính'});
-      assert.ok(await menu.isVisible(),`mobile menu unavailable at ${width}`);
+      await menu.waitFor({state:'visible',timeout:10000});
       await menu.click();
       await page.getByRole('dialog',{name:'Menu chính'}).waitFor({state:'visible'});
       await page.keyboard.press('Escape');
