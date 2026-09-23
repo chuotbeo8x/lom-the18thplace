@@ -47,6 +47,20 @@ Region: `ap-southeast-1`
 
 PostgreSQL: 17.6
 
+### Supabase plan
+
+Organization: `The 18th Place`
+
+Observed plan: **Free / tier_free**
+
+This changes the production-readiness interpretation:
+
+- Supabase leaked-password protection is available only on Pro and above.
+- Automatic daily database backups are provided on Pro, Team and Enterprise projects; Free projects should maintain their own off-site database exports.
+- PITR is an add-on for Pro, Team and Enterprise and is not available on the current Free tier.
+
+Therefore the two security/DR open items below cannot be closed merely by an application-code change on the current plan.
+
 ### Acceptance residue cleanup
 
 Status: **COMPLETE**
@@ -102,16 +116,23 @@ https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticate
 
 #### 2. Leaked password protection disabled
 
-Status: **ACTION BEFORE REAL-STAFF ROLLOUT**
+Status: **BLOCKED BY CURRENT FREE PLAN**
 
 Supabase Auth leaked-password protection is currently disabled.
 
-Enable it before distributing long-lived real staff credentials.
+Supabase documents leaked-password protection as a Pro Plan and above feature. The current organization is Free, so this cannot be enabled on the present tier.
+
+Before distributing long-lived real staff credentials, choose one of these explicit dispositions:
+
+- upgrade the Supabase organization/project to a tier that supports leaked-password protection and enable it in Auth settings; or
+- document acceptance of this limitation for a constrained pilot and compensate with generated strong temporary passwords, mandatory password-handling guidance, and tightly scoped accounts.
+
+Do not mark this item PASS while the advisor still reports it disabled.
 
 Reference:
 https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
 
-This is an Auth project setting, not an application code defect.
+This is an Auth/project-tier limitation, not an application code defect.
 
 ### Staff provisioning Edge Function
 
@@ -173,25 +194,61 @@ Status: **NO ERROR EVENTS OBSERVED IN QUERY WINDOW**
 
 This is not a guarantee that no operational errors exist.
 
-Vercel runtime-error access through the connected tool returned HTTP 403, so Vercel production runtime-error clusters are:
+Both Vercel grouped runtime errors and raw runtime-log access through the connected tool returned HTTP 403 for the project.
 
 Status: **NOT PROVEN**
 
-Do not convert this access limitation into a product PASS.
+Do not convert this access limitation into a product PASS. Before broad rollout either restore sufficient Vercel observability access or formally use another production error-monitoring path.
 
 ## Backup / restore
 
-Current project backup/PITR configuration could not be authoritatively read through the connected project interface used in this gate.
+Status: **BLOCKED BY CURRENT FREE PLAN FOR MANAGED BACKUPS**
 
-Status: **NOT PROVEN**
+The organization is currently on Supabase Free.
 
-Before broad real-staff rollout, verify in Supabase project settings:
+Supabase documents:
 
-- automated database backups are active;
-- retention matches the operational requirement;
-- PITR is enabled if the current plan supports/requires it;
-- a restore procedure is documented;
-- at least one restore exercise is performed against a safe non-production target before declaring disaster recovery ready.
+- automatic daily backups for Pro, Team and Enterprise projects;
+- 7 days of daily backup retention on Pro, 14 on Team, up to 30 on Enterprise;
+- PITR as a paid add-on for Pro/Team/Enterprise;
+- Free projects should regularly export the database using `supabase db dump` / `pg_dump` and maintain off-site backups.
+
+Accordingly, broad real-staff rollout must not assume that the current project has managed recoverable daily backups.
+
+Before broad rollout, satisfy one of these paths:
+
+**Preferred managed path**
+- move to an appropriate paid tier;
+- verify automatic backup retention in Database → Backups;
+- enable PITR only if the operational RPO justifies its additional cost;
+- perform at least one restore exercise against a safe non-production target.
+
+**Free-tier compensating path**
+- establish a documented recurring database export;
+- store copies off-site, encrypted and access-controlled;
+- define retention;
+- test restoration into a separate safe database/project;
+- remember that database backups do not restore deleted Storage objects themselves.
+
+Do not run a destructive restore against the production project as a readiness test.
+
+Reference:
+https://supabase.com/docs/guides/platform/backups
+
+## Pilot safety boundary while Free
+
+A controlled pilot may proceed only if its operational risk is explicitly bounded.
+
+For a pilot on the current Free tier:
+
+- keep the cohort small;
+- avoid making LOM the only copy of business-critical information until backup is solved;
+- use generated strong temporary passwords and distribute them privately;
+- revoke access immediately for staff leaving the pilot;
+- keep a fallback operational record/process for critical bookings and incidents;
+- do not call the system fully production-ready.
+
+Broad rollout remains blocked until backup posture is solved and the password-protection limitation has an explicit accepted disposition.
 
 ## Real-staff pilot
 
@@ -281,8 +338,8 @@ UX friction and missing capability should be prioritized by observed frequency a
 
 Production Readiness can be declared PASS when:
 
-- leaked-password protection is enabled;
-- backup/restore posture is verified and documented;
+- leaked-password protection is enabled **or the tier limitation is explicitly accepted with documented compensating controls**;
+- backup/restore posture is implemented, verified and documented;
 - no acceptance synthetic residue remains;
 - no unresolved P0/P1 readiness defect exists;
 - required staff identities can be provisioned/revoked safely;
@@ -294,14 +351,16 @@ Production Readiness can be declared PASS when:
 
 **FUNCTIONAL ACCEPTANCE: PASS**
 
-**PRODUCTION READINESS: PASS WITH OPEN ITEMS**
+**CONTROLLED PILOT READINESS: PASS WITH GUARDRAILS**
 
-Open items:
+**BROAD PRODUCTION READINESS: NOT YET PASS**
 
-1. Enable Supabase leaked-password protection.
-2. Verify backup/PITR/restore posture.
-3. Obtain/enable sufficient Vercel runtime observability access, or document the chosen alternative.
+Blocking/open items:
+
+1. Current Supabase tier is Free; leaked-password protection cannot be enabled on this tier.
+2. Current Supabase tier does not provide managed automatic daily backups/PITR; implement off-site backup or upgrade tier before broad rollout.
+3. Vercel production runtime observability is still inaccessible through the connected tool (403); establish an observable path.
 4. Remove the disabled acceptance bootstrap Edge Function when a supported deletion path is available and it is no longer needed.
-5. Run a controlled real-staff pilot before broad rollout.
+5. Complete controlled real-staff pilot and remediate only reproduced operational defects.
 
 No product-code change is justified by the evidence collected in this readiness gate so far.
