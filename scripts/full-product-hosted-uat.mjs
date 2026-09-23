@@ -16,8 +16,8 @@ const orgCode = `uat-full-${runId}`;
 const tag = `UAT-FULL-${runId}-R${executionId}-A${attempt}`;
 const bootstrapEmail = 'authp1-uat-20260910-12b440-owner@gmail.com';
 const bootstrapPassword = `AuthP1-12b440-${bootstrapRunId}!Aa1`;
-const ownerEmail = `uat-full-owner-${executionId}@gmail.com`;
-const ownerPassword = `UatFull-${executionId}-Owner!Aa9`;
+const ownerEmail = `uat-full-owner-${executionId}-a${attempt}@gmail.com`;
+const ownerPassword = `UatFull-${executionId}-A${attempt}-Owner!Aa9`;
 const passwordFor = (role) => `UatFull-${runId}-R${executionId}-A${attempt}-${role}!Aa9`;
 const emailFor = (role) => `uat-full-${role.toLowerCase().replaceAll('_','-')}-${runId}-r${executionId}-a${attempt}@example.test`;
 
