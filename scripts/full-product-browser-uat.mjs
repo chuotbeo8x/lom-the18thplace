@@ -265,14 +265,23 @@ await check('Browser revocation: assigned Location disappears from an existing s
     await editModal.waitFor({state:'hidden',timeout:20000});
 
     await staffPage.reload({waitUntil:'domcontentloaded'});
-    await staffPage.locator('nav[aria-label="Điều hướng chính"]').waitFor({state:'visible',timeout:20000});
-    staffSelector=staffPage.locator('button[aria-expanded]').first();
-    await staffSelector.click();
-    staffDropdown=staffSelector.locator('xpath=following-sibling::div[1]');
-    await staffDropdown.waitFor({state:'visible'});
-    assert.equal(await staffDropdown.getByText(`${tag} Location Alpha`,{exact:true}).count(),0,'Revoked Location remained visible after canonical reload');
-    assert.equal(await staffDropdown.getByText(`${tag} Location Beta Updated`,{exact:true}).count(),0,'Unassigned sibling Location leaked after revocation');
-    if(shots) await staffPage.screenshot({path:`${shots}/revocation-browser-staff.png`,fullPage:true});
+    const zeroLocationGate=staffPage.getByRole('heading',{name:'Tài khoản chưa được phân quyền cơ sở'});
+    await zeroLocationGate.waitFor({state:'visible',timeout:20000});
+    await staffPage.getByText('Phiên đăng nhập vẫn hợp lệ nhưng hiện không có cơ sở nào được cấp quyền cho tài khoản này.',{exact:true}).waitFor({state:'visible',timeout:10000});
+
+    // Canonical zero-Location state keeps the authenticated session alive but removes
+    // the entire operational shell and all Location-scoped data/action surfaces.
+    assert.equal(await staffPage.getByRole('button',{name:'Đăng xuất'}).count(),1,'Authenticated zero-Location gate must retain logout');
+    assert.equal(await staffPage.getByRole('button',{name:'Đăng nhập'}).count(),0,'Revoked staff was unexpectedly signed out');
+    assert.equal(await staffPage.locator('nav[aria-label="Điều hướng chính"]').count(),0,'Operational navigation leaked into zero-Location gate');
+    assert.equal(await staffPage.getByText(`${tag} Location Alpha`,{exact:true}).count(),0,'Revoked Location remained visible after canonical reload');
+    assert.equal(await staffPage.getByText(`${tag} Location Beta Updated`,{exact:true}).count(),0,'Unassigned sibling Location leaked after revocation');
+    assert.equal(await staffPage.getByText(`${tag} Browser Guest`,{exact:true}).count(),0,'Operational Booking data leaked into zero-Location gate');
+    assert.equal(await staffPage.getByRole('button',{name:'Tạo đặt chỗ mới'}).count(),0,'Booking action leaked into zero-Location gate');
+    assert.equal(await staffPage.getByRole('button',{name:'Thêm nhân sự mới'}).count(),0,'People administration leaked into zero-Location gate');
+    assert.equal(await staffPage.getByText('Nhiệm vụ & Công việc',{exact:true}).count(),0,'Task workspace leaked into zero-Location gate');
+    assert.equal(await staffPage.getByText('Bảo trì & Sự cố',{exact:true}).count(),0,'Maintenance workspace leaked into zero-Location gate');
+    if(shots) await staffPage.screenshot({path:`${shots}/revocation-zero-location-gate.png`,fullPage:true});
   }finally{
     await staffContext.close();
   }
