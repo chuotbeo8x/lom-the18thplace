@@ -363,8 +363,8 @@ await check('Tasks: create/edit/reassign/checklist/complete plus worker boundari
 let asset;
 await check('Assets: create/edit relationship and prohibited Location reassignment boundary', async () => {
   asset=await row(owner,'assets',{location_id:locA.id,space_id:spaceB.id,code:`${tag}-ASSET`,name:`${tag} Asset`,category:'equipment',condition:'good',purchase_price:100});
-  await data(owner.from('assets').update({name:`${tag} Asset Updated`,condition:'fair',updated_at:new Date().toISOString()}).eq('id',asset.id).eq('location_id',locA.id).select('id').single());
-  const a=await data(owner.from('assets').select('*').eq('id',asset.id).single()); assert.equal(a.location_id,locA.id); assert.equal(a.condition,'fair');
+  await data(owner.from('assets').update({name:`${tag} Asset Updated`,condition:'needs_attention',updated_at:new Date().toISOString()}).eq('id',asset.id).eq('location_id',locA.id).select('id').single());
+  const a=await data(owner.from('assets').select('*').eq('id',asset.id).single()); assert.equal(a.location_id,locA.id); assert.equal(a.condition,'needs_attention');
   // Location is deliberately not part of the product edit payload; a Location Manager scoped only to A cannot move it to B.
   await expectDenied(staff.RECEPTION.client.from('assets').update({location_id:locB.id}).eq('id',asset.id),'unauthorized asset reassignment');
 });
