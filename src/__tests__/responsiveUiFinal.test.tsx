@@ -49,7 +49,8 @@ const booking = {
 const task = {
   id: 'T', organizationId: 'org', locationId: 'L', title: 'Nhiệm vụ có tiêu đề rất dài để kiểm tra responsive ở Today và Location Overview',
   description: 'Mô tả nhiệm vụ rất dài để bảo đảm nội dung không đẩy action khỏi viewport.', type: 'housekeeping', priority: 'normal', status: 'todo',
-  dueAt: new Date(Date.now() + 3600000).toISOString(), checklist: [{ id: 'C', text: 'Mục checklist dài cần có vùng chạm đủ lớn', completed: false }],
+  // Keep the fixture on the current operational day even when CI runs near midnight.
+  dueAt: new Date().toISOString(), checklist: [{ id: 'C', text: 'Mục checklist dài cần có vùng chạm đủ lớn', completed: false }],
 } as any;
 const issue = {
   id: 'MAINTENANCE-ISSUE-WITH-AN-EXTREMELY-LONG-IDENTIFIER', organizationId: 'org', locationId: 'L', spaceId: 'S', reportedBy: 'Owner',

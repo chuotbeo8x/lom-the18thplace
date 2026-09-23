@@ -1,0 +1,168 @@
+name: Full Product Functional Acceptance
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  LOM_ACCEPTANCE_ID: 35725639992
+  LOM_AUTH_BOOTSTRAP_RUN_ID: 34476502907
+
+concurrency:
+  group: full-product-acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/full-product-functional-acceptance'
+    runs-on: [self-hosted, Windows, X64, the18thplace]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify exact acceptance ancestry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git merge-base --is-ancestor 2d47ecd34ff340e632a0f1c8fe193858ee20de71 HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Acceptance branch does not descend from required main SHA' }
+          git status --short
+
+      - name: Reuse or install Bun
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installRoot = Join-Path $env:RUNNER_TOOL_CACHE 'lom-bun'
+          $bunDir = Join-Path $installRoot 'bun-windows-x64'
+          $bunExe = Join-Path $bunDir 'bun.exe'
+          $packageCache = Join-Path $env:RUNNER_TOOL_CACHE 'lom-bun-package-cache'
+          if (-not (Test-Path $bunExe)) {
+            New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
+            $zipPath = Join-Path $env:RUNNER_TEMP 'bun-windows-x64.zip'
+            Invoke-WebRequest -Uri 'https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip' -OutFile $zipPath
+            Expand-Archive -Path $zipPath -DestinationPath $installRoot -Force
+          }
+          if (-not (Test-Path $bunExe)) { throw "bun.exe was not found at $bunExe" }
+          New-Item -ItemType Directory -Force -Path $packageCache | Out-Null
+          $bunDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "BUN_INSTALL_CACHE_DIR=$packageCache" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & $bunExe --version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Native PostgreSQL concurrency baseline
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $auditTools = Join-Path $env:RUNNER_TEMP ('lom-full-native-' + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $auditTools | Out-Null
+          try {
+            Set-Content -Path (Join-Path $auditTools 'package.json') -Value '{"private":true,"trustedDependencies":["embedded-postgres","@embedded-postgres/windows-x64"]}'
+            bun add --cwd $auditTools embedded-postgres@17.10.0-beta.17 @embedded-postgres/windows-x64@17.10.0-beta.17
+            if ($LASTEXITCODE -ne 0) { throw 'Native PostgreSQL tooling install failed' }
+            Copy-Item scripts/native-concurrency-audit.mjs (Join-Path $auditTools 'audit.mjs')
+            $env:LOM_AUDIT_REPO = $env:GITHUB_WORKSPACE
+            bun (Join-Path $auditTools 'audit.mjs')
+            if ($LASTEXITCODE -ne 0) { throw 'Native PostgreSQL verification failed' }
+          } finally {
+            Remove-Item -Recurse -Force $auditTools -ErrorAction SilentlyContinue
+            if (Test-Path $auditTools) { throw 'Native audit tooling cleanup failed' }
+          }
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Baseline TypeScript
+        run: bun run lint
+
+      - name: Baseline Bun tests
+        run: bun test
+
+      - name: Baseline Vitest
+        run: bun run test
+
+      - name: Baseline dependency audit
+        run: bun audit
+
+      - name: Baseline production build
+        run: bun run build
+        env:
+          VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
+
+      - name: Hosted full-product UAT
+        shell: pwsh
+        timeout-minutes: 12
+        env:
+          VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
+        run: |
+          $ErrorActionPreference = 'Stop'
+          bun scripts/full-product-hosted-uat.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Hosted full-product UAT exited $LASTEXITCODE" }
+
+      - name: Install transient browser runtime
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pw = Join-Path $env:RUNNER_TEMP "lom-full-playwright-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $pw | Out-Null
+          Set-Content -Path (Join-Path $pw 'package.json') -Value '{"private":true,"type":"module","dependencies":{"playwright":"1.55.0"}}'
+          npm install --prefix $pw --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright package install failed' }
+          & (Join-Path $pw 'node_modules/.bin/playwright.cmd') install chromium
+          if ($LASTEXITCODE -ne 0) { throw 'Chromium install failed' }
+          Copy-Item scripts/full-product-browser-uat.mjs (Join-Path $pw 'browser.mjs')
+          "LOM_PLAYWRIGHT_DIR=$pw" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Exact-frontend browser UAT
+        shell: pwsh
+        timeout-minutes: 10
+        env:
+          VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
+          LOM_BROWSER_BASE_URL: http://127.0.0.1:3000
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $shots = Join-Path $env:GITHUB_WORKSPACE 'artifacts/full-product-browser'
+          New-Item -ItemType Directory -Force -Path $shots | Out-Null
+          $env:LOM_BROWSER_SCREENSHOT_DIR = $shots
+          $stdout = Join-Path $env:RUNNER_TEMP "lom-vite-$env:GITHUB_RUN_ID.out.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "lom-vite-$env:GITHUB_RUN_ID.err.log"
+          $server = Start-Process -FilePath 'bun' -ArgumentList @('run','dev') -WorkingDirectory $env:GITHUB_WORKSPACE -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 40; $i++) {
+              try {
+                $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3000' -UseBasicParsing -TimeoutSec 2
+                if ($r.StatusCode -eq 200) { $ready=$true; break }
+              } catch {}
+              Start-Sleep -Milliseconds 500
+            }
+            if (-not $ready) {
+              Get-Content $stdout -ErrorAction SilentlyContinue
+              Get-Content $stderr -ErrorAction SilentlyContinue
+              throw 'Vite frontend did not become reachable'
+            }
+            Push-Location $env:LOM_PLAYWRIGHT_DIR
+            try { node browser.mjs } finally { Pop-Location }
+            if ($LASTEXITCODE -ne 0) { throw "Browser UAT exited $LASTEXITCODE" }
+          } finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-product-browser-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/full-product-browser
+          if-no-files-found: ignore
+          retention-days: 7
