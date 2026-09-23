@@ -278,7 +278,7 @@ await check('Guest lifecycle: Booking -> prep task -> check-in -> occupied -> cr
   await rpc(owner,'update_task_core',{p_task_id:prepTask.id,p_space_id:prepTask.space_id,p_booking_id:mainBooking,p_asset_id:null,
     p_maintenance_issue_id:null,p_title:prepTask.title,p_description:prepTask.description,p_type:prepTask.type,p_priority:prepTask.priority,
     p_assigned_to_person_id:staff.HOUSEKEEPING.person.id,p_due_at:prepTask.due_at,p_status:'todo'});
-  await rpc(staff.HOUSEKEEPING.client,'complete_task_with_operations',{p_task_id:prepTask.id,p_completion_note:'UAT prepared'});
+  await rpc(staff.HOUSEKEEPING.client,'complete_task_with_operations',{p_task_id:prepTask.id,p_note:'UAT prepared'});
   await rpc(staff.RECEPTION.client,'set_booking_status',{p_booking_id:mainBooking,p_status:'checked_in'});
   let s = await data(owner.from('spaces').select('*').eq('id',spaceA.id).single());
   assert.equal(s.occupancy_status,'occupied');
@@ -309,9 +309,9 @@ await check('Guest lifecycle: Booking -> prep task -> check-in -> occupied -> cr
   await rpc(owner,'update_task_core',{p_task_id:turnoverTask.id,p_space_id:turnoverTask.space_id,p_booking_id:mainBooking,p_asset_id:null,
     p_maintenance_issue_id:null,p_title:turnoverTask.title,p_description:turnoverTask.description,p_type:turnoverTask.type,p_priority:turnoverTask.priority,
     p_assigned_to_person_id:staff.HOUSEKEEPING.person.id,p_due_at:turnoverTask.due_at,p_status:'todo'});
-  await rpc(staff.HOUSEKEEPING.client,'complete_task_with_operations',{p_task_id:turnoverTask.id,p_completion_note:'UAT turnover complete'});
+  await rpc(staff.HOUSEKEEPING.client,'complete_task_with_operations',{p_task_id:turnoverTask.id,p_note:'UAT turnover complete'});
   // Retry must be idempotent.
-  await rpc(staff.HOUSEKEEPING.client,'complete_task_with_operations',{p_task_id:turnoverTask.id,p_completion_note:'UAT repeated completion'});
+  await rpc(staff.HOUSEKEEPING.client,'complete_task_with_operations',{p_task_id:turnoverTask.id,p_note:'UAT repeated completion'});
   s = await data(owner.from('spaces').select('*').eq('id',spaceA.id).single());
   assert.equal(s.occupancy_status,'vacant'); assert.equal(s.housekeeping_status,'clean');
 });
@@ -355,7 +355,7 @@ await check('Tasks: create/edit/reassign/checklist/complete plus worker boundari
   await rpc(owner,'update_task_core',{p_task_id:manualTask,p_space_id:spaceB.id,p_booking_id:null,p_asset_id:null,p_maintenance_issue_id:null,
     p_title:`${tag} Manual Task Updated`,p_description:'Updated',p_type:'housekeeping',p_priority:'urgent',p_assigned_to_person_id:staff.MULTIROLE.person.id,p_due_at:'2036-05-01T08:00:00Z',p_status:'in_progress'});
   await rpc(staff.MULTIROLE.client,'set_task_checklist_item_completed',{p_item_id:items[1].id,p_completed:true});
-  await rpc(staff.MULTIROLE.client,'complete_task_with_operations',{p_task_id:manualTask,p_completion_note:'UAT done'});
+  await rpc(staff.MULTIROLE.client,'complete_task_with_operations',{p_task_id:manualTask,p_note:'UAT done'});
   const t=await data(owner.from('tasks').select('*').eq('id',manualTask).single());
   assert.equal(t.status,'completed'); assert.equal(t.priority,'urgent');
 });
