@@ -120,7 +120,18 @@ await check('Browser People provisioning form creates real synthetic login',asyn
   await emailInput.fill(browserStaffEmail);
   await modal.getByText(/Cho phép đăng nhập/).click();
   await modal.locator('#staff-password').fill(browserStaffPassword);
-  // Default role is housekeeping and default first Location is assigned by the form.
+  // Make the fixture deterministic even when prior UAT Locations remain in the synthetic organization.
+  const alphaAssignmentText=modal.getByText(`${tag} Location Alpha (${tag}-A)`,{exact:true});
+  await alphaAssignmentText.waitFor({state:'visible',timeout:10000});
+  const assignmentList=alphaAssignmentText.locator('xpath=ancestor::div[contains(@class,"space-y-1.5")]');
+  const assignmentCheckboxes=assignmentList.locator('input[type="checkbox"]');
+  for(let i=0;i<await assignmentCheckboxes.count();i++){
+    const checkbox=assignmentCheckboxes.nth(i);
+    if(await checkbox.isChecked()) await checkbox.click();
+  }
+  const alphaAssignment=alphaAssignmentText.locator('xpath=ancestor::label').locator('input[type="checkbox"]');
+  await alphaAssignment.check();
+  assert.equal(await alphaAssignment.isChecked(),true,'Current-run Location Alpha must be the sole browser staff assignment');
   await modal.getByRole('button',{name:'Lưu'}).click();
   const canonicalEmail=page.getByText(browserStaffEmail,{exact:true});
   await canonicalEmail.waitFor({state:'visible',timeout:20000});
