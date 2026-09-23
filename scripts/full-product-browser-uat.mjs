@@ -99,7 +99,7 @@ await check('Browser Booking create + confirm; shipped action surface recorded',
   // Locate text inputs by surrounding labels through stable input types/order.
   const textInputs=modal.locator('input[type="text"]');
   await textInputs.first().fill(`${tag} Browser Guest`);
-  await modal.getByRole('button',{name:'Tạo đặt chỗ mới'}).click();
+  await modal.getByRole('button',{name:'Xác nhận tạo đặt chỗ'}).click();
   await page.getByText(`${tag} Browser Guest`,{exact:true}).waitFor({state:'visible',timeout:15000});
   const row=page.getByText(`${tag} Browser Guest`,{exact:true}).locator('xpath=ancestor::tr');
   await row.getByRole('button',{name:'Xác nhận'}).click();
