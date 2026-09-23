@@ -32,12 +32,11 @@ async function login(email,password){
   await page.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
 }
 async function logout(){
-  const desktop=page.getByRole('button',{name:'Đăng xuất'});
-  if(await desktop.count() && await desktop.first().isVisible()) await desktop.first().click();
-  else {
-    await page.getByRole('button',{name:'Mở menu chính'}).click();
-    await page.getByRole('button',{name:'Đăng xuất'}).last().click();
-  }
+  // Keep shared auth state transitions deterministic; mobile off-canvas logout/navigation is covered separately.
+  await page.setViewportSize({width:1440,height:900});
+  const desktop=page.getByRole('button',{name:'Đăng xuất'}).first();
+  await desktop.waitFor({state:'visible',timeout:15000});
+  await desktop.click();
   await page.getByRole('button',{name:'Đăng nhập'}).waitFor({state:'visible',timeout:15000});
 }
 async function nav(label){
