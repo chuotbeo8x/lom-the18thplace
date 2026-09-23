@@ -26,8 +26,8 @@ async function check(name,fn){
 }
 async function login(email,password){
   await page.goto(baseUrl,{waitUntil:'domcontentloaded'});
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Mật khẩu').fill(password);
+  await page.locator('input[type="email"]').first().fill(email);
+  await page.locator('input[type="password"]').first().fill(password);
   await page.getByRole('button',{name:'Đăng nhập'}).click();
   await page.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
 }
@@ -52,14 +52,14 @@ async function shot(name){if(shots) await page.screenshot({path:`${shots}/${name
 
 await check('Browser auth: invalid credentials show error without stale app',async()=>{
   await page.goto(baseUrl,{waitUntil:'domcontentloaded'});
-  await page.getByLabel('Email').fill(ownerEmail);
-  await page.getByLabel('Mật khẩu').fill(ownerPassword+'-wrong');
+  await page.locator('input[type="email"]').first().fill(ownerEmail);
+  await page.locator('input[type="password"]').first().fill(ownerPassword+'-wrong');
   await page.getByRole('button',{name:'Đăng nhập'}).click();
   await page.locator('p.text-red-600').waitFor({state:'visible',timeout:15000});
   assert.ok(await page.getByRole('button',{name:'Đăng nhập'}).isVisible());
 });
 await check('Browser auth: valid Owner login and bootstrap',async()=>{
-  await page.getByLabel('Mật khẩu').fill(ownerPassword);
+  await page.locator('input[type="password"]').first().fill(ownerPassword);
   await page.getByRole('button',{name:'Đăng nhập'}).click();
   await page.getByText('Tổng quan hôm nay',{exact:true}).first().waitFor({state:'visible',timeout:20000});
 });
@@ -169,8 +169,8 @@ await check('Browser role/viewport matrix: exact nav projection and scoped Locat
     const rolePage=await roleContext.newPage();
     try{
       await rolePage.goto(baseUrl,{waitUntil:'domcontentloaded'});
-      await rolePage.getByLabel('Email').fill(spec.email);
-      await rolePage.getByLabel('Mật khẩu').fill(spec.password);
+      await rolePage.locator('input[type="email"]').first().fill(spec.email);
+      await rolePage.locator('input[type="password"]').first().fill(spec.password);
       await rolePage.getByRole('button',{name:'Đăng nhập'}).click();
       await rolePage.getByText('The 18th Place',{exact:true}).first().waitFor({state:'visible',timeout:20000});
 
