@@ -365,8 +365,17 @@ await check('Assets: create/edit relationship and prohibited Location reassignme
   asset=await row(owner,'assets',{location_id:locA.id,space_id:spaceB.id,code:`${tag}-ASSET`,name:`${tag} Asset`,category:'equipment',condition:'good',purchase_price:100});
   await data(owner.from('assets').update({name:`${tag} Asset Updated`,condition:'needs_attention',updated_at:new Date().toISOString()}).eq('id',asset.id).eq('location_id',locA.id).select('id').single());
   const a=await data(owner.from('assets').select('*').eq('id',asset.id).single()); assert.equal(a.location_id,locA.id); assert.equal(a.condition,'needs_attention');
-  // Location is deliberately not part of the product edit payload; a Location Manager scoped only to A cannot move it to B.
-  await expectDenied(staff.RECEPTION.client.from('assets').update({location_id:locB.id}).eq('id',asset.id),'unauthorized asset reassignment');
+  // Location is deliberately not part of the product edit payload. A Maintenance user can manage Assets at A,
+  // but has no scope at B. PostgREST may surface an RLS-filtered UPDATE as success with zero affected rows,
+  // so verify both the affected-row result and the canonical persisted Location.
+  const reassignment=await staff.MAINTENANCE.client.from('assets').update({location_id:locB.id}).eq('id',asset.id).select('id,location_id');
+  if(reassignment.error){
+    assert.ok(reassignment.error,'asset reassignment denial error expected');
+  }else{
+    assert.equal(reassignment.data?.length ?? 0,0,'out-of-scope asset reassignment affected a row');
+  }
+  const persisted=await data(owner.from('assets').select('location_id').eq('id',asset.id).single());
+  assert.equal(persisted.location_id,locA.id,'asset Location changed across scope boundary');
 });
 
 await check('Maintenance: all severities + assignment/status lifecycle + generated repair task', async () => {
