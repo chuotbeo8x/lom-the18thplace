@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Wrench,
+  Calendar,
 } from 'lucide-react';
 
 export const CalendarView: React.FC = () => {
@@ -72,17 +73,22 @@ export const CalendarView: React.FC = () => {
     ? getOperationalDateKey(new Date(), calendarTimeZone)
     : toCalendarDateKey(new Date());
 
-  const daysOfWeekVi = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const daysOfWeekVi = vi.daysOfWeek.short;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header */}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.calendar.title}</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Ma trận trực quan quản lý lịch đặt phòng, thời gian nhận phòng và lịch bảo trì
-          </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center shrink-0 font-bold">
+            <Calendar className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.calendar.title}</h1>
+            <p className="text-xs text-slate-500 mt-0.5 break-words">
+              {vi.calendar.subtitle}
+            </p>
+          </div>
         </div>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -99,7 +105,7 @@ export const CalendarView: React.FC = () => {
             onClick={() => setStartDate(getOperationalCalendarDate(new Date(), calendarTimeZone))}
             className="min-h-11 min-w-0 flex-1 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 sm:flex-none"
           >
-            Hôm nay
+            {vi.calendar.today}
           </button>
           <button
             type="button"
@@ -119,7 +125,7 @@ export const CalendarView: React.FC = () => {
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-xs">
                 <th className="sticky left-0 z-10 w-36 min-w-36 border-r border-slate-200 bg-slate-50 px-3 py-3 sm:w-60 sm:min-w-60 sm:px-4">
-                  Không gian & Địa điểm
+                  {vi.calendar.spacesLocations}
                 </th>
                 {days.map((day, idx) => {
                   const isToday = toCalendarDateKey(day) === todayCalendarKey;

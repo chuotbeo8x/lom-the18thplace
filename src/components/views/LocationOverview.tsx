@@ -80,9 +80,9 @@ export const LocationOverview: React.FC<{
 
           <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs backdrop-blur-xs md:max-w-[45%]">
             <Users className="h-4 w-4 shrink-0 text-indigo-400" />
-            <span className="shrink-0">Quản lý:</span>
+            <span className="shrink-0">{vi.locations.managers}:</span>
             <span className="min-w-0 break-words font-semibold text-white">
-              {locManagers.length > 0 ? locManagers.map((m) => m.name).join(', ') : 'Chưa phân công'}
+              {locManagers.length > 0 ? locManagers.map((m) => m.name).join(', ') : vi.locations.noManager}
             </span>
           </div>
         </div>
@@ -91,41 +91,41 @@ export const LocationOverview: React.FC<{
       {/* Metrics Row */}
       <div className="grid grid-cols-2 gap-4 min-[430px]:grid-cols-3 lg:grid-cols-5">
         <StatCard
-          title="Tổng không gian"
+          title={vi.locationOverview.spacesCount}
           value={locSpaces.length}
-          subtitle="Khu vực sử dụng"
+          subtitle={vi.locationOverview.usableArea}
           icon={Layers}
           color="indigo"
           onClick={() => onNavigate('loc_spaces')}
         />
         <StatCard
-          title="Khách đến hôm nay"
+          title={vi.locationOverview.arrivalsToday}
           value={arrivals.length}
-          subtitle="Chờ nhận phòng"
+          subtitle={vi.locationOverview.pendingArrival}
           icon={LogIn}
           color="amber"
           onClick={() => onNavigate('loc_bookings')}
         />
         <StatCard
-          title="Khách đi hôm nay"
+          title={vi.locationOverview.departuresToday}
           value={departures.length}
-          subtitle="Đang lưu trú"
+          subtitle={vi.locationOverview.inHouse}
           icon={LogOut}
           color="slate"
           onClick={() => onNavigate('loc_bookings')}
         />
         <StatCard
-          title="Chưa dọn dẹp"
+          title={vi.locationOverview.uncleanedSpaces}
           value={dirtySpaces.length}
-          subtitle="Cần vệ sinh"
+          subtitle={vi.locationOverview.needCleaning}
           icon={AlertTriangle}
           color="rose"
           onClick={() => onNavigate('loc_spaces')}
         />
         <StatCard
-          title="Sự cố bảo trì"
+          title={vi.locationOverview.activeIssues}
           value={activeIssues.length}
-          subtitle="Đang xử lý"
+          subtitle={vi.locationOverview.inProgress}
           icon={Wrench}
           color="purple"
           onClick={() => onNavigate('loc_maintenance')}
@@ -137,12 +137,12 @@ export const LocationOverview: React.FC<{
         {/* Spaces Matrix */}
         <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
           <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
-            <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">Danh sách không gian tại {activeLocation.name}</h2>
+            <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.locationOverview.spacesTitle} tại {activeLocation.name}</h2>
             <button
               onClick={() => onNavigate('loc_spaces')}
               className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              Tất cả không gian <ArrowRight className="h-3.5 w-3.5" />
+              {vi.locationOverview.allSpaces} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -154,7 +154,7 @@ export const LocationOverview: React.FC<{
               >
                 <div className="min-w-0">
                   <div className="break-words text-xs font-bold text-slate-900">{sp.name}</div>
-                  <div className="break-words text-[11px] capitalize text-slate-500">{sp.type.replace('_', ' ')} • Sức chứa: {sp.capacity}</div>
+                  <div className="break-words text-[11px] capitalize text-slate-500">{sp.type.replace('_', ' ')} • {vi.spaces.capacity}: {sp.capacity}</div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1 min-[430px]:shrink-0 min-[430px]:justify-end">
@@ -170,12 +170,12 @@ export const LocationOverview: React.FC<{
         {/* Tasks & Maintenance */}
         <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
           <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
-            <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">Nhiệm vụ đang mở ({openTasks.length})</h2>
+            <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.locationOverview.openTasksTitle} ({openTasks.length})</h2>
             <button
               onClick={() => onNavigate('loc_tasks')}
               className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              Bảng nhiệm vụ <ArrowRight className="h-3.5 w-3.5" />
+              {vi.locationOverview.taskBoard} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -187,7 +187,7 @@ export const LocationOverview: React.FC<{
               >
                 <div className="min-w-0">
                   <div className="break-words text-xs font-semibold text-slate-900">{t.title}</div>
-                  <div className="text-[11px] text-slate-400">Hạn chót {formatOperationalDate(t.dueAt, activeLocation.timezone)}</div>
+                  <div className="text-[11px] text-slate-400">{vi.tasks.dueAt}: {formatOperationalDate(t.dueAt, activeLocation.timezone)}</div>
                 </div>
                 <div className="self-start min-[430px]:shrink-0 min-[430px]:self-auto"><Badge status={t.priority} size="sm" /></div>
               </div>

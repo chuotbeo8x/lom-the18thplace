@@ -6,7 +6,7 @@ import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
 import { vi } from '../../locales/vi';
-import { Plus, Search, MapPin, Clock, ArrowRight, Edit2, Users, Layers } from 'lucide-react';
+import { Plus, Search, MapPin, Clock, ArrowRight, Edit2, Users, Layers, Building2 } from 'lucide-react';
 import { Location } from '../../types';
 
 export const LocationsView: React.FC<{
@@ -115,11 +115,16 @@ export const LocationsView: React.FC<{
       {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
 
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{vi.locations.title}</h1>
-          <p className="mt-1 break-words text-xs text-slate-500">
-            Quản lý cơ sở vật chất, villa, văn phòng, nhà chung và địa điểm sự kiện (Tổng cộng {locations.length} địa điểm)
-          </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0 font-bold">
+            <Building2 className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.locations.title}</h1>
+            <p className="mt-0.5 break-words text-xs text-slate-500">
+              Quản lý cơ sở vật chất, villa, văn phòng, nhà chung và địa điểm sự kiện (Tổng cộng {locations.length} địa điểm)
+            </p>
+          </div>
         </div>
         {canCreateLocation(currentUser) && (
           <button
@@ -145,16 +150,16 @@ export const LocationsView: React.FC<{
         </div>
 
         <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
-          <span className="text-xs font-medium text-slate-500">Trạng thái:</span>
+          <span className="text-xs font-medium text-slate-500">{vi.locations.status}:</span>
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
           >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="active">Đang hoạt động</option>
-            <option value="maintenance">Đang bảo trì</option>
-            <option value="inactive">Tạm ngưng</option>
+            <option value="all">{vi.filters.allStatuses}</option>
+            <option value="active">{vi.statuses.active}</option>
+            <option value="maintenance">{vi.statuses.maintenance}</option>
+            <option value="inactive">{vi.statuses.inactive}</option>
           </select>
         </div>
       </div>
@@ -201,7 +206,7 @@ export const LocationsView: React.FC<{
                   <div className="flex min-w-0 items-start gap-1.5 text-slate-500">
                     <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
                     <span className="min-w-0 break-words">
-                      Nhận phòng {loc.defaultCheckInTime} • Trả phòng {loc.defaultCheckOutTime} ({loc.timezone})
+                      {vi.locations.checkInTime} {loc.defaultCheckInTime} • {vi.locations.checkOutTime} {loc.defaultCheckOutTime} ({loc.timezone})
                     </span>
                   </div>
                 </div>
@@ -210,13 +215,13 @@ export const LocationsView: React.FC<{
                   <div className="flex min-w-0 items-center gap-1.5">
                     <Layers className="h-4 w-4 shrink-0 text-indigo-600" />
                     <span className="font-semibold text-slate-900">{locSpaces.length}</span>
-                    <span className="text-slate-500">Không gian</span>
+                    <span className="text-slate-500">{vi.locations.spacesCount}</span>
                   </div>
 
                   <div className="flex min-w-0 items-start gap-1 min-[430px]:justify-end">
                     <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
                     <span className="min-w-0 break-words text-[11px] text-slate-500 min-[430px]:text-right">
-                      {managers.length > 0 ? managers.map((m) => m.name.split(' ')[0]).join(', ') : 'Chưa có quản lý'}
+                      {managers.length > 0 ? managers.map((m) => m.name.split(' ')[0]).join(', ') : vi.locations.noManager}
                     </span>
                   </div>
                 </div>
@@ -229,14 +234,14 @@ export const LocationsView: React.FC<{
                     onClick={() => handleOpenEditModal(loc)}
                     className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
                   >
-                    <Edit2 className="h-3.5 w-3.5" /> Chỉnh sửa
+                    <Edit2 className="h-3.5 w-3.5" /> {vi.common.edit}
                   </button>
                 )}
                 <button
                   onClick={() => onOpenWorkspace(loc.id)}
                   className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700"
                 >
-                  Mở workspace <ArrowRight className="h-3.5 w-3.5" />
+                  {vi.locations.openWorkspace} <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
@@ -244,11 +249,17 @@ export const LocationsView: React.FC<{
         })}
       </div>
 
+      {filteredLocations.length === 0 && (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          {vi.empty.noLocations}
+        </div>
+      )}
+
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingLocation ? 'Chỉnh sửa địa điểm' : vi.locations.addLocation}
-        subtitle="Cấu hình thông tin địa điểm, múi giờ và thời gian nhận/trả phòng"
+        title={editingLocation ? vi.locations.modal.editTitle : vi.locations.addLocation}
+        subtitle={vi.locations.modal.editSubtitle}
         maxWidth="2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -294,15 +305,15 @@ export const LocationsView: React.FC<{
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Trạng thái vận hành</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.status}</label>
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as Location['status'] })}
                 className={fieldClass}
               >
-                <option value="active">Đang hoạt động</option>
-                <option value="maintenance">Bảo trì</option>
-                <option value="inactive">Tạm ngưng</option>
+                <option value="active">{vi.statuses.active}</option>
+                <option value="maintenance">{vi.statuses.maintenance}</option>
+                <option value="inactive">{vi.statuses.inactive}</option>
               </select>
             </div>
           </div>
@@ -319,7 +330,7 @@ export const LocationsView: React.FC<{
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Mô tả địa điểm</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.description}</label>
             <textarea
               rows={2}
               value={formData.description}
@@ -331,7 +342,7 @@ export const LocationsView: React.FC<{
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Múi giờ</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.timezone}</label>
               <input
                 type="text"
                 value={formData.timezone}
@@ -360,7 +371,7 @@ export const LocationsView: React.FC<{
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">URL Hình ảnh ảnh bìa</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.coverImage}</label>
             <input
               type="text"
               value={formData.coverImage}

@@ -14,6 +14,7 @@ import {
   Plus,
   Search,
   ShieldAlert,
+  BookOpen,
 } from 'lucide-react';
 import {
   Booking,
@@ -182,11 +183,16 @@ export const BookingsView: React.FC = () => {
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.bookings.title}</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {vi.bookings.subtitle} ({filteredBookings.length} đơn đặt)
-          </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 font-bold">
+            <BookOpen className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.bookings.title}</h1>
+            <p className="text-xs text-slate-500 mt-0.5 break-words">
+              {vi.bookings.subtitle} ({filteredBookings.length} đơn đặt)
+            </p>
+          </div>
         </div>
         <button
           disabled={mutationPending || !(locations.some(l => hasCapabilityWithLocation(currentUser, 'manageBookings', l.id)))} onClick={handleOpenCreateModal}
@@ -216,12 +222,12 @@ export const BookingsView: React.FC = () => {
               onChange={(e) => setFilterStatus(e.target.value)}
               className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="all">Tất cả trạng thái đặt chỗ</option>
-              <option value="confirmed">Đã xác nhận</option>
-              <option value="checked_in">Đã nhận phòng</option>
-              <option value="checked_out">Đã trả phòng</option>
-              <option value="pending">Chờ duyệt</option>
-              <option value="cancelled">Đã hủy</option>
+              <option value="all">{vi.filters.allBookingStatuses}</option>
+              <option value="confirmed">{vi.statuses.confirmed}</option>
+              <option value="checked_in">{vi.statuses.checked_in}</option>
+              <option value="checked_out">{vi.statuses.checked_out}</option>
+              <option value="pending">{vi.statuses.draft}</option>
+              <option value="cancelled">{vi.statuses.cancelled}</option>
             </select>
 
             {canReadBookingSensitive && (
@@ -230,10 +236,10 @@ export const BookingsView: React.FC = () => {
                 onChange={(e) => setFilterPayment(e.target.value)}
                 className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
               >
-                <option value="all">Tất cả trạng thái thanh toán</option>
-                <option value="paid">Đã thanh toán</option>
-                <option value="unpaid">Chưa thanh toán</option>
-                <option value="partial">Thanh toán một phần</option>
+                <option value="all">{vi.filters.allPaymentStatuses}</option>
+                <option value="paid">{vi.statuses.fully_paid}</option>
+                <option value="unpaid">{vi.statuses.unpaid}</option>
+                <option value="partial">{vi.statuses.deposit_paid}</option>
               </select>
             )}
           </div>
@@ -259,7 +265,7 @@ export const BookingsView: React.FC = () => {
               {filteredBookings.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-8 text-slate-500">
-                    Không tìm thấy đơn đặt chỗ phù hợp.
+                    {vi.empty.noBookings}
                   </td>
                 </tr>
               ) : (

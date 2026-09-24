@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Building2, Mail, Phone, Search, User } from 'lucide-react';
+import { Building2, Mail, Phone, Search, User, Users } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { getLocalizedStatus } from '../../locales/vi';
+import { vi, getLocalizedStatus } from '../../locales/vi';
 
 /**
  * Read-only operational directory for roles that may legitimately know local
@@ -27,10 +27,17 @@ export const PeopleDirectoryView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Danh bạ vận hành</h1>
-        <p className="mt-1 text-xs text-slate-500">
-          Thông tin đồng nghiệp được phép hiển thị trong phạm vi cơ sở hiện tại ({scopedPeople.length} người)
-        </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0 font-bold">
+            <Users className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.people.directoryTitle}</h1>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {vi.people.directorySubtitle} ({scopedPeople.length} người)
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
@@ -40,7 +47,7 @@ export const PeopleDirectoryView: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Tìm theo tên hoặc thông tin được phép xem..."
+            placeholder={vi.people.searchPlaceholder}
             className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-3 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
           />
         </div>
@@ -99,7 +106,7 @@ export const PeopleDirectoryView: React.FC = () => {
 
         {scopedPeople.length === 0 && (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 md:col-span-2 lg:col-span-3">
-            Không có thông tin danh bạ nào trong phạm vi hiện tại.
+            {vi.empty.noPeople}
           </div>
         )}
       </div>

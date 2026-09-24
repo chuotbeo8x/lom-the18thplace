@@ -168,11 +168,16 @@ export const PeopleView: React.FC = () => {
       {mutationError && <p role="alert" className="text-sm text-red-600 break-words">{mutationError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-2xs">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.people.title}</h1>
-          <p className="text-xs text-slate-500 mt-1 break-words">
-            Quản lý đội ngũ nhân sự, phân công địa điểm và vai trò vận hành ({filteredPeople.length} nhân sự)
-          </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0 font-bold">
+            <Users className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.people.title}</h1>
+            <p className="text-xs text-slate-500 mt-0.5 break-words">
+              Quản lý đội ngũ nhân sự, phân công địa điểm và vai trò vận hành ({filteredPeople.length} nhân sự)
+            </p>
+          </div>
         </div>
         <button
           disabled={mutationPending || !(hasCapability(currentUser, 'managePeople'))} onClick={handleOpenCreateModal}
@@ -202,7 +207,7 @@ export const PeopleView: React.FC = () => {
               onChange={(e) => setFilterRole(e.target.value)}
               className="min-h-11 w-full px-3 py-2 text-base sm:w-auto sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
             >
-              <option value="all">Tất cả vai trò</option>
+              <option value="all">{vi.filters.allRoles}</option>
               {allRoles.map((r) => (
                 <option key={r} value={r}>
                   {roleLabels[r]}
@@ -268,7 +273,7 @@ export const PeopleView: React.FC = () => {
                 {/* Assigned Locations */}
                 <div className="pt-2 border-t border-slate-100">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Địa điểm quản lý ({assignedLocs.length})
+                    {vi.people.assignedLocations} ({assignedLocs.length})
                   </span>
                   <div className="flex flex-wrap gap-1">
                     {assignedLocs.map((loc) => (
@@ -286,7 +291,7 @@ export const PeopleView: React.FC = () => {
                   disabled={mutationPending || !(hasCapability(currentUser, 'managePeople') && (currentUser.roles.includes('owner') || !person.roles.some(r => r === 'owner' || r === 'admin')))} onClick={() => handleOpenEditModal(person)}
                   className="min-h-11 w-full px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-colors sm:w-auto"
                 >
-                  <Edit2 className="w-3.5 h-3.5 shrink-0" /> <span>Chỉnh sửa hồ sơ & vai trò</span>
+                  <Edit2 className="w-3.5 h-3.5 shrink-0" /> <span>{vi.people.editProfile}</span>
                 </button>
               </div>
             </div>
@@ -298,7 +303,7 @@ export const PeopleView: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={closeModal}
-        title={editingPerson ? 'Chỉnh sửa hồ sơ nhân sự' : vi.people.addPerson}
+        title={editingPerson ? vi.people.modal.editTitle : vi.people.addPerson}
         subtitle="Thiết lập thông tin liên hệ, vai trò và quyền truy cập địa điểm"
         maxWidth="lg"
       >

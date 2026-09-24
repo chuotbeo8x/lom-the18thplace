@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { vi, formatDateTime } from '../../locales/vi';
-import { Search, User } from 'lucide-react';
+import { Search, User, History } from 'lucide-react';
 
 export const ActivityView: React.FC = () => {
   const { activityLogs, locations, currentLocationId } = useApp();
@@ -23,11 +23,16 @@ export const ActivityView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.activity.title}</h1>
-          <p className="mt-1 break-words text-xs text-slate-500">
-            Lịch sử nhật ký ghi lại các thay đổi trạng thái, đặt phòng, hoàn thành nhiệm vụ và bảo trì
-          </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-slate-500/10 text-slate-700 flex items-center justify-center shrink-0 font-bold">
+            <History className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.activity.title}</h1>
+            <p className="mt-0.5 break-words text-xs text-slate-500">
+              Lịch sử nhật ký ghi lại các thay đổi trạng thái, đặt phòng, hoàn thành nhiệm vụ và bảo trì
+            </p>
+          </div>
         </div>
       </div>
 

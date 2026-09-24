@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { Search, SlidersHorizontal, Layers } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useMutation } from '../../hooks/useMutation';
 import { Badge } from '../common/Badge';
@@ -38,10 +38,17 @@ export const OperationalSpacesView: React.FC = () => {
       {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{vi.spaces.title}</h1>
-        <p className="mt-1 text-xs text-slate-500">
-          Trạng thái vận hành của các không gian trong phạm vi cơ sở được phân công ({filteredSpaces.length} không gian)
-        </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0 font-bold">
+            <Layers className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.spaces.title}</h1>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {vi.spaces.operationalSubtitle} ({filteredSpaces.length} {vi.spaces.spacesCountUnit})
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
@@ -87,14 +94,14 @@ export const OperationalSpacesView: React.FC = () => {
 
                 {pendingTurnover && (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
-                    Phòng đang chờ hoàn tất công việc vệ sinh sau checkout. Hãy hoàn thành nhiệm vụ turnover để chuyển phòng sang sạch.
+                    {vi.spaces.turnoverNotice}
                   </p>
                 )}
 
                 {mayUpdateHousekeeping && (
                   <div className="border-t border-slate-100 pt-3">
                     <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                      <SlidersHorizontal className="h-3.5 w-3.5" /> Trạng thái vệ sinh
+                      <SlidersHorizontal className="h-3.5 w-3.5" /> {vi.spaces.housekeepingStatus}
                     </label>
                     <select
                       disabled={mutationPending}
@@ -102,9 +109,9 @@ export const OperationalSpacesView: React.FC = () => {
                       onChange={(event) => void updateHousekeeping(space.id, event.target.value as SpaceHousekeepingStatus)}
                       className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-60 sm:text-xs"
                     >
-                      <option value="clean" disabled={Boolean(pendingTurnover)}>Đã dọn dẹp (Sẵn sàng)</option>
-                      <option value="dirty">Chưa dọn dẹp (Cần vệ sinh)</option>
-                      <option value="inspecting">Đang kiểm tra chất lượng</option>
+                      <option value="clean" disabled={Boolean(pendingTurnover)}>{vi.statuses.clean}</option>
+                      <option value="dirty">{vi.statuses.dirty}</option>
+                      <option value="inspecting">{vi.statuses.inspecting}</option>
                     </select>
                   </div>
                 )}
@@ -115,7 +122,7 @@ export const OperationalSpacesView: React.FC = () => {
 
         {filteredSpaces.length === 0 && (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 md:col-span-2 lg:col-span-3">
-            Không có không gian nào trong phạm vi hiện tại.
+            {vi.empty.noSpaces}
           </div>
         )}
       </div>

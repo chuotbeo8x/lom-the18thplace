@@ -131,8 +131,8 @@ export const TodayView: React.FC<{
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">{vi.today.title}</h1>
-            <span className="rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-              Trực tiếp (Thời gian thực)
+            <span className="hidden md:block rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+              {vi.dashboard.liveStatus}
             </span>
           </div>
           <p className="mt-1 break-words text-xs text-slate-500">
@@ -164,10 +164,10 @@ export const TodayView: React.FC<{
               <ShieldAlert className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-rose-900">Cảnh báo vận hành cần xử lý ngay</h3>
+              <h3 className="text-sm font-semibold text-rose-900">{vi.dashboard.criticalAlertTitle}</h3>
               <p className="mt-0.5 break-words text-xs text-rose-700">
-                {overdueTasks.length} nhiệm vụ trễ hạn • {criticalIssues.length} sự cố bảo trì nghiêm trọng •{' '}
-                {dirtySpaces.length} không gian chưa vệ sinh
+                {overdueTasks.length} {vi.dashboard.overdueTasks} • {criticalIssues.length} {vi.dashboard.criticalIssues} •{' '}
+                {dirtySpaces.length} {vi.dashboard.dirtySpaces}
               </p>
             </div>
           </div>
@@ -177,7 +177,7 @@ export const TodayView: React.FC<{
                 onClick={() => onNavigate(currentLocationId ? 'loc_tasks' : 'tasks')}
                 className="min-h-11 w-full rounded-lg bg-rose-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-rose-700 md:w-auto"
               >
-                Xử lý nhiệm vụ quá hạn ({overdueTasks.length})
+                {vi.dashboard.handleOverdueTasks} ({overdueTasks.length})
               </button>
             )}
           </div>
@@ -253,7 +253,7 @@ export const TodayView: React.FC<{
               </span>
               {todayArrivals.length === 0 ? (
                 <div className="rounded-lg bg-slate-50 p-3 text-center text-xs text-slate-500">
-                  Không có lượt nhận phòng dự kiến hôm nay.
+                  {vi.dashboard.noArrivalsToday}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -276,7 +276,7 @@ export const TodayView: React.FC<{
                             <Badge status={bk.bookingStatus} size="sm" />
                             {isDirty && (
                               <span className="rounded border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
-                                PHÒNG CHƯA DỌN
+                                {vi.statuses.dirty.toUpperCase()}
                               </span>
                             )}
                           </div>
@@ -284,7 +284,7 @@ export const TodayView: React.FC<{
                             {assignedSpaces.map((s) => s.name).join(', ') || 'Chưa gán phòng'} • {loc?.name}
                           </p>
                           <p className="mt-0.5 text-[11px] text-slate-400">
-                            Giờ dự kiến: {formatOperationalTime(bk.startDateTime, loc?.timezone)} • {bk.guestCount} khách
+                            Giờ dự kiến: {formatOperationalTime(bk.startDateTime, loc?.timezone)} • {bk.guestCount} {vi.dashboard.guestCount}
                           </p>
                         </div>
                         <button
@@ -308,7 +308,7 @@ export const TodayView: React.FC<{
               </span>
               {todayDepartures.length === 0 ? (
                 <div className="rounded-lg bg-slate-50 p-3 text-center text-xs text-slate-500">
-                  Không có khách trả phòng trong ngày hôm nay.
+                  {vi.dashboard.noDeparturesToday}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -360,7 +360,7 @@ export const TodayView: React.FC<{
               onClick={() => onNavigate(currentLocationId ? 'loc_spaces' : 'spaces')}
               className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              Tất cả không gian <ArrowRight className="h-3.5 w-3.5" />
+              {vi.locationOverview.allSpaces} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -399,19 +399,19 @@ export const TodayView: React.FC<{
           <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
             <div className="flex min-w-0 items-start gap-2">
               <Clock className="mt-px h-5 w-5 shrink-0 text-indigo-600" />
-              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">Nhiệm vụ hôm nay ({todayDueTasks.length})</h2>
+              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.locationOverview.openTasksTitle} ({todayDueTasks.length})</h2>
             </div>
             <button
               onClick={() => onNavigate(currentLocationId ? 'loc_tasks' : 'tasks')}
               className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"
             >
-              Bảng công việc <ArrowRight className="h-3.5 w-3.5" />
+              {vi.locationOverview.taskBoard} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           <div className="space-y-3">
             {todayDueTasks.length === 0 ? (
-              <p className="py-4 text-center text-xs text-slate-500">Không có nhiệm vụ nào cần làm hôm nay.</p>
+              <p className="py-4 text-center text-xs text-slate-500">{vi.dashboard.noOpenTasks}</p>
             ) : (
               todayDueTasks.slice(0, 5).map((task) => {
                 const isOverdue = isTaskOverdue(task, now);
@@ -483,7 +483,7 @@ export const TodayView: React.FC<{
 
           <div className="space-y-3">
             {openIssues.length === 0 ? (
-              <p className="py-4 text-center text-xs text-slate-500">Không có sự cố bảo trì chưa xử lý.</p>
+              <p className="py-4 text-center text-xs text-slate-500">{vi.dashboard.noOpenIssues}</p>
             ) : (
               openIssues.map((iss) => (
                 <div

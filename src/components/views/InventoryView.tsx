@@ -40,16 +40,17 @@ import {
   getActiveInventoryCategories,
   getActiveInventoryItems,
 } from '../../services/inventoryAggregatePresentation';
+import { vi } from '../../locales/vi';
 
 const MOVEMENT_TYPE_OPTIONS: Array<{ value: StockMovementType; label: string }> = [
-  { value: 'stock_in', label: '📥 Nhập kho (Stock In)' },
-  { value: 'stock_out', label: '📤 Xuất kho (Stock Out)' },
-  { value: 'consumption', label: '🧹 Sử dụng buồng phòng / vận hành (Consumption)' },
-  { value: 'transfer', label: '🔄 Chuyển kho nội bộ (Transfer)' },
-  { value: 'adjustment_in', label: '📈 Điều chỉnh tăng (Adjustment In)' },
-  { value: 'adjustment_out', label: '📉 Điều chỉnh giảm (Adjustment Out)' },
-  { value: 'damaged', label: '⚠️ Ghi nhận hư hỏng (Damaged)' },
-  { value: 'lost', label: '🚨 Ghi nhận thất thoát (Lost)' },
+  { value: 'stock_in', label: vi.inventory.movementTypes.stock_in },
+  { value: 'stock_out', label: vi.inventory.movementTypes.stock_out },
+  { value: 'consumption', label: vi.inventory.movementTypes.consumption },
+  { value: 'transfer', label: vi.inventory.movementTypes.transfer },
+  { value: 'adjustment_in', label: vi.inventory.movementTypes.adjustment_in },
+  { value: 'adjustment_out', label: vi.inventory.movementTypes.adjustment_out },
+  { value: 'damaged', label: vi.inventory.movementTypes.damaged },
+  { value: 'lost', label: vi.inventory.movementTypes.lost },
 ];
 
 export const InventoryView: React.FC = () => {
@@ -422,12 +423,12 @@ export const InventoryView: React.FC = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Quản lý Vật tư Tiêu hao (Inventory)
+              {vi.inventory.title}
             </h1>
             <p className="text-sm text-slate-500">
               {currentLocationId
-                ? `Vật tư tiêu hao tại ${locations.find((l) => l.id === currentLocationId)?.name}`
-                : 'Theo dõi tồn kho tiêu hao, định mức cảnh báo & biến động toàn hệ thống'}
+                ? vi.inventory.subtitleLocation(locations.find((l) => l.id === currentLocationId)?.name || '')
+                : vi.inventory.subtitle}
             </p>
           </div>
         </div>
@@ -439,7 +440,7 @@ export const InventoryView: React.FC = () => {
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-xl transition-colors shadow-2xs cursor-pointer"
             >
               <ArrowRightLeft className="w-4 h-4" />
-              <span>{canRecordPrivilegedMovement ? 'Biến động kho (Nhập/Xuất/Chuyển)' : 'Ghi nhận sử dụng vật tư'}</span>
+              <span>{canRecordPrivilegedMovement ? vi.inventory.actions.recordMovement : vi.inventory.actions.recordConsumption}</span>
             </button>
           )}
 
@@ -449,7 +450,7 @@ export const InventoryView: React.FC = () => {
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl transition-colors shadow-2xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Thêm vật tư</span>
+              <span>{vi.inventory.actions.addItem}</span>
             </button>
           )}
         </div>
@@ -473,7 +474,7 @@ export const InventoryView: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
-              Tồn kho an toàn
+              {vi.inventory.levels.optimal}
             </span>
             <div className="text-2xl font-bold text-emerald-700 mt-1">{metrics.healthy}</div>
             <div className="text-xs text-emerald-600/80 mt-0.5">Trên định mức tối thiểu</div>
@@ -486,7 +487,7 @@ export const InventoryView: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-amber-600">
-              Cảnh báo sắp hết
+              {vi.inventory.levels.low}
             </span>
             <div className="text-2xl font-bold text-amber-700 mt-1">{metrics.lowStock}</div>
             <div className="text-xs text-amber-600/80 mt-0.5">Cần bổ sung kho sớm</div>
@@ -499,7 +500,7 @@ export const InventoryView: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-rose-600">
-              Hết hàng (Out of stock)
+              {vi.inventory.levels.out_of_stock}
             </span>
             <div className="text-2xl font-bold text-rose-700 mt-1">{metrics.outOfStock}</div>
             <div className="text-xs text-rose-600/80 mt-0.5">Khẩn cấp cần nhập hàng</div>
@@ -521,7 +522,7 @@ export const InventoryView: React.FC = () => {
           }`}
         >
           <Boxes className="w-4 h-4" />
-          <span>Danh mục & Tồn kho ({filteredItemSummaries.length})</span>
+          <span>{vi.inventory.tabs.items} ({filteredItemSummaries.length})</span>
         </button>
 
         <button
@@ -533,7 +534,7 @@ export const InventoryView: React.FC = () => {
           }`}
         >
           <MapPin className="w-4 h-4" />
-          <span>Vị trí kho lưu trữ ({relevantStockLocations.length})</span>
+          <span>{vi.inventory.tabs.stockLocations} ({relevantStockLocations.length})</span>
         </button>
 
         <button
@@ -545,7 +546,7 @@ export const InventoryView: React.FC = () => {
           }`}
         >
           <History className="w-4 h-4" />
-          <span>Lịch sử biến động ({stockMovements.length})</span>
+          <span>{vi.inventory.tabs.movements} ({stockMovements.length})</span>
         </button>
 
         <button
@@ -557,7 +558,7 @@ export const InventoryView: React.FC = () => {
           }`}
         >
           <Settings2 className="w-4 h-4" />
-          <span>Cấu hình Định mức</span>
+          <span>{vi.inventory.actions.configureParLevels}</span>
         </button>
       </div>
 
@@ -583,7 +584,7 @@ export const InventoryView: React.FC = () => {
                 onChange={(e) => setSelectedCategoryId(e.target.value)}
                 className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
-                <option value="all">Tất cả danh mục</option>
+                <option value="all">{vi.filters.allCategories}</option>
                 {activeInventoryCategories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -596,9 +597,9 @@ export const InventoryView: React.FC = () => {
                 onChange={(e) => setSelectedStatusFilter(e.target.value as any)}
                 className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
-                <option value="all">Tất cả trạng thái tồn</option>
-                <option value="low_stock">⚠️ Cảnh báo sắp hết</option>
-                <option value="out_of_stock">🚨 Hết hàng</option>
+                <option value="all">{vi.filters.allStatuses}</option>
+                <option value="low_stock">⚠️ {vi.inventory.levels.low}</option>
+                <option value="out_of_stock">🚨 {vi.inventory.levels.out_of_stock}</option>
               </select>
 
               {hasCapability(currentUser, 'manageOrganization') && (
@@ -606,7 +607,7 @@ export const InventoryView: React.FC = () => {
                   onClick={() => setIsNewCategoryModalOpen(true)}
                   className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  + Danh mục
+                  + {vi.inventory.actions.addCategory}
                 </button>
               )}
             </div>
@@ -618,21 +619,21 @@ export const InventoryView: React.FC = () => {
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3.5 px-4">Mã & Tên vật tư</th>
-                    <th className="py-3.5 px-4">Danh mục</th>
-                    <th className="py-3.5 px-4">Đơn vị</th>
-                    <th className="py-3.5 px-4 text-center">Định mức Min</th>
-                    <th className="py-3.5 px-4 text-center">Tổng tồn kho</th>
-                    <th className="py-3.5 px-4">Phân bổ tại các Kho</th>
-                    <th className="py-3.5 px-4">Trạng thái</th>
-                    <th className="py-3.5 px-4 text-right">Thao tác</th>
+                    <th className="py-3.5 px-4">{vi.inventory.fields.name}</th>
+                    <th className="py-3.5 px-4">{vi.inventory.fields.category}</th>
+                    <th className="py-3.5 px-4">{vi.inventory.fields.unit}</th>
+                    <th className="py-3.5 px-4 text-center">{vi.inventory.fields.alertThreshold}</th>
+                    <th className="py-3.5 px-4 text-center">{vi.inventory.fields.currentStock}</th>
+                    <th className="py-3.5 px-4">{vi.inventory.fields.stockLocation}</th>
+                    <th className="py-3.5 px-4">{vi.common.status}</th>
+                    <th className="py-3.5 px-4 text-right">{vi.common.actions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredItemSummaries.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-slate-400">
-                        Không tìm thấy vật tư phù hợp.
+                        {vi.inventory.empty.noItems}
                       </td>
                     </tr>
                   ) : (
@@ -703,19 +704,19 @@ export const InventoryView: React.FC = () => {
                             {summary.status === 'out_of_stock' && (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/60">
                                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-                                Hết hàng
+                                {vi.inventory.levels.out_of_stock}
                               </span>
                             )}
                             {summary.status === 'low_stock' && (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
                                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                Sắp hết
+                                {vi.inventory.levels.low}
                               </span>
                             )}
                             {summary.status === 'healthy' && (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                An toàn
+                                {vi.inventory.levels.optimal}
                               </span>
                             )}
                           </td>
@@ -726,7 +727,7 @@ export const InventoryView: React.FC = () => {
                                 {movementLocationId && canRecordStockMovementType(currentUser, movementLocationId, 'stock_in') && (
                                   <button
                                     onClick={() => handleOpenMovementModal(item, 'stock_in')}
-                                    title="Nhập thêm hàng"
+                                    title={vi.inventory.movementTypes.stock_in}
                                     className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
                                   >
                                     <ArrowDownLeft className="w-4 h-4" />
@@ -735,7 +736,7 @@ export const InventoryView: React.FC = () => {
                                 {movementLocationId && canRecordStockMovementType(currentUser, movementLocationId, 'consumption') && (
                                   <button
                                     onClick={() => handleOpenMovementModal(item, 'consumption')}
-                                    title="Xuất/Sử dụng"
+                                    title={vi.inventory.movementTypes.consumption}
                                     className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                                   >
                                     <ArrowUpRight className="w-4 h-4" />
@@ -744,7 +745,7 @@ export const InventoryView: React.FC = () => {
                                 {movementLocationId && canRecordStockMovementType(currentUser, movementLocationId, 'transfer') && (
                                   <button
                                     onClick={() => handleOpenMovementModal(item, 'transfer')}
-                                    title="Chuyển kho"
+                                    title={vi.inventory.movementTypes.transfer}
                                     className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
                                   >
                                     <ArrowRightLeft className="w-4 h-4" />
@@ -769,7 +770,7 @@ export const InventoryView: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
             <div>
-              <h2 className="font-bold text-slate-900">Vị trí & Kho lưu trữ vật tư</h2>
+              <h2 className="font-bold text-slate-900">{vi.inventory.tabs.stockLocations}</h2>
               <p className="text-xs text-slate-500">Quản lý các kho tổng, quầy lễ tân, tủ buồng phòng và kho kỹ thuật</p>
             </div>
             {canManageStockLocs && (
@@ -778,7 +779,7 @@ export const InventoryView: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs rounded-xl transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Thêm kho/vị trí mới</span>
+                <span>{vi.inventory.actions.addStockLocation}</span>
               </button>
             )}
           </div>
@@ -827,7 +828,7 @@ export const InventoryView: React.FC = () => {
       {activeTab === 'movements' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
           <div className="p-4 border-b border-slate-200/80 flex items-center justify-between">
-            <h2 className="font-bold text-slate-900">Lịch sử Biến động kho (Stock Ledger)</h2>
+            <h2 className="font-bold text-slate-900">{vi.inventory.tabs.movements}</h2>
             <span className="text-xs font-mono text-slate-500">{stockMovements.length} giao dịch</span>
           </div>
 
@@ -835,21 +836,21 @@ export const InventoryView: React.FC = () => {
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3.5 px-4">Thời gian</th>
-                  <th className="py-3.5 px-4">Vật tư</th>
-                  <th className="py-3.5 px-4">Loại giao dịch</th>
-                  <th className="py-3.5 px-4">Từ Kho</th>
-                  <th className="py-3.5 px-4">Đến Kho</th>
-                  <th className="py-3.5 px-4 text-center">Số lượng</th>
-                  <th className="py-3.5 px-4">Người thực hiện</th>
-                  <th className="py-3.5 px-4">Ghi chú & Lý do</th>
+                  <th className="py-3.5 px-4">{vi.common.createdAt}</th>
+                  <th className="py-3.5 px-4">{vi.inventory.fields.name}</th>
+                  <th className="py-3.5 px-4">{vi.common.type}</th>
+                  <th className="py-3.5 px-4">{vi.inventory.fields.sourceLocation}</th>
+                  <th className="py-3.5 px-4">{vi.inventory.fields.destinationLocation}</th>
+                  <th className="py-3.5 px-4 text-center">{vi.inventory.fields.quantity}</th>
+                  <th className="py-3.5 px-4">{vi.common.assignee}</th>
+                  <th className="py-3.5 px-4">{vi.inventory.fields.reason}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {stockMovements.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-12 text-center text-slate-400">
-                      Chưa có giao dịch biến động kho nào.
+                      {vi.inventory.empty.noMovements}
                     </td>
                   </tr>
                 ) : (
@@ -860,14 +861,14 @@ export const InventoryView: React.FC = () => {
                     const movementLocation = locations.find((l) => l.id === mov.locationId);
 
                     const movementLabels: Record<StockMovementType, { label: string; style: string }> = {
-                      stock_in: { label: 'Nhập kho', style: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                      stock_out: { label: 'Xuất kho', style: 'bg-blue-50 text-blue-700 border-blue-200' },
-                      transfer: { label: 'Chuyển kho', style: 'bg-purple-50 text-purple-700 border-purple-200' },
-                      consumption: { label: 'Sử dụng', style: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
-                      adjustment_in: { label: 'Đ/Chỉnh tăng', style: 'bg-teal-50 text-teal-700 border-teal-200' },
-                      adjustment_out: { label: 'Đ/Chỉnh giảm', style: 'bg-amber-50 text-amber-700 border-amber-200' },
-                      damaged: { label: 'Hư hỏng', style: 'bg-rose-50 text-rose-700 border-rose-200' },
-                      lost: { label: 'Thất thoát', style: 'bg-slate-100 text-slate-700 border-slate-300' },
+                      stock_in: { label: vi.statuses.stock_in, style: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                      stock_out: { label: vi.statuses.stock_out, style: 'bg-blue-50 text-blue-700 border-blue-200' },
+                      transfer: { label: vi.statuses.transfer, style: 'bg-purple-50 text-purple-700 border-purple-200' },
+                      consumption: { label: vi.statuses.consumption, style: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+                      adjustment_in: { label: vi.statuses.adjustment_in, style: 'bg-teal-50 text-teal-700 border-teal-200' },
+                      adjustment_out: { label: vi.statuses.adjustment_out, style: 'bg-amber-50 text-amber-700 border-amber-200' },
+                      damaged: { label: vi.statuses.damaged, style: 'bg-rose-50 text-rose-700 border-rose-200' },
+                      lost: { label: vi.statuses.lost, style: 'bg-slate-100 text-slate-700 border-slate-300' },
                     };
 
                     const meta = movementLabels[mov.type] || { label: mov.type, style: 'bg-slate-100 text-slate-700' };
@@ -997,8 +998,8 @@ export const InventoryView: React.FC = () => {
                 <ArrowRightLeft className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-lg">Ghi nhận Biến động kho</h3>
-                <p className="text-xs text-slate-500">Số dư được kiểm tra và cập nhật cùng giao dịch kho.</p>
+                <h3 className="font-bold text-slate-900 text-lg">{vi.inventory.modals.movementTitle}</h3>
+                <p className="text-xs text-slate-500">{vi.inventory.modals.movementSubtitle}</p>
               </div>
             </div>
 
@@ -1019,7 +1020,7 @@ export const InventoryView: React.FC = () => {
               {/* Select Item */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Vật tư tiêu hao <span className="text-rose-500">*</span>
+                  {vi.inventory.fields.name} <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={movementForm.inventoryItemId}
@@ -1042,7 +1043,7 @@ export const InventoryView: React.FC = () => {
               {/* Select Movement Type */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Loại giao dịch <span className="text-rose-500">*</span>
+                  {vi.common.type} <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={movementForm.type}
@@ -1066,7 +1067,7 @@ export const InventoryView: React.FC = () => {
                 movementForm.type === 'lost') && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Xuất / Lấy từ kho nguồn <span className="text-rose-500">*</span>
+                    {vi.inventory.fields.sourceLocation} <span className="text-rose-500">*</span>
                   </label>
                   <select
                     value={movementForm.fromStockLocationId}
@@ -1095,7 +1096,7 @@ export const InventoryView: React.FC = () => {
                 movementForm.type === 'adjustment_in') && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nhập / Chuyển tới kho đích <span className="text-rose-500">*</span>
+                    {vi.inventory.fields.destinationLocation} <span className="text-rose-500">*</span>
                   </label>
                   <select
                     value={movementForm.toStockLocationId}
@@ -1114,7 +1115,7 @@ export const InventoryView: React.FC = () => {
               {/* Quantity */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Số lượng ({selectedMovementItem?.baseUnit || 'đơn vị'}) <span className="text-rose-500">*</span>
+                  {vi.inventory.fields.quantity} ({selectedMovementItem?.baseUnit || 'đơn vị'}) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -1127,7 +1128,7 @@ export const InventoryView: React.FC = () => {
 
               {/* Reason / Note */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Lý do & Ghi chú</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.reason}</label>
                 <input
                   type="text"
                   placeholder="VD: Cấp phát định kỳ buồng phòng / Hóa đơn GTGT #88210..."
@@ -1143,14 +1144,14 @@ export const InventoryView: React.FC = () => {
                   onClick={() => setIsMovementModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm rounded-xl transition-colors cursor-pointer"
                 >
-                  Hủy
+                  {vi.common.cancel}
                 </button>
 
                 <button
                   disabled={mutationPending || isSubmittingMovement} type="submit"
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium text-sm rounded-xl transition-colors cursor-pointer shadow-2xs"
                 >
-                  {isSubmittingMovement ? 'Đang xử lý...' : 'Xác nhận giao dịch'}
+                  {isSubmittingMovement ? vi.common.loading : vi.inventory.actions.confirmMovement}
                 </button>
               </div>
             </form>
@@ -1169,12 +1170,12 @@ export const InventoryView: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-bold text-slate-900 text-lg mb-4">Đăng ký Vật tư Tiêu hao Mới</h3>
+            <h3 className="font-bold text-slate-900 text-lg mb-4">{vi.inventory.modals.newItemTitle}</h3>
 
             <form onSubmit={handleCreateItem} className="space-y-4">
           {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Tên vật tư <span className="text-rose-500">*</span></label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
                 <input
                   type="text"
                   required
@@ -1187,7 +1188,7 @@ export const InventoryView: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Mã định danh (Code) <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.code} <span className="text-rose-500">*</span></label>
                   <input
                     type="text"
                     required
@@ -1199,7 +1200,7 @@ export const InventoryView: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Danh mục <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.category} <span className="text-rose-500">*</span></label>
                   <select
                     value={newItemData.categoryId}
                     onChange={(e) => setNewItemData((prev) => ({ ...prev, categoryId: e.target.value }))}
@@ -1216,7 +1217,7 @@ export const InventoryView: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Đơn vị tính cơ bản <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.unit} <span className="text-rose-500">*</span></label>
                   <input
                     type="text"
                     required
@@ -1228,7 +1229,7 @@ export const InventoryView: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Định mức an toàn Min</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.alertThreshold}</label>
                   <input
                     type="number"
                     min="0"
@@ -1240,7 +1241,7 @@ export const InventoryView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Mô tả vật tư</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.description}</label>
                 <textarea
                   rows={2}
                   placeholder="Quy cách đóng gói, thương hiệu, hướng dẫn bảo quản..."
@@ -1256,14 +1257,14 @@ export const InventoryView: React.FC = () => {
                   onClick={() => setIsNewItemModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm rounded-xl transition-colors cursor-pointer"
                 >
-                  Hủy
+                  {vi.common.cancel}
                 </button>
 
                 <button
                   disabled={mutationPending} type="submit"
                   className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl transition-colors cursor-pointer shadow-2xs"
                 >
-                  Lưu vật tư
+                  {vi.common.save}
                 </button>
               </div>
             </form>
@@ -1282,12 +1283,12 @@ export const InventoryView: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-bold text-slate-900 text-lg mb-4">Tạo Danh mục Vật tư Mới</h3>
+            <h3 className="font-bold text-slate-900 text-lg mb-4">{vi.inventory.modals.newCategoryTitle}</h3>
 
             <form onSubmit={handleCreateCategory} className="space-y-4">
           {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Tên danh mục <span className="text-rose-500">*</span></label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
                 <input
                   type="text"
                   required
@@ -1299,7 +1300,7 @@ export const InventoryView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Mô tả danh mục</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.description}</label>
                 <input
                   type="text"
                   placeholder="Ghi chú thêm về phạm vi nhóm vật tư..."
@@ -1315,14 +1316,14 @@ export const InventoryView: React.FC = () => {
                   onClick={() => setIsNewCategoryModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm rounded-xl transition-colors cursor-pointer"
                 >
-                  Hủy
+                  {vi.common.cancel}
                 </button>
 
                 <button
                   disabled={mutationPending} type="submit"
                   className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl transition-colors cursor-pointer shadow-2xs"
                 >
-                  Tạo danh mục
+                  {vi.inventory.actions.addCategory}
                 </button>
               </div>
             </form>
@@ -1341,12 +1342,12 @@ export const InventoryView: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-bold text-slate-900 text-lg mb-4">Tạo Vị trí / Kho Lưu trữ Mới</h3>
+            <h3 className="font-bold text-slate-900 text-lg mb-4">{vi.inventory.modals.newStockLocationTitle}</h3>
 
             <form onSubmit={handleCreateStockLocation} className="space-y-4">
           {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Cơ sở vật chất <span className="text-rose-500">*</span></label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.common.location} <span className="text-rose-500">*</span></label>
                 <select
                   value={newStockLocData.locationId}
                   disabled={Boolean(currentLocationId)}
@@ -1362,7 +1363,7 @@ export const InventoryView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Tên kho / Tủ vị trí <span className="text-rose-500">*</span></label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
                 <input
                   type="text"
                   required
@@ -1374,7 +1375,7 @@ export const InventoryView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Mã vị trí (Code) <span className="text-rose-500">*</span></label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.code} <span className="text-rose-500">*</span></label>
                 <input
                   type="text"
                   required
@@ -1386,7 +1387,7 @@ export const InventoryView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Mô tả vị trí</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.description}</label>
                 <input
                   type="text"
                   placeholder="Mô tả vị trí đặt tủ/kho để nhân sự dễ nhận biết..."
@@ -1402,14 +1403,14 @@ export const InventoryView: React.FC = () => {
                   onClick={() => setIsNewStockLocationModalOpen(false)}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm rounded-xl transition-colors cursor-pointer"
                 >
-                  Hủy
+                  {vi.common.cancel}
                 </button>
 
                 <button
                   disabled={mutationPending} type="submit"
                   className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl transition-colors cursor-pointer shadow-2xs"
                 >
-                  Tạo vị trí kho
+                  {vi.inventory.actions.addStockLocation}
                 </button>
               </div>
             </form>

@@ -24,6 +24,7 @@ import {
   List,
   CheckCircle2,
   Layers,
+  CheckSquare,
 } from 'lucide-react';
 import { Task, TaskPriority, TaskStatus, TaskType } from '../../types';
 
@@ -172,8 +173,8 @@ export const TasksView: React.FC = () => {
           if (assignedTo && !candidates.some((person) => person.id === assignedTo)) throw new Error('Người phụ trách không còn khả dụng.');
           await updateTask({ ...current, assignedTo });
         })}>
-        <option value="">Chưa phân công</option>
-        {task.assignedTo && !candidates.some((person) => person.id === task.assignedTo) && <option value={task.assignedTo}>Người phụ trách không còn khả dụng</option>}
+        <option value="">{vi.filters.unassigned}</option>
+        {task.assignedTo && !candidates.some((person) => person.id === task.assignedTo) && <option value={task.assignedTo}>{vi.filters.unavailableAssignee}</option>}
         {candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
       </select>
     );
@@ -183,19 +184,24 @@ export const TasksView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.tasks.title}</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Quản lý công việc vệ sinh, bảo trì và kiểm tra chất lượng ({filteredTasks.length} nhiệm vụ)
-          </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-violet-500/10 text-violet-600 flex items-center justify-center shrink-0 font-bold">
+            <CheckSquare className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.tasks.title}</h1>
+            <p className="text-xs text-slate-500 mt-0.5 break-words">
+              {vi.tasks.subtitle} ({filteredTasks.length} nhiệm vụ)
+            </p>
+          </div>
         </div>
         <div className="flex w-full flex-col gap-2 min-[430px]:flex-row lg:w-auto">
           <div className="grid min-h-11 flex-1 grid-cols-2 items-center rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs lg:flex-none">
             <button type="button" onClick={() => setViewMode('kanban')} className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded px-2 py-1 font-semibold ${viewMode === 'kanban' ? 'bg-white text-indigo-600 shadow-2xs' : 'text-slate-600'}`}>
-              <LayoutGrid className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Bảng Kanban</span>
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{vi.tasks.kanban}</span>
             </button>
             <button type="button" onClick={() => setViewMode('list')} className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded px-2 py-1 font-semibold ${viewMode === 'list' ? 'bg-white text-indigo-600 shadow-2xs' : 'text-slate-600'}`}>
-              <List className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Danh sách</span>
+              <List className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{vi.tasks.list}</span>
             </button>
           </div>
           {canCreateAnyTask && (
@@ -214,10 +220,15 @@ export const TasksView: React.FC = () => {
           </div>
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
             <select value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500">
-              <option value="all">Tất cả mức độ ưu tiên</option><option value="urgent">Khẩn cấp</option><option value="high">Cao</option><option value="normal">Bình thường</option><option value="low">Thấp</option>
+              <option value="all">{vi.filters.allPriorities}</option>
+              <option value="urgent">{vi.statuses.urgent}</option>
+              <option value="high">{vi.statuses.high}</option>
+              <option value="normal">{vi.statuses.normal}</option>
+              <option value="low">{vi.statuses.low}</option>
             </select>
             <select value={filterAssignee} onChange={(e) => setFilterAssignee(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500">
-              <option value="all">Tất cả người phụ trách</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="all">{vi.filters.allAssignees}</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
         </div>

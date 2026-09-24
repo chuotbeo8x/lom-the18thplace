@@ -6,7 +6,7 @@ import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
 import { vi, formatCurrency } from '../../locales/vi';
-import { Plus, Search, Edit2 } from 'lucide-react';
+import { Plus, Search, Edit2, Box } from 'lucide-react';
 import { Asset, AssetCondition } from '../../types';
 
 type ReadScopedAsset = Asset & { readAccess?: 'full' | 'operational' };
@@ -134,11 +134,16 @@ export const AssetsView: React.FC = () => {
       {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
 
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{vi.assets.title}</h1>
-          <p className="mt-1 break-words text-xs text-slate-500">
-            Theo dõi chi tiết thiết bị, nội thất, đồ điện tử và cơ sở hạ tầng ({filteredAssets.length} tài sản)
-          </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0 font-bold">
+            <Box className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.assets.title}</h1>
+            <p className="mt-0.5 break-words text-xs text-slate-500">
+              Theo dõi chi tiết thiết bị, nội thất, đồ điện tử và cơ sở hạ tầng ({filteredAssets.length} tài sản)
+            </p>
+          </div>
         </div>
         <button
           disabled={mutationPending || !availableLocations.some((l) => hasCapabilityWithLocation(currentUser, 'manageAssets', l.id))}
@@ -167,12 +172,12 @@ export const AssetsView: React.FC = () => {
             onChange={(e) => setFilterCondition(e.target.value)}
             className="min-h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:w-auto sm:text-xs"
           >
-            <option value="all">Tất cả tình trạng</option>
-            <option value="good">Tốt</option>
-            <option value="needs_attention">Cần chú ý</option>
-            <option value="damaged">Hư hỏng</option>
-            <option value="lost">Thất lạc</option>
-            <option value="disposed">Đã thanh lý</option>
+            <option value="all">{vi.filters.allConditions}</option>
+            <option value="good">{vi.statuses.good}</option>
+            <option value="needs_attention">{vi.statuses.needs_attention}</option>
+            <option value="damaged">{vi.statuses.damaged}</option>
+            <option value="lost">{vi.statuses.lost}</option>
+            <option value="disposed">{vi.statuses.disposed}</option>
           </select>
         </div>
       </div>
@@ -223,7 +228,7 @@ export const AssetsView: React.FC = () => {
                   onClick={() => handleOpenEditModal(asset)}
                   className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg text-xs font-semibold text-indigo-600 hover:bg-indigo-50 min-[430px]:w-auto min-[430px]:px-3"
                 >
-                  <Edit2 className="h-3 w-3" /> Chỉnh sửa
+                  <Edit2 className="h-3 w-3" /> {vi.common.edit}
                 </button>
               </div>
             </div>

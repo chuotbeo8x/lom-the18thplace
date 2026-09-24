@@ -77,6 +77,12 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
   const activeNavList = (authorizedCurrentLocationId ? locationTabs : mainTabs).filter((tab) =>
     canAccessAppView(currentUser, tab.id, authorizedCurrentLocationId ?? undefined)
   );
+
+  const isLargeNav = activeNavList.length > 6;
+  const splitIndex = isLargeNav ? Math.ceil(activeNavList.length / 2) : activeNavList.length;
+  const navRow1 = activeNavList.slice(0, splitIndex);
+  const navRow2 = activeNavList.slice(splitIndex);
+
   const selectTab = (tab: AppViewId) => {
     setMobileMenuOpen(false);
     onSelectTab(tab);
@@ -119,7 +125,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 className="h-9 w-9 shrink-0 object-contain"
               />
               <div className="hidden min-[390px]:block">
-                <span className="font-bold text-slate-900 text-base tracking-tight block leading-tight">
+                <span className="hidden sm:block font-bold text-slate-900 text-base tracking-tight block leading-tight">
                   The 18th Place
                 </span>
                 <span className="hidden sm:block text-[10px] text-slate-500 font-medium tracking-wide uppercase">
@@ -226,7 +232,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
           <button
             type="button"
-            aria-label={mobileMenuOpen ? 'Đóng menu chính' : 'Mở menu chính'}
+            aria-label={mobileMenuOpen ? vi.shell.closeMainMenu : vi.shell.openMainMenu}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-main-menu"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -242,27 +248,52 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
           </div>
         )}
 
-        <div className="hidden w-full border-t border-slate-100 px-3 sm:px-6 lg:px-8 md:block overflow-x-auto overscroll-x-contain scrollbar-none">
-          <nav className="flex min-w-max space-x-1 py-1.5" aria-label="Điều hướng chính">
-            {activeNavList.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = currentTab === tab.id;
-              return (
-                <button
-                  type="button"
-                  key={tab.id}
-                  onClick={() => selectTab(tab.id)}
-                  className={`flex min-h-10 items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-                    isActive
-                      ? 'bg-blue-50 text-blue-700 shadow-2xs border border-blue-100/80'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+        <div className="hidden w-full border-t border-slate-100 px-3 sm:px-6 lg:px-8 md:block">
+          <nav className="flex w-full flex-col 2xl:flex-row gap-1.5 py-1.5" aria-label="Điều hướng chính">
+            <div className="flex w-full gap-1.5 flex-1" style={{ flex: navRow1.length }}>
+              {navRow1.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = currentTab === tab.id;
+                return (
+                  <button
+                    type="button"
+                    key={tab.id}
+                    onClick={() => selectTab(tab.id)}
+                    className={`flex min-h-10 flex-1 min-w-0 items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-700 shadow-2xs border border-blue-100/80'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                    <span className="truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {navRow2.length > 0 && (
+              <div className="flex w-full gap-1.5 flex-1" style={{ flex: navRow2.length }}>
+                {navRow2.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = currentTab === tab.id;
+                  return (
+                    <button
+                      type="button"
+                      key={tab.id}
+                      onClick={() => selectTab(tab.id)}
+                      className={`flex min-h-10 flex-1 min-w-0 items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                        isActive
+                          ? 'bg-blue-50 text-blue-700 shadow-2xs border border-blue-100/80'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                      <span className="truncate">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </nav>
         </div>
       </header>
@@ -271,7 +302,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         <div className="fixed inset-0 z-50 md:hidden" role="presentation">
           <button
             type="button"
-            aria-label="Đóng menu chính"
+            aria-label={vi.shell.closeMainMenu}
             className="absolute inset-0 bg-slate-950/40 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
           />
@@ -279,7 +310,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             id="mobile-main-menu"
             role="dialog"
             aria-modal="true"
-            aria-label="Menu chính"
+            aria-label={vi.shell.mainMenu}
             className="absolute inset-y-0 left-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl animate-in slide-in-from-left duration-200"
           >
             <div className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 pt-[max(env(safe-area-inset-top),0px)]">
@@ -299,7 +330,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
               </div>
               <button
                 type="button"
-                aria-label="Đóng menu chính"
+                aria-label={vi.shell.closeMainMenu}
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               >
@@ -307,7 +338,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Điều hướng chính trên di động">
+            <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label={vi.shell.mobileNav}>
               <div className="space-y-1">
                 {activeNavList.map((tab) => {
                   const Icon = tab.icon;
@@ -356,7 +387,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 })}
                 className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
-                Đăng xuất
+                {vi.shell.logout}
               </button>
             </div>
           </aside>
@@ -368,13 +399,11 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
       <footer className="bg-white border-t border-slate-200 py-4 mt-12 text-xs text-slate-500">
         <div className="w-full px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <div className="min-w-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
-            <span className="font-semibold text-slate-700">The 18th Place</span>
-            <span>•</span>
-            <span>Hệ thống Quản lý Vận hành Cơ sở Vật chất Đa chi nhánh</span>
+            {vi.shell.copyright}
           </div>
           <div className="min-w-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-slate-400 sm:justify-end">
-            <span className="break-words">Tổ chức: {organization.name}</span>
-            <span className="break-words">Người dùng: {currentUser.name}</span>
+            <span className="break-words">{vi.shell.organizationLabel} {organization.name}</span>
+            <span className="break-words">{vi.common.assignee}: {currentUser.name}</span>
           </div>
         </div>
       </footer>

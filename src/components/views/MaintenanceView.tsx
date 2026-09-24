@@ -15,7 +15,7 @@ import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
 import { vi } from '../../locales/vi';
-import { Plus, Search, Box } from 'lucide-react';
+import { Plus, Search, Box, Wrench } from 'lucide-react';
 import { MaintenanceIssue, IssueSeverity } from '../../types';
 
 export const MaintenanceView: React.FC = () => {
@@ -144,9 +144,14 @@ export const MaintenanceView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vi.maintenance.title}</h1>
-          <p className="text-xs text-slate-500 mt-1">Báo cáo sự cố vận hành, hỏng hóc cơ sở vật chất và phân loại kỹ thuật ({filteredIssues.length} sự cố)</p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0 font-bold">
+            <Wrench className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.maintenance.title}</h1>
+            <p className="text-xs text-slate-500 mt-0.5 break-words">Báo cáo sự cố vận hành, hỏng hóc cơ sở vật chất và phân loại kỹ thuật ({filteredIssues.length} sự cố)</p>
+          </div>
         </div>
         {reportableLocations.length > 0 && (
           <button disabled={mutationPending} onClick={handleOpenCreateModal} className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto">
@@ -159,8 +164,22 @@ export const MaintenanceView: React.FC = () => {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80"><Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" /><input type="text" placeholder={vi.maintenance.searchPlaceholder} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" /></div>
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
-            <select value={filterSeverity} onChange={(e) => setFilterSeverity(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"><option value="all">Tất cả mức độ</option><option value="critical">Nghiêm trọng</option><option value="high">Cao</option><option value="normal">Bình thường</option><option value="low">Thấp</option></select>
-            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"><option value="all">Tất cả trạng thái</option><option value="reported">Đã báo cáo</option><option value="triaged">Đã phân loại</option><option value="assigned">Đã phân công</option><option value="in_progress">Đang xử lý</option><option value="resolved">Đã giải quyết</option><option value="closed">Đã đóng</option></select>
+            <select value={filterSeverity} onChange={(e) => setFilterSeverity(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500">
+              <option value="all">{vi.filters.allSeverities}</option>
+              <option value="critical">{vi.statuses.critical}</option>
+              <option value="high">{vi.statuses.high}</option>
+              <option value="normal">{vi.statuses.normal}</option>
+              <option value="low">{vi.statuses.low}</option>
+            </select>
+            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500">
+              <option value="all">{vi.filters.allStatuses}</option>
+              <option value="reported">{vi.statuses.reported}</option>
+              <option value="triaged">{vi.statuses.triaged}</option>
+              <option value="assigned">{vi.statuses.assigned}</option>
+              <option value="in_progress">{vi.statuses.in_progress}</option>
+              <option value="resolved">{vi.statuses.resolved}</option>
+              <option value="closed">{vi.statuses.closed}</option>
+            </select>
           </div>
         </div>
       </div>
