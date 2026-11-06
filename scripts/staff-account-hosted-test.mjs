@@ -34,11 +34,13 @@ try{
   assert.deepEqual(check(await staff.from('locations').select('id').eq('organization_id',org)).map(x=>x.id),[location]);
   assert.ok((await staff.functions.invoke('staff-accounts',{body})).error);
   check(await owner.functions.invoke('staff-accounts',{body:{...body,action:'reset',password:nextPassword}}));
-  check(await staff.auth.signOut());assert.ok((await staff.auth.signInWithPassword({email,password})).error);
+  // The pre-reset login must be revoked server-side: its refresh token no longer works.
+  assert.ok((await staff.auth.refreshSession()).error);
+  check(await staff.auth.signOut({scope:'local'}));assert.ok((await staff.auth.signInWithPassword({email,password})).error);
   assert.equal(check(await staff.auth.signInWithPassword({email,password:nextPassword})).user.id,staffId);
   const after=check(await admin.from('organization_memberships').select('*').eq('id',membership.id).single());
   assert.equal(after.person_id,staffPerson);assert.equal(after.user_id,staffId);assert.deepEqual(after.roles,membership.roles);
-  console.log('PASS: real Auth create/login/reset, exact Person membership, roles, locations, staff RLS, denied staff provisioning.');
+  console.log('PASS: real Auth create/login/reset (old session revoked), exact Person membership, roles, locations, staff RLS, denied staff provisioning.');
 }catch{
   console.error('FAIL: hosted staff regression; credentials and raw API errors omitted.');process.exitCode=1;
 }finally{

@@ -2,43 +2,28 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   validate:
-    runs-on: [self-hosted, Windows, X64, the18thplace]
+    # GitHub-hosted runner: CI no longer depends on a self-hosted machine being online.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      - name: Reuse or install Bun
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-
-          $installRoot = Join-Path $env:RUNNER_TOOL_CACHE 'lom-bun'
-          $bunDir = Join-Path $installRoot 'bun-windows-x64'
-          $bunExe = Join-Path $bunDir 'bun.exe'
-          $packageCache = Join-Path $env:RUNNER_TOOL_CACHE 'lom-bun-package-cache'
-
-          if (-not (Test-Path $bunExe)) {
-            New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
-            $zipPath = Join-Path $env:RUNNER_TEMP 'bun-windows-x64.zip'
-            Invoke-WebRequest -Uri 'https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip' -OutFile $zipPath
-            Expand-Archive -Path $zipPath -DestinationPath $installRoot -Force
-          }
-
-          if (-not (Test-Path $bunExe)) {
-            throw "bun.exe was not found at $bunExe"
-          }
-
-          New-Item -ItemType Directory -Force -Path $packageCache | Out-Null
-          $bunDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          "BUN_INSTALL_CACHE_DIR=$packageCache" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          & $bunExe --version
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
 
       - uses: actions/setup-node@v4
         with:
@@ -46,26 +31,17 @@ jobs:
 
       - name: Native PostgreSQL concurrency
         timeout-minutes: 8
-        shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          $auditTools = Join-Path $env:RUNNER_TEMP ('lom-native-tools-' + [guid]::NewGuid())
-          New-Item -ItemType Directory -Path $auditTools | Out-Null
-          try {
-            Set-Content -Path (Join-Path $auditTools 'package.json') -Value '{"private":true,"trustedDependencies":["embedded-postgres","@embedded-postgres/windows-x64"]}'
-            bun add --cwd $auditTools embedded-postgres@17.10.0-beta.17 @embedded-postgres/windows-x64@17.10.0-beta.17
-            if ($LASTEXITCODE -ne 0) { throw 'Native PostgreSQL tooling install failed' }
-            Copy-Item scripts/native-concurrency-audit.mjs (Join-Path $auditTools 'audit.mjs')
-            $env:LOM_AUDIT_REPO = $env:GITHUB_WORKSPACE
-            bun (Join-Path $auditTools 'audit.mjs')
-            if ($LASTEXITCODE -ne 0) { throw 'Native PostgreSQL verification failed' }
-          } finally {
-            Remove-Item -Recurse -Force $auditTools -ErrorAction SilentlyContinue
-            if (Test-Path $auditTools) { throw 'Native audit tooling cleanup failed' }
-          }
+          set -euo pipefail
+          audit_tools="$(mktemp -d)"
+          trap 'rm -rf "$audit_tools"' EXIT
+          echo '{"private":true,"trustedDependencies":["embedded-postgres","@embedded-postgres/linux-x64"]}' > "$audit_tools/package.json"
+          bun add --cwd "$audit_tools" embedded-postgres@17.10.0-beta.17 @embedded-postgres/linux-x64@17.10.0-beta.17
+          cp scripts/native-concurrency-audit.mjs "$audit_tools/audit.mjs"
+          LOM_AUDIT_REPO="$GITHUB_WORKSPACE" bun "$audit_tools/audit.mjs"
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Lint
         run: bun run lint
@@ -88,14 +64,11 @@ jobs:
       - name: Hosted Authorization Phase 1 integration
         if: github.head_ref == 'codex/auth-phase1-read-visibility'
         timeout-minutes: 5
-        shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          $env:LOM_AUTH_P1_PASSWORD = "AuthP1-12b440-$env:GITHUB_RUN_ID!Aa1"
-          Write-Output "::add-mask::$env:LOM_AUTH_P1_PASSWORD"
-          $script = Get-Content scripts/auth-phase1-hosted-test.mjs -Raw
-          $script = $script.Replace('@example.com', '@gmail.com')
-          Set-Content scripts/auth-phase1-hosted-test.mjs -Value $script -NoNewline
+          set -euo pipefail
+          export LOM_AUTH_P1_PASSWORD="AuthP1-12b440-${GITHUB_RUN_ID}!Aa1"
+          echo "::add-mask::$LOM_AUTH_P1_PASSWORD"
+          sed -i 's/@example\.com/@gmail.com/g' scripts/auth-phase1-hosted-test.mjs
           node scripts/auth-phase1-hosted-test.mjs
         env:
           VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co

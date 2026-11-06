@@ -57,6 +57,10 @@ describe('responsive UI foundation', () => {
   it('opens mobile main navigation as an off-canvas drawer without expanding the header flow', async () => {
     const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
     const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-main-menu' });
+    // Hamburger sits at the trailing edge of the header, on the same side the drawer
+    // slides in from, in both visual position and keyboard focus order.
+    const headerRow = tree.root.findByType('header').children[0] as any;
+    expect(headerRow.children[headerRow.children.length - 1]).toBe(toggle);
     expect(toggle.props['aria-expanded']).toBe(false);
 
     await act(async () => toggle.props.onClick());
@@ -65,7 +69,7 @@ describe('responsive UI foundation', () => {
     expect(drawer.props.role).toBe('dialog');
     expect(drawer.props['aria-modal']).toBe('true');
     expect(drawer.props.className).not.toContain('fixed');
-    expect(drawer.props.className).toContain('slide-in-from-left');
+    expect(drawer.props.className).toContain('slide-in-from-right');
     expect(drawer.findAllByType('button').some(button => button.children.includes('Đăng xuất'))).toBe(true);
     expect((globalThis as any).document.body.style.overflow).toBe('hidden');
     expect(withClass(tree, 'overflow-x-clip').length).toBe(1);
@@ -78,6 +82,32 @@ describe('responsive UI foundation', () => {
     expect((globalThis as any).document.body.style.overflow).toBe('');
 
     await act(async () => tree.unmount());
+  });
+
+  it('closes the mobile drawer when the viewport crosses the desktop breakpoint', async () => {
+    const listeners = new Set<(event: { matches: boolean }) => void>();
+    const media = {
+      matches: false,
+      addEventListener: (_: string, fn: (event: { matches: boolean }) => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: (event: { matches: boolean }) => void) => listeners.delete(fn),
+    };
+    (globalThis as any).window.matchMedia = () => media;
+    try {
+      const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
+      const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-main-menu' });
+      await act(async () => toggle.props.onClick());
+      expect(tree.root.findAllByProps({ id: 'mobile-main-menu' }).length).toBe(1);
+      expect(listeners.size).toBe(1);
+
+      media.matches = true;
+      await act(async () => listeners.forEach((fn) => fn({ matches: true })));
+      expect(tree.root.findAllByProps({ id: 'mobile-main-menu' }).length).toBe(0);
+      expect(listeners.size).toBe(0);
+      expect((globalThis as any).document.body.style.overflow).toBe('');
+      await act(async () => tree.unmount());
+    } finally {
+      delete (globalThis as any).window.matchMedia;
+    }
   });
 
   it('keeps shell-level desktop content fluid instead of constraining it to max-w-7xl', async () => {

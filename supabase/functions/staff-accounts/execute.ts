@@ -13,6 +13,15 @@ export async function executeStaff(sql:any,auth:any,actor:string,input:StaffInpu
         const [{context}]=await tx`select private.prepare_staff_account(${input.organizationId}::uuid,${input.personId}::uuid,${input.email},${input.roles}::text[],${input.locationIds}::uuid[],${input.action==='reset'}) as context`;
         let userId=context.user_id;
         if (input.action==='reset' || userId) {
+          // Audit first, inside the transaction: if anything below fails the whole
+          // reset rolls back, so a password can no longer change without a log entry.
+          if(input.action==='reset'){
+            await tx`select private.append_activity(${input.organizationId}::uuid,null,'person',${input.personId}::uuid,'STAFF_PASSWORD_RESET','Reset staff login password')`;
+          }
+          // Revoke every existing login of this identity (refresh tokens cascade with
+          // their session), so whoever held the old password cannot keep refreshing.
+          // Runs before the Auth call so an Auth failure rolls the revocation back too.
+          await tx`delete from auth.sessions where user_id = ${userId}::uuid`;
           const {error}=await auth.auth.admin.updateUserById(userId,{password:input.password});
           if(error)throw new StaffError('staff_auth_update_failed');
         } else {
@@ -25,8 +34,6 @@ export async function executeStaff(sql:any,auth:any,actor:string,input:StaffInpu
         if(input.action==='provision') {
           const [row]=await tx`select private.finish_staff_account(${input.organizationId}::uuid,${input.personId}::uuid,${userId}::uuid,${input.email},${input.roles}::text[],${input.locationIds}::uuid[],${tx.json(input.profile)}::jsonb) as person_id`;
           personId=row.person_id;
-        } else {
-          await tx`select private.append_activity(${input.organizationId}::uuid,null,'person',${input.personId}::uuid,'STAFF_PASSWORD_RESET','Reset staff login password')`;
         }
       });
       if(createdId){
