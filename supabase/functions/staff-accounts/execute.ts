@@ -22,12 +22,13 @@ export async function executeStaff(sql:any,auth:any,actor:string,input:StaffInpu
           // their session), so whoever held the old password cannot keep refreshing.
           // Runs before the Auth call so an Auth failure rolls the revocation back too.
           await tx`delete from auth.sessions where user_id = ${userId}::uuid`;
-          const {error}=await auth.auth.admin.updateUserById(userId,{password:input.password});
+          // A password set by someone else is temporary: force a change at next sign-in.
+          const {error}=await auth.auth.admin.updateUserById(userId,{password:input.password,app_metadata:{must_change_password:true}});
           if(error)throw new StaffError('staff_auth_update_failed');
         } else {
           // Disabled until application commit succeeds: an interrupted provision
           // cannot grant a usable account without a completed membership.
-          const {data,error}=await auth.auth.admin.createUser({email:input.email,password:input.password,email_confirm:true,ban_duration:'876000h'});
+          const {data,error}=await auth.auth.admin.createUser({email:input.email,password:input.password,email_confirm:true,ban_duration:'876000h',app_metadata:{must_change_password:true}});
           if(error)throw new StaffError(error.code==='email_exists'?'staff_email_exists':'staff_auth_create_failed');
           userId=data.user.id; createdId=userId;
         }
@@ -49,4 +50,43 @@ export async function executeStaff(sql:any,auth:any,actor:string,input:StaffInpu
       if(allowed.has(e?.message))throw new StaffError(e.message,e.message==='staff_not_authorized'?403:400);
       throw new StaffError('staff_operation_failed',503);
     }
+}
+
+/**
+ * The signed-in user replaces their own password. app_metadata is writable only with
+ * the service role, so the forced-change flag can be cleared only by actually changing
+ * the password here; the client cannot clear it on its own.
+ *
+ * The admin update path neither rejects the current password nor keeps the caller's
+ * session: it accepts any strong-enough password and logs out every session. So the
+ * new password is first checked against the stored hash (isCurrentPassword), and the
+ * client signs in again with the new password afterwards.
+ */
+export async function changeOwnPassword(
+  auth:any,actor:string,password:string,isCurrentPassword:(actor:string,password:string)=>Promise<boolean>,
+):Promise<void>{
+  let same:boolean;
+  try { same=await isCurrentPassword(actor,password); }
+  catch { throw new StaffError('staff_operation_failed',503); }
+  // Re-entering the temporary (manager-known) password must not clear the flag.
+  if(same)throw new StaffError('staff_same_password');
+  const {error}=await auth.auth.admin.updateUserById(actor,{password,app_metadata:{must_change_password:false}});
+  if(!error)return;
+  if(error.code==='weak_password')throw new StaffError('staff_weak_password');
+  throw new StaffError('staff_auth_update_failed',503);
+}
+
+/** Per-caller allowance shared by all function instances (see private.consume_rate_limit). */
+export const STAFF_RATE_LIMIT = {requests: 10, windowSeconds: 60};
+
+export async function consumeStaffRateLimit(sql:any,actor:string):Promise<boolean>{
+  try {
+    const [row]=await sql`select private.consume_rate_limit(${actor}::uuid,'staff-accounts',${STAFF_RATE_LIMIT.requests},${STAFF_RATE_LIMIT.windowSeconds}) as allowed`;
+    return row?.allowed===true;
+  } catch(e:any) {
+    // Rate limiting is defence in depth: if its migration is not applied yet (undefined
+    // function), do not take staff management down with it. Any other error fails closed.
+    if(e?.code==='42883')return true;
+    throw new StaffError('staff_operation_failed',503);
+  }
 }

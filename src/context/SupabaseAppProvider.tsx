@@ -1,4 +1,4 @@
-import { staffAccount } from '../services/staffAccountService';
+import { changeOwnPassword, staffAccount } from '../services/staffAccountService';
 import { createBootstrapRefresh } from '../services/bootstrapRefresh';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { Person } from '../types';
@@ -90,6 +90,8 @@ function AccessGate({ state, error, onRetry }: AccessGateProps) {
   const [organizationName, setOrganizationName] = useState('The 18th Place');
   const [organizationCode, setOrganizationCode] = useState('the-18th-place');
   const [personName, setPersonName] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string>();
 
@@ -133,6 +135,48 @@ function AccessGate({ state, error, onRetry }: AccessGateProps) {
           {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
           <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
             {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  if (state === 'password_change_required') {
+    const tooShort = newPassword.length < 12;
+    const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+    return (
+      <div className="min-h-screen grid place-items-center bg-slate-50 p-6">
+        <form
+          className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (tooShort || newPassword !== confirmPassword) return;
+            void run(async () => {
+              await changeOwnPassword(newPassword);
+              setNewPassword('');
+              setConfirmPassword('');
+            });
+          }}
+        >
+          <h1 className="text-lg font-bold text-slate-900">Đổi mật khẩu</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Tài khoản của bạn đang dùng mật khẩu tạm do quản lý cấp. Hãy đặt mật khẩu riêng trước khi tiếp tục.
+          </p>
+          <label className={labelClass}>Mật khẩu mới (ít nhất 12 ký tự)</label>
+          <input className={fieldClass} type="password" autoComplete="new-password" minLength={12} maxLength={128}
+            value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+          <label className={labelClass}>Nhập lại mật khẩu mới</label>
+          <input className={fieldClass} type="password" autoComplete="new-password" minLength={12} maxLength={128}
+            value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
+          {mismatch && <p className="mt-3 text-xs text-red-600">Hai mật khẩu chưa khớp.</p>}
+          {(formError || error) && <p role="alert" className="mt-3 text-xs text-red-600">{formError || error}</p>}
+          <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            disabled={busy || tooShort || newPassword !== confirmPassword} type="submit">
+            {busy ? 'Đang lưu…' : 'Đổi mật khẩu và tiếp tục'}
+          </button>
+          <button type="button" className="mt-3 w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+            disabled={busy} onClick={() => void run(signOutSupabase)}>
+            Đăng xuất
           </button>
         </form>
       </div>

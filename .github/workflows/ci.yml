@@ -60,16 +60,3 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
-
-      - name: Hosted Authorization Phase 1 integration
-        if: github.head_ref == 'codex/auth-phase1-read-visibility'
-        timeout-minutes: 5
-        run: |
-          set -euo pipefail
-          export LOM_AUTH_P1_PASSWORD="AuthP1-12b440-${GITHUB_RUN_ID}!Aa1"
-          echo "::add-mask::$LOM_AUTH_P1_PASSWORD"
-          sed -i 's/@example\.com/@gmail.com/g' scripts/auth-phase1-hosted-test.mjs
-          node scripts/auth-phase1-hosted-test.mjs
-        env:
-          VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW

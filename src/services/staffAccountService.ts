@@ -14,6 +14,9 @@ const messages: Record<string,string> = {
   staff_self_reset:'Hãy dùng chức năng đổi mật khẩu cá nhân cho tài khoản của bạn.',
   staff_locations_required:'Vui lòng chọn ít nhất một cơ sở được truy cập.',
   staff_invalid_password:'Mật khẩu tạm cần từ 12 đến 128 ký tự.',
+  staff_same_password:'Mật khẩu mới phải khác mật khẩu tạm.',
+  staff_weak_password:'Mật khẩu mới quá yếu. Hãy dùng mật khẩu dài hơn, khó đoán hơn.',
+  staff_rate_limited:'Bạn thao tác quá nhanh. Vui lòng đợi một phút rồi thử lại.',
   staff_provision_incomplete:'Cấp tài khoản chưa hoàn tất. Tài khoản mới có thể vẫn bị khóa; cần quản trị hệ thống kiểm tra trước khi thử lại.',
 };
 export async function staffAccount(action:'provision'|'reset',person:Omit<Person,'id'|'createdAt'|'updatedAt'> & {id?:string},password:string):Promise<string>{
@@ -23,4 +26,26 @@ export async function staffAccount(action:'provision'|'reset',person:Omit<Person
     throw new Error(messages[code]??'Không thể thực hiện thao tác tài khoản. Kiểm tra thông tin và thử lại.');
   }
   return data.personId;
+}
+
+/**
+ * Replace the signed-in user's own password (required after a temporary password).
+ * The server clears the forced-change flag; the server-side change also signs out
+ * every session (including this one), so sign in again with the new password.
+ */
+export async function changeOwnPassword(password:string):Promise<void>{
+  const client=requireSupabase();
+  const {data:sessionData}=await client.auth.getSession();
+  const email=sessionData.session?.user.email;
+  const {error}=await client.functions.invoke('staff-accounts',{body:{action:'self_password',password}});
+  if(error){
+    let code='';try{code=(await error.context?.json())?.error??'';}catch{/* do not surface raw server errors */}
+    throw new Error(messages[code]??'Không thể đổi mật khẩu. Vui lòng thử lại.');
+  }
+  const signIn=email?await client.auth.signInWithPassword({email,password}):{error:new Error('no email')};
+  if(signIn.error){
+    // The old session is revoked: drop it locally so the login screen is shown.
+    await client.auth.signOut({scope:'local'});
+    throw new Error('Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.');
+  }
 }

@@ -369,7 +369,7 @@ export const PeopleView: React.FC = () => {
             {(loginEnabled || editingPerson) && <>
               <label htmlFor="staff-password" className="block text-xs">Mật khẩu tạm{!loginEnabled ? ' (chỉ nhập khi đặt lại)' : ''}</label>
               <input id="staff-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required={loginEnabled} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden" />
-              <p className="text-xs text-slate-500 break-words">Từ 12 ký tự. Bạn tự giao email và mật khẩu cho nhân sự; không cần email kích hoạt.</p>
+              <p className="text-xs text-slate-500 break-words">Từ 12 ký tự. Bạn tự giao email và mật khẩu cho nhân sự; không cần email kích hoạt. Đây là mật khẩu tạm: nhân sự sẽ phải đặt mật khẩu riêng ở lần đăng nhập tiếp theo, kể cả sau khi bạn đặt lại mật khẩu.</p>
             </>}
             {editingPerson && <button type="button" disabled={mutationPending || temporaryPassword.length < 12} onClick={() => runMutation(async () => { await resetStaffPassword(editingPerson, temporaryPassword); setTemporaryPassword(''); setIsModalOpen(false); })} className="min-h-11 w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-indigo-700 disabled:opacity-50 sm:w-auto">Đặt lại mật khẩu tài khoản đã liên kết</button>}
           </div>
