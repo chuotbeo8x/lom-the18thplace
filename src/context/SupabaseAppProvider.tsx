@@ -688,6 +688,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     bookingRange: { from: readOptions.bookingFrom, to: readOptions.bookingTo },
     ensureBookingRange,
     closedTaskDays: READ_DEFAULTS.closedTaskDays,
+    closedTasksSince: readOptions.closedTasksSince,
     hasMoreActivity: data.activityLogs.length >= readOptions.activityLimit,
     loadMoreActivity,
     hasMoreStockMovements: data.stockMovements.length >= readOptions.stockMovementLimit,

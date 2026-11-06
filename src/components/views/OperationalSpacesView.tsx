@@ -15,7 +15,7 @@ import type { SpaceHousekeepingStatus } from '../../types';
  * status remains manager-owned.
  */
 export const OperationalSpacesView: React.FC = () => {
-  const { currentUser, spaces, bookings, tasks, locations, currentLocationId, updateSpaceStatuses } = useApp();
+  const { currentUser, spaces, bookings, tasks, locations, currentLocationId, updateSpaceStatuses, closedTasksSince } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
   const [searchQuery, setSearchQuery] = React.useState('');
 
@@ -68,7 +68,7 @@ export const OperationalSpacesView: React.FC = () => {
         {filteredSpaces.map((space) => {
           const location = locations.find((candidate) => candidate.id === space.locationId);
           const mayUpdateHousekeeping = canSetSpaceHousekeepingStatus(currentUser, space.locationId);
-          const pendingTurnover = getPendingBookingTurnoverForSpace(space.id, bookings, tasks);
+          const pendingTurnover = getPendingBookingTurnoverForSpace(space.id, bookings, tasks, closedTasksSince);
           return (
             <article key={space.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
               <div className="relative h-32 bg-slate-100">
