@@ -3,22 +3,9 @@ import { useApp } from './context/AppContext';
 import { SupabaseAppProvider } from './context/SupabaseAppProvider';
 import { AppShell } from './components/layout/AppShell';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { vi } from './locales/vi';
 import { TodayView } from './components/views/TodayView';
 import { OperationalTodayView } from './components/views/OperationalTodayView';
-import { LocationsView } from './components/views/LocationsView';
-import { SpacesView } from './components/views/SpacesView';
-import { OperationalSpacesView } from './components/views/OperationalSpacesView';
-import { BookingsView } from './components/views/BookingsView';
-import { CalendarView } from './components/views/CalendarView';
-import { TasksView } from './components/views/TasksView';
-import { MaintenanceView } from './components/views/MaintenanceView';
-import { AssetsView } from './components/views/AssetsView';
-import { InventoryView } from './components/views/InventoryView';
-import { OperationalInventoryView } from './components/views/OperationalInventoryView';
-import { PeopleView } from './components/views/PeopleView';
-import { PeopleDirectoryView } from './components/views/PeopleDirectoryView';
-import { ActivityView } from './components/views/ActivityView';
-import { LocationOverview } from './components/views/LocationOverview';
 import { getLocationPresentationScope } from './services/locationPresentationScope';
 import {
   AppViewId,
@@ -31,6 +18,48 @@ import {
 } from './services/permissionService';
 import { signOutSupabase } from './services/supabaseAuthService';
 import { useMutation } from './hooks/useMutation';
+
+// Today is the landing screen and stays in the main bundle; every other screen is a
+// separate chunk. Once a chunk has loaded the screen renders synchronously (no
+// Suspense flash), and all chunks are preloaded when the browser is idle.
+type LazyView = React.FC<any> & { preload: () => Promise<unknown> };
+
+function lazyView<K extends string>(load: () => Promise<Record<K, React.ComponentType<any>>>, name: K): LazyView {
+  let Loaded: React.ComponentType<any> | null = null;
+  let pending: Promise<React.ComponentType<any>> | null = null;
+  const preload = () => (pending ??= load().then((module) => (Loaded = module[name])));
+  const Suspending = React.lazy(() => preload().then((component) => ({ default: component })));
+  const View = ((props: any) => (Loaded ? <Loaded {...props} /> : <Suspending {...props} />)) as LazyView;
+  View.displayName = name;
+  View.preload = preload;
+  return View;
+}
+
+const LocationsView = lazyView(() => import('./components/views/LocationsView'), 'LocationsView');
+const SpacesView = lazyView(() => import('./components/views/SpacesView'), 'SpacesView');
+const OperationalSpacesView = lazyView(() => import('./components/views/OperationalSpacesView'), 'OperationalSpacesView');
+const BookingsView = lazyView(() => import('./components/views/BookingsView'), 'BookingsView');
+const CalendarView = lazyView(() => import('./components/views/CalendarView'), 'CalendarView');
+const TasksView = lazyView(() => import('./components/views/TasksView'), 'TasksView');
+const MaintenanceView = lazyView(() => import('./components/views/MaintenanceView'), 'MaintenanceView');
+const AssetsView = lazyView(() => import('./components/views/AssetsView'), 'AssetsView');
+const InventoryView = lazyView(() => import('./components/views/InventoryView'), 'InventoryView');
+const OperationalInventoryView = lazyView(() => import('./components/views/OperationalInventoryView'), 'OperationalInventoryView');
+const PeopleView = lazyView(() => import('./components/views/PeopleView'), 'PeopleView');
+const PeopleDirectoryView = lazyView(() => import('./components/views/PeopleDirectoryView'), 'PeopleDirectoryView');
+const ActivityView = lazyView(() => import('./components/views/ActivityView'), 'ActivityView');
+const LocationOverview = lazyView(() => import('./components/views/LocationOverview'), 'LocationOverview');
+
+const LAZY_VIEWS = [LocationsView, SpacesView, OperationalSpacesView, BookingsView, CalendarView, TasksView, MaintenanceView, AssetsView, InventoryView, OperationalInventoryView, PeopleView, PeopleDirectoryView, ActivityView, LocationOverview];
+
+/** Load every screen chunk (used on idle in the browser and by tests). */
+export function preloadViews(): Promise<unknown> {
+  return Promise.all(LAZY_VIEWS.map((view) => view.preload()));
+}
+
+function ViewLoading() {
+  return <div role="status" className="px-4 py-12 text-center text-sm text-slate-500">{vi.app.loadingView}</div>;
+}
 
 function NoLocationAccess() {
   const { runMutation, mutationPending, mutationError } = useMutation();
@@ -161,13 +190,26 @@ export function MainRouter() {
   return (
     <AppShell currentTab={effectiveTab} onSelectTab={selectAuthorizedTab}>
       <ErrorBoundary scope="view" resetKey={`${effectiveTab}|${authorizationScopeKey}`}>
-        <React.Fragment key={authorizationScopeKey}>{renderContent()}</React.Fragment>
+        <React.Suspense fallback={<ViewLoading />}>
+          <React.Fragment key={authorizationScopeKey}>{renderContent()}</React.Fragment>
+        </React.Suspense>
       </ErrorBoundary>
     </AppShell>
   );
 }
 
 export default function App() {
+  React.useEffect(() => {
+    // Warm every screen chunk after first paint so later navigation is instant.
+    const idle = (globalThis as any).requestIdleCallback as ((callback: () => void) => number) | undefined;
+    const start = () => void preloadViews().catch(() => {});
+    const handle = idle ? idle(start) : setTimeout(start, 2000);
+    return () => {
+      const cancelIdle = (globalThis as any).cancelIdleCallback as ((handle: number) => void) | undefined;
+      if (idle && cancelIdle) cancelIdle(handle as number); else clearTimeout(handle as ReturnType<typeof setTimeout>);
+    };
+  }, []);
+
   return (
     <SupabaseAppProvider>
       <MainRouter />

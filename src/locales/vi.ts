@@ -5,6 +5,7 @@ export const vi = {
     subtitle: 'Trụ sở Doanh nghiệp',
     allLocations: 'Tất cả cơ sở (Toàn hệ thống)',
     switchUser: 'Đổi tài khoản người dùng',
+    loadingView: 'Đang mở màn hình…',
   },
 
   // Navigation Tabs
