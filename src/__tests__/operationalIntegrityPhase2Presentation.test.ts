@@ -44,6 +44,14 @@ describe('Operational Integrity Phase 2 UI projections', () => {
   it('projects checked-out incomplete turnover as a housekeeping clean blocker, including a missing Task', () => {
     expect(getPendingBookingTurnoverForSpace('space-1', [booking()], [])).toEqual({ bookingId: 'booking-1', task: undefined });
     expect(getPendingBookingTurnoverForSpace('space-1', [booking()], [task('todo')])?.task?.id).toBe('task-1');
+
+    // Bounded history: a booking older than the closed-task horizon whose task is not
+    // loaded is unknown (its completed task was simply not loaded), never pending...
+    expect(getPendingBookingTurnoverForSpace('space-1', [booking()], [], '2030-06-01T00:00:00.000Z')).toBeNull();
+    // ...but an open task is always loaded, so genuinely pending work is still reported,
+    expect(getPendingBookingTurnoverForSpace('space-1', [booking()], [task('todo')], '2030-06-01T00:00:00.000Z')?.task?.id).toBe('task-1');
+    // and a missing task for a booking inside the horizon still counts as pending.
+    expect(getPendingBookingTurnoverForSpace('space-1', [booking()], [], '2030-04-01T00:00:00.000Z')).toEqual({ bookingId: 'booking-1', task: undefined });
     expect(getPendingBookingTurnoverForSpace('space-1', [booking()], [task('completed')])).toBeNull();
   });
 

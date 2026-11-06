@@ -40,6 +40,7 @@ export const TasksView: React.FC = () => {
     updateTask,
     toggleChecklistItem,
     completeTask,
+    closedTaskDays,
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
 
@@ -213,6 +214,7 @@ export const TasksView: React.FC = () => {
       </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+        {closedTaskDays && <p className="text-[11px] text-slate-500">{vi.history.closedTaskNote(closedTaskDays)}</p>}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" />

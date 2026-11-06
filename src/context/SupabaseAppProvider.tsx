@@ -41,32 +41,37 @@ import {
 } from '../services/supabaseOperationalActions';
 import { hasCapabilityWithLocation } from '../services/permissionService';
 import { validateBookingConflict } from '../services/bookingService';
+import {
+  DATA_SLICES,
+  READ_DEFAULTS,
+  REALTIME_TABLES,
+  defaultReadExtent,
+  extendBookingRange,
+  resolveReadOptions,
+  type ReadExtent,
+  mergeRefreshScopes,
+  refreshScopeForTable,
+  type DataSlice,
+  type RefreshScope,
+} from '../services/dataSlices';
+import { loadDataSlices } from '../services/dataSliceLoader';
 
 const bookingRepository = new SupabaseBookingRepository();
 const locationActions = new SupabaseLocationActions();
 const spaceActions = new SupabaseSpaceActions();
 
-const REALTIME_TABLES = [
-  'organizations',
-  'organization_memberships',
-  'membership_locations',
-  'locations',
-  'spaces',
-  'people',
-  'bookings',
-  'space_reservations',
-  'tasks',
-  'task_checklist_items',
-  'assets',
-  'maintenance_issues',
-  'inventory_categories',
-  'inventory_items',
-  'stock_locations',
-  'location_inventory_settings',
-  'stock_balances',
-  'stock_movements',
-  'activity_logs',
-] as const;
+// Who the loaded data belongs to. Data loaded for one identity is never merged into another.
+const identityKey = (value: SupabaseBootstrapData) => JSON.stringify([
+  value.userId,
+  value.organization.id,
+  value.membership.id,
+  [...value.membership.roles].sort(),
+  [...value.membership.assignedLocationIds].sort(),
+]);
+
+type SliceVersions = Record<DataSlice, number>;
+const freshVersions = (version: number) =>
+  Object.fromEntries(DATA_SLICES.map((slice) => [slice, version])) as SliceVersions;
 
 type GateState = SupabaseBootstrapResult['state'] | 'loading' | 'error';
 
@@ -202,14 +207,77 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [data, setData] = useState<SupabaseBootstrapData | null>(null);
   const [currentLocationId, setCurrentLocationId] = useState<string | null>(null);
 
-  const refreshRef = useRef<ReturnType<typeof createBootstrapRefresh<SupabaseBootstrapResult>> | null>(null);
+  const refreshRef = useRef<ReturnType<typeof createBootstrapRefresh<{ result: SupabaseBootstrapResult; startedAt: number }>> | null>(null);
   const refresh = useCallback(async () => { await refreshRef.current?.refresh(); }, []);
 
+  // Every read (full or slice) takes a sequence number when it starts. A slice keeps
+  // the number of the read that produced it, so an older read that finishes later
+  // can never overwrite newer data, whichever kind of read it was.
+  const readSequenceRef = useRef(0);
+  const sliceVersionsRef = useRef<SliceVersions>(freshVersions(0));
+  const dataRef = useRef<SupabaseBootstrapData | null>(null);
+  dataRef.current = data;
+
+  // History the user has asked for beyond READ_DEFAULTS. Kept in state (for render)
+  // and mirrored in a ref (for reads started from callbacks). Reset per identity.
+  const [readExtent, setReadExtentState] = useState<ReadExtent>(defaultReadExtent);
+  const readExtentRef = useRef(readExtent);
+  const setReadExtent = useCallback((extent: ReadExtent) => {
+    readExtentRef.current = extent;
+    setReadExtentState(extent);
+  }, []);
+
+  const refreshSlices = useCallback(async (slices: DataSlice[]) => {
+    const snapshot = dataRef.current;
+    if (!snapshot || slices.length === 0) return;
+    const identity = identityKey(snapshot);
+    const startedAt = ++readSequenceRef.current;
+    let patch: Awaited<ReturnType<typeof loadDataSlices>>;
+    try {
+      patch = await loadDataSlices(snapshot.organization.id, slices, resolveReadOptions(readExtentRef.current));
+    } catch {
+      // A failed partial read falls back to the canonical full read and its error handling.
+      await refresh();
+      return;
+    }
+    // Claim the slices this read is newest for before queueing the update, so the
+    // updater stays pure (StrictMode may run it twice). Updates apply in queue order,
+    // so a later full commit sees these claims and keeps the newer slices.
+    const versions = sliceVersionsRef.current;
+    const newer = slices.filter((slice) => startedAt > versions[slice]);
+    if (newer.length === 0) return;
+    for (const slice of newer) versions[slice] = startedAt;
+    setData((current) => {
+      if (!current || identityKey(current) !== identity) return current;
+      let next = current;
+      for (const slice of newer) next = { ...next, [slice]: patch[slice] };
+      return next;
+    });
+  }, [refresh]);
+
   useEffect(() => {
-    const controller = createBootstrapRefresh(loadSupabaseBootstrap, (result) => {
+    const controller = createBootstrapRefresh(async () => {
+      const startedAt = ++readSequenceRef.current;
+      return { result: await loadSupabaseBootstrap(resolveReadOptions(readExtentRef.current)), startedAt };
+    }, ({ result, startedAt }) => {
       setGateState(result.state);
       setError(undefined);
-      setData(result.state === 'ready' ? result.data ?? null : null);
+      setData((current) => {
+        const loaded = result.state === 'ready' ? result.data ?? null : null;
+        if (!loaded) return null;
+        if (!current || identityKey(current) !== identityKey(loaded)) {
+          sliceVersionsRef.current = freshVersions(startedAt);
+          return loaded;
+        }
+        // Keep any slice that a newer partial read already replaced.
+        const versions = sliceVersionsRef.current;
+        let merged = loaded;
+        for (const slice of DATA_SLICES) {
+          if (versions[slice] > startedAt) merged = { ...merged, [slice]: current[slice] };
+          else versions[slice] = startedAt;
+        }
+        return merged;
+      });
       setCurrentLocationId(current => result.state === 'ready' && result.data?.locations.some(l => l.id === current) ? current : null);
     }, (failure) => {
       setData(null);
@@ -224,6 +292,9 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     try { unsubscribe = subscribeSupabaseAuth((event, state) => {
       if (state.user?.id !== userId || event === 'SIGNED_OUT') {
         controller.invalidate();
+        // A different account starts from the default history bounds.
+        readExtentRef.current = defaultReadExtent();
+        setReadExtentState(readExtentRef.current);
         setData(null);
         setCurrentLocationId(null);
         setGateState(state.user ? 'loading' : 'signed_out');
@@ -280,14 +351,23 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     const client = requireSupabase();
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleRefresh = () => {
+    let pending: RefreshScope | null = null;
+    // Realtime is an invalidation signal. Coalesce a burst for 80ms, then re-read only
+    // the datasets the changed tables can affect; identity/authority tables re-read all.
+    const scheduleRefresh = (table: string) => {
+      pending = mergeRefreshScopes(pending, refreshScopeForTable(table));
       if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => void refresh(), 80);
+      refreshTimer = setTimeout(() => {
+        const scope = pending;
+        pending = null;
+        if (scope === 'all') void refresh();
+        else if (scope) void refreshSlices(scope);
+      }, 80);
     };
 
     let channel = client.channel(`lom-operational-${data.organization.id}`);
     for (const table of REALTIME_TABLES) {
-      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, scheduleRefresh);
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => scheduleRefresh(table));
     }
     channel.subscribe();
 
@@ -295,7 +375,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (refreshTimer) clearTimeout(refreshTimer);
       void client.removeChannel(channel);
     };
-  }, [data?.organization.id, data?.userId, gateState, refresh]);
+  }, [data?.organization.id, data?.userId, gateState, refresh, refreshSlices]);
 
   const currentUser = useMemo<Person | null>(() => {
     if (!data) return null;
@@ -322,6 +402,23 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }
 
   const activeLocation = data.locations.find((location) => location.id === currentLocationId) ?? null;
+
+  const readOptions = resolveReadOptions(readExtent);
+  const ensureBookingRange: NonNullable<AppContextType['ensureBookingRange']> = async (from, to) => {
+    const current = resolveReadOptions(readExtentRef.current);
+    const extended = extendBookingRange(readExtentRef.current, current, from, to);
+    if (!extended) return;
+    setReadExtent(extended);
+    await refreshSlices(['bookings']);
+  };
+  const loadMoreActivity = async () => {
+    setReadExtent({ ...readExtentRef.current, activityLimit: readExtentRef.current.activityLimit + READ_DEFAULTS.activityPageSize });
+    await refreshSlices(['activityLogs']);
+  };
+  const loadMoreStockMovements = async () => {
+    setReadExtent({ ...readExtentRef.current, stockMovementLimit: readExtentRef.current.stockMovementLimit + READ_DEFAULTS.stockMovementPageSize });
+    await refreshSlices(['stockMovements']);
+  };
 
   const logActivity: AppContextType['logActivity'] = async (entityType, entityId, action, description, locationId) => {
     await logSupabaseActivity({
@@ -588,6 +685,14 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     recordStockMovement,
     updateLocationInventorySetting,
     logActivity,
+    bookingRange: { from: readOptions.bookingFrom, to: readOptions.bookingTo },
+    ensureBookingRange,
+    closedTaskDays: READ_DEFAULTS.closedTaskDays,
+    closedTasksSince: readOptions.closedTasksSince,
+    hasMoreActivity: data.activityLogs.length >= readOptions.activityLimit,
+    loadMoreActivity,
+    hasMoreStockMovements: data.stockMovements.length >= readOptions.stockMovementLimit,
+    loadMoreStockMovements,
   };
 
   return <AppContext.Provider key={`${data.userId}:${data.membership.id}:${data.membership.roles.join(',')}:${data.membership.assignedLocationIds.join(',')}`} value={value}>{children}</AppContext.Provider>;

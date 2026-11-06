@@ -4,10 +4,9 @@ import type {
   StockMovement, Task,
 } from '../types';
 import { requireSupabase } from '../lib/supabase';
-import { SupabaseBookingRepository } from '../repositories/supabase/SupabaseBookingRepository';
 import { SupabaseLocationReader } from '../repositories/supabase/SupabaseLocationReader';
-import { SupabaseOperationalReader } from '../repositories/supabase/SupabaseOperationalReader';
-import { SupabaseSpaceReader } from '../repositories/supabase/SupabaseSpaceReader';
+import { DATA_SLICES, type ReadOptions, type SlicePatch } from './dataSlices';
+import { loadDataSlices } from './dataSliceLoader';
 import { mapMembershipRow, mapOrganizationRow, mapPersonRow } from '../repositories/supabase/mappers';
 
 export interface SupabaseBootstrapData {
@@ -64,7 +63,7 @@ export function resolveLocationManagers(locations: Location[], people: Person[])
   }));
 }
 
-export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> {
+export async function loadSupabaseBootstrap(options?: ReadOptions): Promise<SupabaseBootstrapResult> {
   const client = requireSupabase();
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
@@ -95,15 +94,12 @@ export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> 
   if (personError) throw personError;
 
   const orgId = membership.organizationId;
-  const [people, locations, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
-    inventoryItems, stockLocations, stockBalances, stockMovements, locationInventorySettings] = await Promise.all([
-    loadPeopleWithAccess(orgId), new SupabaseLocationReader().getAll(orgId), new SupabaseSpaceReader().getAll(orgId),
-    new SupabaseBookingRepository().getAll(orgId), SupabaseOperationalReader.tasks(orgId), SupabaseOperationalReader.assets(orgId),
-    SupabaseOperationalReader.maintenance(orgId), SupabaseOperationalReader.activity(orgId), SupabaseOperationalReader.inventoryCategories(orgId),
-    SupabaseOperationalReader.inventoryItems(orgId), SupabaseOperationalReader.stockLocations(orgId), SupabaseOperationalReader.stockBalances(orgId),
-    SupabaseOperationalReader.stockMovements(orgId), SupabaseOperationalReader.inventorySettings(orgId),
+  const [people, locations, slices] = await Promise.all([
+    loadPeopleWithAccess(orgId), new SupabaseLocationReader().getAll(orgId), loadDataSlices(orgId, DATA_SLICES, options),
   ]);
   const locationsWithManagers = resolveLocationManagers(locations, people);
+  const { spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories, inventoryItems,
+    stockLocations, stockBalances, stockMovements, locationInventorySettings } = slices as Required<SlicePatch>;
 
   return { state: 'ready', data: {
     userId: user.id, organization: mapOrganizationRow(organizationRow), membership,

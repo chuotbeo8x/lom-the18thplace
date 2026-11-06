@@ -1,14 +1,17 @@
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppContext, type AppContextType } from '../context/AppContext';
-import { MainRouter } from '../App';
+import { MainRouter, preloadViews } from '../App';
 import { vi } from '../locales/vi';
 
 const originalWindow = globalThis.window;
 const originalDocument = globalThis.document;
 const originalAct = (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
 let tree: ReactTestRenderer | undefined;
+
+// Screens are code-split; load their chunks up front like the browser does on idle.
+beforeAll(async () => { await preloadViews(); });
 
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

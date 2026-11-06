@@ -1,6 +1,7 @@
 import { requireSupabase } from '../../lib/supabase';
 import type { ActivityLog, Asset, InventoryCategory, InventoryItem, LocationInventorySetting, MaintenanceIssue, StockBalance, StockLocation, StockMovement, Task } from '../../types';
 import { fetchAllRows } from './fetchAllRows';
+import { isMissingRpc } from './missingRpc';
 import { mapActivityRow, mapAssetRow, mapInventoryCategoryRow, mapInventoryItemRow, mapLocationInventorySettingRow, mapMaintenanceRow, mapStockBalanceRow, mapStockLocationRow, mapStockMovementRow, mapTaskRow } from './operationalMappers';
 
 const locationSelect = '*, locations!inner(organization_id)';
@@ -27,14 +28,9 @@ async function rows<T>(
   return data.map(mapper);
 }
 
-// Activity is append-only and grows without bound: keep only the newest page
-// (the server cap) until the Activity view gets its own cursor pagination.
-async function newestRows<T>(table: string, select: string, filter: (query: any) => any, mapper: (row: any) => T): Promise<T[]> {
-  const client = requireSupabase();
-  const { data, error } = await filter(client.from(table).select(select));
-  if (error) throw error;
-  return (data ?? []).map(mapper);
-}
+// Open work is always read in full; closed (completed/cancelled) tasks only if they
+// changed on or after `closedSince`. Older history stays available in Activity.
+const OPEN_TASK_STATUSES = '(todo,in_progress,blocked)';
 
 async function projectedRows<T>(rpc: string, organizationId: string, mapper: (row: any) => T): Promise<T[]> {
   const client = requireSupabase();
@@ -44,7 +40,10 @@ async function projectedRows<T>(rpc: string, organizationId: string, mapper: (ro
 }
 
 export const SupabaseOperationalReader = {
-  tasks: (orgId: string): Promise<Task[]> => rows('tasks', `${locationSelect}, task_checklist_items(*)`, (q) => q.eq('locations.organization_id', orgId), [{ column: 'due_at' }, { column: 'id' }], byId, mapTaskRow),
+  tasks: (orgId: string, closedSince?: string): Promise<Task[]> => rows('tasks', `${locationSelect}, task_checklist_items(*)`, (q) => {
+    const scoped = q.eq('locations.organization_id', orgId);
+    return closedSince ? scoped.or(`status.in.${OPEN_TASK_STATUSES},updated_at.gte.${closedSince}`) : scoped;
+  }, [{ column: 'due_at' }, { column: 'id' }], byId, mapTaskRow),
   assets: (orgId: string): Promise<Asset[]> => projectedRows('read_assets_for_app', orgId, mapAssetRow),
   maintenance: (orgId: string): Promise<MaintenanceIssue[]> => projectedRows('read_maintenance_for_app', orgId, mapMaintenanceRow),
   inventoryCategories: (orgId: string): Promise<InventoryCategory[]> => rows('inventory_categories', '*', (q) => q.eq('organization_id', orgId), [{ column: 'name' }, { column: 'id' }], byId, mapInventoryCategoryRow),
@@ -52,6 +51,26 @@ export const SupabaseOperationalReader = {
   stockLocations: (orgId: string): Promise<StockLocation[]> => rows('stock_locations', locationSelect, (q) => q.eq('locations.organization_id', orgId), [{ column: 'name' }, { column: 'id' }], byId, mapStockLocationRow),
   stockBalances: (orgId: string): Promise<StockBalance[]> => rows('stock_balances', '*, stock_locations!inner(location_id, locations!inner(organization_id))', (q) => q.eq('stock_locations.locations.organization_id', orgId), [{ column: 'inventory_item_id' }, { column: 'stock_location_id' }], (row) => `${row.inventory_item_id}_${row.stock_location_id}`, mapStockBalanceRow),
   stockMovements: (orgId: string): Promise<StockMovement[]> => projectedRows('read_stock_movements_for_app', orgId, mapStockMovementRow),
+  /** Newest `limit` movements; falls back to the full reader while the RPC is not deployed. */
+  recentStockMovements: async (orgId: string, limit: number): Promise<StockMovement[]> => {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('read_stock_movements_recent_for_app', { p_organization_id: orgId, p_limit: limit });
+    if (error) {
+      if (isMissingRpc(error)) return (await SupabaseOperationalReader.stockMovements(orgId)).slice(0, limit);
+      throw error;
+    }
+    return (Array.isArray(data) ? data : []).map(mapStockMovementRow);
+  },
   inventorySettings: (orgId: string): Promise<LocationInventorySetting[]> => rows('location_inventory_settings', '*, locations!inner(organization_id)', (q) => q.eq('locations.organization_id', orgId), [{ column: 'location_id' }, { column: 'inventory_item_id' }], (row) => `${row.location_id}_${row.inventory_item_id}`, mapLocationInventorySettingRow),
-  activity: (orgId: string): Promise<ActivityLog[]> => newestRows('activity_logs', '*', (q) => q.eq('organization_id', orgId).order('created_at', { ascending: false }), mapActivityRow),
+  /** Newest `limit` activity entries (paged past the server row cap if needed). */
+  activity: async (orgId: string, limit = 1000): Promise<ActivityLog[]> => {
+    const client = requireSupabase();
+    const data = await fetchAllRows((from, to, withCount) => client.from('activity_logs')
+      .select('*', withCount ? { count: 'exact' } : undefined)
+      .eq('organization_id', orgId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, to), byId, limit);
+    return data.map(mapActivityRow);
+  },
 };

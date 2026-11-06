@@ -72,6 +72,21 @@ export interface AppContextType {
   recordStockMovement: (params: Omit<RecordStockMovementParams, 'organizationId' | 'performedBy' | 'actorName'>) => Promise<{ success: boolean; error?: string }>;
   updateLocationInventorySetting: (setting: Omit<LocationInventorySetting, 'id' | 'updatedAt'>) => Promise<void>;
   logActivity: (entityType: ActivityLog['entityType'], entityId: string, action: string, description: string, locationId?: string) => Promise<void>;
+
+  // Bounded history (see READ_DEFAULTS). Optional so lightweight test contexts
+  // and screens that do not page history can omit them.
+  /** Bookings loaded: those overlapping [from, to] plus every checked-in stay. */
+  bookingRange?: { from: string; to: string };
+  /** Load bookings for [from, to] too (calendar navigation, older history). */
+  ensureBookingRange?: (from: string, to: string) => Promise<void>;
+  /** Completed/cancelled tasks are loaded for this many recent days... */
+  closedTaskDays?: number;
+  /** ...i.e. those changed on or after this time (ISO). Open tasks are always loaded. */
+  closedTasksSince?: string;
+  hasMoreActivity?: boolean;
+  loadMoreActivity?: () => Promise<void>;
+  hasMoreStockMovements?: boolean;
+  loadMoreStockMovements?: () => Promise<void>;
 }
 
 export const AppRuntimeContext = createContext<AppContextType | undefined>(undefined);

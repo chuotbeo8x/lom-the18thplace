@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 
 export const CalendarView: React.FC = () => {
-  const { bookings, spaces, locations, currentLocationId, maintenanceIssues } = useApp();
+  const { bookings, spaces, locations, currentLocationId, maintenanceIssues, ensureBookingRange } = useApp();
   const calendarTimeZone = currentLocationId
     ? locations.find((location) => location.id === currentLocationId)?.timezone
     : undefined;
@@ -62,6 +62,15 @@ export const CalendarView: React.FC = () => {
     d.setDate(d.getDate() + i);
     return d;
   });
+
+  // Navigating outside the loaded booking window loads that period too.
+  const visibleFrom = days[0].getTime();
+  const visibleTo = days[days.length - 1].getTime();
+  useEffect(() => {
+    // Pad by a day on each side so civil-date columns in any time zone are covered.
+    const day = 24 * 60 * 60 * 1000;
+    void ensureBookingRange?.(new Date(visibleFrom - day).toISOString(), new Date(visibleTo + 2 * day).toISOString()).catch(() => {});
+  }, [visibleFrom, visibleTo, ensureBookingRange]);
 
   const moveDays = (offset: number) => {
     const next = new Date(startDate);

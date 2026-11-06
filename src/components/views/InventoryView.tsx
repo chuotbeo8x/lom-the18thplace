@@ -7,6 +7,7 @@ import {
   canRecordStockMovementType,
 } from '../../services/permissionService';
 import React, { useState, useMemo } from 'react';
+import { HistoryFooter } from '../common/HistoryFooter';
 import { useApp } from '../../context/AppContext';
 import {
   Package,
@@ -64,6 +65,8 @@ export const InventoryView: React.FC = () => {
     locations,
     currentLocationId,
     currentUser,
+    hasMoreStockMovements,
+    loadMoreStockMovements,
     addInventoryCategory,
     addInventoryItem,
     updateInventoryItem,
@@ -915,6 +918,12 @@ export const InventoryView: React.FC = () => {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="border-t border-slate-100">
+            <HistoryFooter
+              note={vi.history.stockMovementNote(stockMovements.length)}
+              onLoadMore={hasMoreStockMovements ? loadMoreStockMovements : undefined}
+            />
           </div>
         </div>
       )}
