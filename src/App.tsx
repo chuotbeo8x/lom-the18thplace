@@ -85,8 +85,8 @@ function NoLocationAccess() {
   );
 }
 
-export function MainRouter() {
-  const [currentTab, setCurrentTab] = useState<AppViewId>('today');
+export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } = {}) {
+  const [currentTab, setCurrentTab] = useState<AppViewId>(initialTab);
   const { setCurrentLocationId, currentLocationId, currentUser, organization, locations } = useApp();
 
   const locationPresentationScope = getLocationPresentationScope(currentUser, locations);
