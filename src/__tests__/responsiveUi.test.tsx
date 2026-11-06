@@ -65,7 +65,7 @@ describe('responsive UI foundation', () => {
     expect(drawer.props.role).toBe('dialog');
     expect(drawer.props['aria-modal']).toBe('true');
     expect(drawer.props.className).not.toContain('fixed');
-    expect(drawer.props.className).toContain('slide-in-from-left');
+    expect(drawer.props.className).toContain('slide-in-from-right');
     expect(drawer.findAllByType('button').some(button => button.children.includes('Đăng xuất'))).toBe(true);
     expect((globalThis as any).document.body.style.overflow).toBe('hidden');
     expect(withClass(tree, 'overflow-x-clip').length).toBe(1);
