@@ -20,8 +20,8 @@ Chạy lại: `node scripts/ui-audit.mjs` và `node scripts/ui-walkthrough.mjs` 
 | Hạng | Số phát hiện | Ý nghĩa |
 |---|---|---|
 | P0 | 0 | Chặn công việc / sai dữ liệu |
-| P1 | 9 | Gây nhầm lẫn hoặc tốn thao tác ở việc hằng ngày, hoặc vi phạm WCAG mức A |
-| P2 | 10 | Khó chịu, thiếu nhất quán, hoặc vi phạm WCAG mức AA |
+| P1 | 10 | Gây nhầm lẫn hoặc tốn thao tác ở việc hằng ngày, hoặc vi phạm WCAG mức A |
+| P2 | 9 | Khó chịu, thiếu nhất quán, hoặc vi phạm WCAG mức AA |
 | P3 | 4 | Cải thiện nhỏ |
 
 **Điểm tốt:** 0 lỗi runtime trên 354 màn hình; 0 trường hợp tràn ngang; menu ngăn kéo trên điện thoại hoạt động tốt; modal vừa khung màn hình; giao diện có phong cách thống nhất, chữ tiếng Việt hiển thị đúng; focus bàn phím vẫn thấy được (viền mặc định của trình duyệt).
@@ -68,6 +68,9 @@ Bảng Đặt phòng in nguyên `bk.id` làm "Mã đặt chỗ" (`BookingsView.t
 **U9 — Danh sách đặt phòng trên điện thoại là bảng cuộn ngang** ([ảnh 08](ui-audit-2026-11/08-reception-bookings-phone.png)): trạng thái, thanh toán và nút Nhận/Trả phòng nằm ngoài màn hình.
 → Dưới `md` hiển thị dạng thẻ: khách, phòng, ngày, trạng thái và nút thao tác chính.
 
+**U15 — Hoàn thành công việc bị từ chối mà không có thông báo nào.** Với công việc chuẩn bị đón khách hoặc dọn phòng sau trả phòng, database (`complete_task_with_operations`) từ chối hoàn thành khi checklist còn mục chưa tích. Giao diện vẫn cho bấm "Hoàn thành", vì `canCompleteTask` chỉ kiểm tra checklist cho việc sau trả phòng, không kiểm tra việc chuẩn bị đón khách. Sau khi xác nhận, modal vẫn mở và **không hiện lỗi**: lỗi chỉ hiện ở đầu trang, bị lớp phủ của modal che mất ([ảnh 10](ui-audit-2026-11/10-housekeeping-complete-rejected-phone.png)). Nếu thấy được, đó cũng là câu tiếng Anh thô của database ("pre-arrival preparation checklist is incomplete"). Buồng phòng sẽ tưởng app bị treo.
+→ Khoá nút và ghi rõ "Còn 2/3 mục chưa xong" khi checklist chưa đủ (cho cả hai loại việc); hiện lỗi ngay trong modal; dịch thông báo của database sang tiếng Việt.
+
 ### P2
 
 **U10 — Độ tương phản thấp** (342/354 màn hình, WCAG 1.4.3): chữ phụ `slate-400` (2,6:1), mã phòng `slate-300` (1,5:1), nút "Trả phòng" trắng/cam (3,2:1), nhãn xanh `emerald-600` cỡ nhỏ (3,7:1).
@@ -84,9 +87,6 @@ Bảng Đặt phòng in nguyên `bk.id` làm "Mã đặt chỗ" (`BookingsView.t
 
 **U14 — Form đặt phòng**: email là trường bắt buộc (khách vãng lai thường không có); giờ nhận phòng mặc định là "bây giờ" thay vì giờ nhận phòng mặc định của cơ sở (14:00).
 → Email tuỳ chọn; mặc định theo `defaultCheckInTime`/`defaultCheckOutTime` của cơ sở.
-
-**U15 — Hoàn thành công việc khi checklist chưa xong không có cảnh báo** (công việc chuẩn bị đón khách).
-→ Hỏi xác nhận khi còn mục chưa tích, hoặc hiện "2/3 mục" trên nút.
 
 **U16 — Không nhất quán modal và lời văn**: 4 modal Kho và modal Vật tư vận hành tự viết thay vì dùng `Modal` chung (khác cách đóng/cuộn/focus); ~87 chuỗi tiếng Việt viết thẳng trong mã ngoài `vi.ts`; thuật ngữ tiếng Anh lẫn vào giao diện: "consumption", "checkout", "turnover", "workflow", "(Inventory)" ([ảnh 03](ui-audit-2026-11/03-housekeeping-spaces-phone.png), [04](ui-audit-2026-11/04-housekeeping-consumption-phone.png)).
 → Chuyển về `Modal` chung; gom chuỗi vào `vi.ts`; dùng thuật ngữ tiếng Việt thống nhất.
@@ -112,11 +112,11 @@ Bảng Đặt phòng in nguyên `bk.id` làm "Mã đặt chỗ" (`BookingsView.t
 | PR | Nội dung | Phát hiện | Ước lượng |
 |---|---|---|---|
 | A | Hiển thị dữ liệu đúng: mã ngắn, tiêu đề sự cố, dịch trạng thái + test enum, đơn vị ₫, mặc định form đặt phòng | U1, U2, U3, U14 | 0,5 ngày |
-| B | Nhân viên một cơ sở: tự chọn cơ sở; màn đầu "Việc của tôi hôm nay" cho buồng phòng/kỹ thuật | U4, U5 | 1 ngày |
+| B | Nhân viên một cơ sở: tự chọn cơ sở; màn đầu "Việc của tôi hôm nay" cho buồng phòng/kỹ thuật; hoàn thành công việc báo lỗi rõ ràng | U4, U5, U15 | 1,5 ngày |
 | C | Nền tảng trợ năng: focus trong Modal, nhãn form, tên nút/bộ lọc, khung cuộn, lối tắt bỏ qua menu | U6, U7, U8, U19, U20 | 1 ngày |
 | D | Điện thoại & lịch: thẻ đặt phòng trên điện thoại, chú giải lịch, thẻ phòng gọn | U9, U17, U18 | 1 ngày |
 | E | Token thị giác: tương phản, cỡ chữ tối thiểu, vùng chạm checklist | U10, U11, U12 | 0,5 ngày |
-| F | Phản hồi & lời văn: bỏ `alert()`, kiểm tra form tiếng Việt, cảnh báo checklist, gộp modal Kho, gom chuỗi vào `vi.ts`, thuật ngữ, màn đăng nhập, giảm chuyển động | U13, U15, U16, U21–U23 | 1,5 ngày |
+| F | Phản hồi & lời văn: bỏ `alert()`, kiểm tra form tiếng Việt, gộp modal Kho, gom chuỗi vào `vi.ts`, thuật ngữ, màn đăng nhập, giảm chuyển động | U13, U16, U21–U23 | 1,5 ngày |
 
 Thứ tự đề xuất: **A → B → C** trước pilot (ảnh hưởng trực tiếp lễ tân/buồng phòng và mức A của WCAG), sau đó D → E → F. Sau mỗi PR chạy lại `scripts/ui-audit.mjs` để so sánh số liệu axe.
 
@@ -125,7 +125,7 @@ Thứ tự đề xuất: **A → B → C** trước pilot (ảnh hưởng trực
 | Vai trò / thiết bị | Luồng |
 |---|---|
 | Nhân viên mới / điện thoại | Đăng nhập; đổi mật khẩu tạm |
-| Buồng phòng / điện thoại | Màn đầu; Công việc (Kanban ↔ danh sách, tích checklist, hoàn thành); Phòng; ghi nhận dùng vật tư; báo sự cố; menu |
+| Buồng phòng / điện thoại | Màn đầu; Công việc (Kanban ↔ danh sách, tích checklist, hoàn thành khi checklist chưa đủ); Phòng; ghi nhận dùng vật tư; báo sự cố; menu |
 | Lễ tân / máy tính | Today; Đặt phòng (tạo mới, gửi form trống, tìm kiếm); trả phòng; Lịch |
 | Lễ tân / tablet, điện thoại | Today; danh sách Đặt phòng |
 | Quản lý cơ sở / máy tính | Tổng quan cơ sở |

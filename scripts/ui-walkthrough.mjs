@@ -29,6 +29,7 @@ const FLOWS = [
     ['kanban back', async (p) => button(p, 'Bảng Kanban').click()],
     ['tick checklist', async (p) => p.locator('input[type=checkbox]:not(:checked)').first().check()],
     ['open complete', async (p) => button(p, 'Hoàn thành').click()],
+    ['confirm complete', async (p) => button(p, 'Xác nhận hoàn thành').click()],
   ] },
   { id: 'H3-housekeeping-spaces', device: PHONE, query: { role: 'housekeeping', tab: 'loc_spaces', location: 'l1' }, steps: [
     ['scroll', async (p) => p.mouse.wheel(0, 600)],

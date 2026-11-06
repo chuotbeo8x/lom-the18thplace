@@ -60,7 +60,15 @@ function AuditApp() {
       toggleChecklistItem: async (taskId, itemId) => setTasks((all) => all.map((t) => t.id !== taskId ? t : {
         ...t, checklist: t.checklist.map((c) => c.id === itemId ? { ...c, completed: !c.completed } : c),
       })),
-      completeTask: async (taskId, note) => setTasks((all) => all.map((t) => t.id === taskId ? { ...t, status: 'completed', completionNote: note } : t)),
+      // Mirror complete_task_with_operations: booking-originated tasks need a complete
+      // checklist, and the provider surfaces the server message as-is.
+      completeTask: async (taskId, note) => {
+        const task = tasks.find((t) => t.id === taskId);
+        const incomplete = task?.checklist.some((c) => !c.completed);
+        if (task?.systemKey === 'booking_pre_arrival' && incomplete) throw new Error('pre-arrival preparation checklist is incomplete');
+        if (task?.systemKey === 'booking_post_checkout' && incomplete) throw new Error('booking turnover checklist is incomplete');
+        setTasks((all) => all.map((t) => t.id === taskId ? { ...t, status: 'completed', completionNote: note } : t));
+      },
       addIssue: ok, updateIssueStatus: async (id, status) => setIssues((all) => all.map((i) => i.id === id ? { ...i, status } : i)),
       addAsset: ok, updateAsset: ok, addPerson: ok, updatePerson: ok, provisionStaff: ok, resetStaffPassword: ok,
       addInventoryCategory: ok, addInventoryItem: ok, updateInventoryItem: ok, addStockLocation: ok, updateStockLocation: ok,
