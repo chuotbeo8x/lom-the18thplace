@@ -311,7 +311,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             role="dialog"
             aria-modal="true"
             aria-label={vi.shell.mainMenu}
-            className="absolute inset-y-0 right-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-200"
+            className="absolute inset-y-0 left-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl animate-in slide-in-from-left duration-200"
           >
             <div className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 pt-[max(env(safe-area-inset-top),0px)]">
               <div className="flex min-w-0 items-center gap-3">
