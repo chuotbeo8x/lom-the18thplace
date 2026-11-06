@@ -12,6 +12,9 @@ Before changing code, read these files in order:
 4. `docs/CODEX_AUDIT_PLAYBOOK.md`
 5. `supabase/migrations/REMOTE_HISTORY.md`
 
+Historical audit and acceptance evidence lives in `docs/reports/` (index: `docs/reports/README.md`).
+The pilot readiness gate is `docs/PRODUCTION_READINESS_REAL_STAFF_PILOT.md`.
+
 ## Current architectural state
 
 The application is **Supabase-only**.
