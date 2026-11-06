@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { vi, formatDateTime } from '../../locales/vi';
 import { Search, User, History } from 'lucide-react';
+import { HistoryFooter } from '../common/HistoryFooter';
 
 export const ActivityView: React.FC = () => {
-  const { activityLogs, locations, currentLocationId } = useApp();
+  const { activityLogs, locations, currentLocationId, hasMoreActivity, loadMoreActivity } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
 
   const scopeLogs = currentLocationId
@@ -88,6 +89,12 @@ export const ActivityView: React.FC = () => {
               </div>
             );
           })}
+        </div>
+        <div className="border-t border-slate-100">
+          <HistoryFooter
+            note={vi.history.activityNote(activityLogs.length)}
+            onLoadMore={hasMoreActivity ? loadMoreActivity : undefined}
+          />
         </div>
       </div>
     </div>

@@ -38,8 +38,9 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+let app: ReturnType<typeof useApp>;
 function Consumer() {
-  const app = useApp();
+  app = useApp();
   return <span>{`${app.organization.name}|tasks:${app.tasks.map((t) => t.id).join(',')}|bookings:${app.bookings.length}`}</span>;
 }
 const text = () => JSON.stringify(tree!.toJSON());
@@ -91,7 +92,9 @@ describe('Realtime slice refresh', () => {
     mocked(loadDataSlices).mockResolvedValue({ tasks: [task('t-initial'), task('t-new')] });
     await change('task_checklist_items');
     await flush();
-    expect(loadDataSlices).toHaveBeenCalledWith('org-one', ['tasks']);
+    expect(loadDataSlices).toHaveBeenCalledWith('org-one', ['tasks'], expect.objectContaining({
+      activityLimit: 100, stockMovementLimit: 200, bookingFrom: expect.any(String), closedTasksSince: expect.any(String),
+    }));
     expect(loadSupabaseBootstrap).toHaveBeenCalledTimes(1);
     expect(text()).toContain('tasks:t-initial,t-new');
   });
@@ -168,5 +171,56 @@ describe('Realtime slice refresh', () => {
     await flush(); await flush();
     expect(loadSupabaseBootstrap).toHaveBeenCalledTimes(2);
     expect(text()).toContain('tasks:t-recovered');
+  });
+});
+
+describe('Bounded history', () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString();
+
+  it('loads bookings 30 days back to 180 days ahead by default and widens on request', async () => {
+    await mountReady();
+    const range = app.bookingRange!;
+    expect(new Date(range.from).getTime()).toBeLessThanOrEqual(Date.now() - 30 * 86400000);
+    expect(new Date(range.to).getTime()).toBeGreaterThanOrEqual(Date.now() + 180 * 86400000);
+
+    await act(async () => { await app.ensureBookingRange!(day(-5), day(5)); });
+    expect(loadDataSlices).not.toHaveBeenCalled();           // already covered
+
+    mocked(loadDataSlices).mockResolvedValue({ bookings: [{ id: 'old' }] });
+    await act(async () => { await app.ensureBookingRange!(day(-120), day(-90)); });
+    expect(mocked(loadDataSlices).mock.calls[0][1]).toEqual(['bookings']);
+    const options = mocked(loadDataSlices).mock.calls[0][2];
+    expect(new Date(options.bookingFrom).getTime()).toBeLessThanOrEqual(new Date(day(-120)).getTime());
+    expect(options.bookingTo).toBe(range.to);                 // the window only grows
+    expect(app.bookingRange!.from).toBe(options.bookingFrom);
+    expect(text()).toContain('bookings:1');
+  });
+
+  it('pages activity and stock movements with load more', async () => {
+    const logs = Array.from({ length: 100 }, (_, i) => ({ id: `a${i}` }));
+    mocked(loadSupabaseBootstrap).mockResolvedValue({ ...ready(), data: { ...ready().data, activityLogs: logs } });
+    await mountReady();
+    expect(app.hasMoreActivity).toBe(true);
+    expect(app.hasMoreStockMovements).toBe(false);
+
+    mocked(loadDataSlices).mockResolvedValue({ activityLogs: logs.slice(0, 150) });
+    await act(async () => { await app.loadMoreActivity!(); });
+    expect(mocked(loadDataSlices).mock.calls[0][1]).toEqual(['activityLogs']);
+    expect(mocked(loadDataSlices).mock.calls[0][2].activityLimit).toBe(200);
+    expect(app.hasMoreActivity).toBe(false);
+
+    mocked(loadDataSlices).mockResolvedValue({ stockMovements: [] });
+    await act(async () => { await app.loadMoreStockMovements!(); });
+    expect(mocked(loadDataSlices).mock.calls[1][2].stockMovementLimit).toBe(400);
+  });
+
+  it('starts a different account from the default bounds', async () => {
+    await mountReady('one');
+    mocked(loadDataSlices).mockResolvedValue({ activityLogs: [] });
+    await act(async () => { await app.loadMoreActivity!(); });
+    mocked(loadSupabaseBootstrap).mockResolvedValue(ready('two'));
+    await act(async () => { auth('SIGNED_IN', { user: { id: 'two' } as any, session: null }); });
+    await tick(0);
+    expect(mocked(loadSupabaseBootstrap).mock.calls.at(-1)![0].activityLimit).toBe(100);
   });
 });

@@ -2,6 +2,7 @@ import type { Booking } from '../../types';
 import type { IBookingRepository } from '../types';
 import { requireSupabase } from '../../lib/supabase';
 import { mapBookingRow } from './mappers';
+import { isMissingRpc } from './missingRpc';
 
 const BOOKING_SELECT = `
   *,
@@ -17,6 +18,25 @@ export class SupabaseBookingRepository implements IBookingRepository {
     });
 
     if (error) throw error;
+    return (Array.isArray(data) ? data : []).map(mapBookingRow);
+  }
+
+  /**
+   * Bookings overlapping [from, to] plus every checked-in stay, with the same
+   * visibility/redaction as getAll. Falls back to getAll while the windowed RPC
+   * is not deployed yet.
+   */
+  async getWindow(organizationId: string, from: string, to: string): Promise<Booking[]> {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('read_bookings_window_for_app', {
+      p_organization_id: organizationId,
+      p_from: from,
+      p_to: to,
+    });
+    if (error) {
+      if (isMissingRpc(error)) return this.getAll(organizationId);
+      throw error;
+    }
     return (Array.isArray(data) ? data : []).map(mapBookingRow);
   }
 

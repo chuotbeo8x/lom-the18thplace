@@ -43,7 +43,12 @@ import { hasCapabilityWithLocation } from '../services/permissionService';
 import { validateBookingConflict } from '../services/bookingService';
 import {
   DATA_SLICES,
+  READ_DEFAULTS,
   REALTIME_TABLES,
+  defaultReadExtent,
+  extendBookingRange,
+  resolveReadOptions,
+  type ReadExtent,
   mergeRefreshScopes,
   refreshScopeForTable,
   type DataSlice,
@@ -213,6 +218,15 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const dataRef = useRef<SupabaseBootstrapData | null>(null);
   dataRef.current = data;
 
+  // History the user has asked for beyond READ_DEFAULTS. Kept in state (for render)
+  // and mirrored in a ref (for reads started from callbacks). Reset per identity.
+  const [readExtent, setReadExtentState] = useState<ReadExtent>(defaultReadExtent);
+  const readExtentRef = useRef(readExtent);
+  const setReadExtent = useCallback((extent: ReadExtent) => {
+    readExtentRef.current = extent;
+    setReadExtentState(extent);
+  }, []);
+
   const refreshSlices = useCallback(async (slices: DataSlice[]) => {
     const snapshot = dataRef.current;
     if (!snapshot || slices.length === 0) return;
@@ -220,7 +234,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const startedAt = ++readSequenceRef.current;
     let patch: Awaited<ReturnType<typeof loadDataSlices>>;
     try {
-      patch = await loadDataSlices(snapshot.organization.id, slices);
+      patch = await loadDataSlices(snapshot.organization.id, slices, resolveReadOptions(readExtentRef.current));
     } catch {
       // A failed partial read falls back to the canonical full read and its error handling.
       await refresh();
@@ -244,7 +258,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   useEffect(() => {
     const controller = createBootstrapRefresh(async () => {
       const startedAt = ++readSequenceRef.current;
-      return { result: await loadSupabaseBootstrap(), startedAt };
+      return { result: await loadSupabaseBootstrap(resolveReadOptions(readExtentRef.current)), startedAt };
     }, ({ result, startedAt }) => {
       setGateState(result.state);
       setError(undefined);
@@ -278,6 +292,9 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     try { unsubscribe = subscribeSupabaseAuth((event, state) => {
       if (state.user?.id !== userId || event === 'SIGNED_OUT') {
         controller.invalidate();
+        // A different account starts from the default history bounds.
+        readExtentRef.current = defaultReadExtent();
+        setReadExtentState(readExtentRef.current);
         setData(null);
         setCurrentLocationId(null);
         setGateState(state.user ? 'loading' : 'signed_out');
@@ -385,6 +402,23 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }
 
   const activeLocation = data.locations.find((location) => location.id === currentLocationId) ?? null;
+
+  const readOptions = resolveReadOptions(readExtent);
+  const ensureBookingRange: NonNullable<AppContextType['ensureBookingRange']> = async (from, to) => {
+    const current = resolveReadOptions(readExtentRef.current);
+    const extended = extendBookingRange(readExtentRef.current, current, from, to);
+    if (!extended) return;
+    setReadExtent(extended);
+    await refreshSlices(['bookings']);
+  };
+  const loadMoreActivity = async () => {
+    setReadExtent({ ...readExtentRef.current, activityLimit: readExtentRef.current.activityLimit + READ_DEFAULTS.activityPageSize });
+    await refreshSlices(['activityLogs']);
+  };
+  const loadMoreStockMovements = async () => {
+    setReadExtent({ ...readExtentRef.current, stockMovementLimit: readExtentRef.current.stockMovementLimit + READ_DEFAULTS.stockMovementPageSize });
+    await refreshSlices(['stockMovements']);
+  };
 
   const logActivity: AppContextType['logActivity'] = async (entityType, entityId, action, description, locationId) => {
     await logSupabaseActivity({
@@ -651,6 +685,13 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     recordStockMovement,
     updateLocationInventorySetting,
     logActivity,
+    bookingRange: { from: readOptions.bookingFrom, to: readOptions.bookingTo },
+    ensureBookingRange,
+    closedTaskDays: READ_DEFAULTS.closedTaskDays,
+    hasMoreActivity: data.activityLogs.length >= readOptions.activityLimit,
+    loadMoreActivity,
+    hasMoreStockMovements: data.stockMovements.length >= readOptions.stockMovementLimit,
+    loadMoreStockMovements,
   };
 
   return <AppContext.Provider key={`${data.userId}:${data.membership.id}:${data.membership.roles.join(',')}:${data.membership.assignedLocationIds.join(',')}`} value={value}>{children}</AppContext.Provider>;

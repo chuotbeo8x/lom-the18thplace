@@ -2,29 +2,35 @@ import { SupabaseBookingRepository } from '../repositories/supabase/SupabaseBook
 import { SupabaseOperationalReader } from '../repositories/supabase/SupabaseOperationalReader';
 import { SupabaseSpaceReader } from '../repositories/supabase/SupabaseSpaceReader';
 import type { SupabaseBootstrapData } from './supabaseBootstrapService';
-import type { DataSlice, SlicePatch } from './dataSlices';
+import { defaultReadExtent, resolveReadOptions, type DataSlice, type ReadOptions, type SlicePatch } from './dataSlices';
 
 const bookingRepository = new SupabaseBookingRepository();
 const spaceReader = new SupabaseSpaceReader();
 
-export const SLICE_LOADERS: { [K in DataSlice]: (organizationId: string) => Promise<SupabaseBootstrapData[K]> } = {
+type SliceLoader<K extends DataSlice> = (organizationId: string, options: ReadOptions) => Promise<SupabaseBootstrapData[K]>;
+
+export const SLICE_LOADERS: { [K in DataSlice]: SliceLoader<K> } = {
   spaces: (orgId) => spaceReader.getAll(orgId),
-  bookings: (orgId) => bookingRepository.getAll(orgId),
-  tasks: SupabaseOperationalReader.tasks,
+  bookings: (orgId, options) => bookingRepository.getWindow(orgId, options.bookingFrom, options.bookingTo),
+  tasks: (orgId, options) => SupabaseOperationalReader.tasks(orgId, options.closedTasksSince),
   assets: SupabaseOperationalReader.assets,
   maintenanceIssues: SupabaseOperationalReader.maintenance,
-  activityLogs: SupabaseOperationalReader.activity,
+  activityLogs: (orgId, options) => SupabaseOperationalReader.activity(orgId, options.activityLimit),
   inventoryCategories: SupabaseOperationalReader.inventoryCategories,
   inventoryItems: SupabaseOperationalReader.inventoryItems,
   stockLocations: SupabaseOperationalReader.stockLocations,
   stockBalances: SupabaseOperationalReader.stockBalances,
-  stockMovements: SupabaseOperationalReader.stockMovements,
+  stockMovements: (orgId, options) => SupabaseOperationalReader.recentStockMovements(orgId, options.stockMovementLimit),
   locationInventorySettings: SupabaseOperationalReader.inventorySettings,
 };
 
-export async function loadDataSlices(organizationId: string, slices: readonly DataSlice[]): Promise<SlicePatch> {
+export async function loadDataSlices(
+  organizationId: string,
+  slices: readonly DataSlice[],
+  options: ReadOptions = resolveReadOptions(defaultReadExtent()),
+): Promise<SlicePatch> {
   const entries = await Promise.all(
-    slices.map(async (slice) => [slice, await SLICE_LOADERS[slice](organizationId)] as const),
+    slices.map(async (slice) => [slice, await (SLICE_LOADERS[slice] as SliceLoader<DataSlice>)(organizationId, options)] as const),
   );
   return Object.fromEntries(entries) as SlicePatch;
 }

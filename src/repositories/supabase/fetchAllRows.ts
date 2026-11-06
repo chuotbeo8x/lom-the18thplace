@@ -21,13 +21,15 @@ export interface PageResult {
  * count only when `withCount` is true, so it is computed once per read.
  *
  * Pages advance by the number of rows actually returned, so a server `max_rows`
- * lower than PAGE_SIZE is still read completely. Rows that shift across a page
+ * lower than PAGE_SIZE is still read completely. `maxRows` stops early for
+ * "newest N" reads. Rows that shift across a page
  * boundary because of a concurrent insert are de-duplicated by `keyOf`; Realtime
  * triggers a fresh read afterwards, so a concurrently deleted row converges too.
  */
 export async function fetchAllRows(
   page: (from: number, to: number, withCount: boolean) => PromiseLike<PageResult>,
   keyOf: (row: Record<string, any>) => string,
+  maxRows = Number.POSITIVE_INFINITY,
 ): Promise<Record<string, any>[]> {
   const rows: Record<string, any>[] = [];
   const seen = new Set<string>();
@@ -35,12 +37,14 @@ export async function fetchAllRows(
   let total: number | null = null;
 
   for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex++) {
-    const { data, error, count } = await page(offset, offset + PAGE_SIZE - 1, pageIndex === 0);
+    const to = Math.min(offset + PAGE_SIZE, maxRows) - 1;
+    const { data, error, count } = await page(offset, to, pageIndex === 0);
     if (error) throw error;
     const batch = data ?? [];
     if (pageIndex === 0) total = typeof count === 'number' ? count : null;
 
     for (const row of batch) {
+      if (rows.length >= maxRows) break;
       const key = keyOf(row);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -48,7 +52,7 @@ export async function fetchAllRows(
     }
     offset += batch.length;
 
-    if (batch.length === 0) break;
+    if (batch.length === 0 || rows.length >= maxRows) break;
     if (total !== null ? offset >= total : batch.length < PAGE_SIZE) break;
   }
 

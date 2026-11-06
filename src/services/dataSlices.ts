@@ -25,6 +25,69 @@ export type SlicePatch = Partial<Pick<SupabaseBootstrapData, DataSlice>>;
 export type RefreshScope = 'all' | DataSlice[];
 
 /**
+ * How much history each growing dataset loads. Open work and in-house stays are
+ * always loaded in full; these bounds only trim history, and the user can extend
+ * them from the screens that show it (calendar navigation, "load more").
+ */
+export const READ_DEFAULTS = {
+  bookingPastDays: 30,
+  bookingFutureDays: 180,
+  closedTaskDays: 30,
+  activityPageSize: 100,
+  stockMovementPageSize: 200,
+} as const;
+
+export interface ReadOptions {
+  bookingFrom: string;
+  bookingTo: string;
+  closedTasksSince: string;
+  activityLimit: number;
+  stockMovementLimit: number;
+}
+
+/** What the user has asked to see beyond the defaults during this session. */
+export interface ReadExtent {
+  bookingFrom?: string;
+  bookingTo?: string;
+  activityLimit: number;
+  stockMovementLimit: number;
+}
+
+export const defaultReadExtent = (): ReadExtent => ({
+  activityLimit: READ_DEFAULTS.activityPageSize,
+  stockMovementLimit: READ_DEFAULTS.stockMovementPageSize,
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Day-aligned (UTC) so the window is stable within a day and comparable as strings.
+const dayStart = (time: number) => new Date(Math.floor(time / DAY_MS) * DAY_MS).toISOString();
+const dayEnd = (time: number) => new Date(Math.floor(time / DAY_MS) * DAY_MS + DAY_MS - 1).toISOString();
+
+export function resolveReadOptions(extent: ReadExtent, now: Date = new Date()): ReadOptions {
+  const defaultFrom = dayStart(now.getTime() - READ_DEFAULTS.bookingPastDays * DAY_MS);
+  const defaultTo = dayEnd(now.getTime() + READ_DEFAULTS.bookingFutureDays * DAY_MS);
+  return {
+    bookingFrom: extent.bookingFrom && extent.bookingFrom < defaultFrom ? extent.bookingFrom : defaultFrom,
+    bookingTo: extent.bookingTo && extent.bookingTo > defaultTo ? extent.bookingTo : defaultTo,
+    closedTasksSince: dayStart(now.getTime() - READ_DEFAULTS.closedTaskDays * DAY_MS),
+    activityLimit: extent.activityLimit,
+    stockMovementLimit: extent.stockMovementLimit,
+  };
+}
+
+/** Widen the booking window to cover [from, to]; returns null when already covered. */
+export function extendBookingRange(extent: ReadExtent, current: ReadOptions, from: string, to: string): ReadExtent | null {
+  const wantFrom = dayStart(new Date(from).getTime());
+  const wantTo = dayEnd(new Date(to).getTime());
+  if (wantFrom >= current.bookingFrom && wantTo <= current.bookingTo) return null;
+  return {
+    ...extent,
+    bookingFrom: wantFrom < current.bookingFrom ? wantFrom : current.bookingFrom,
+    bookingTo: wantTo > current.bookingTo ? wantTo : current.bookingTo,
+  };
+}
+
+/**
  * Which datasets a Realtime change on `table` can affect.
  *
  * Each slice's reader only joins `locations` (for organization scoping) besides its

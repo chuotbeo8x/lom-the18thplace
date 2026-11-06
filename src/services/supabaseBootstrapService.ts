@@ -5,7 +5,7 @@ import type {
 } from '../types';
 import { requireSupabase } from '../lib/supabase';
 import { SupabaseLocationReader } from '../repositories/supabase/SupabaseLocationReader';
-import { DATA_SLICES, type SlicePatch } from './dataSlices';
+import { DATA_SLICES, type ReadOptions, type SlicePatch } from './dataSlices';
 import { loadDataSlices } from './dataSliceLoader';
 import { mapMembershipRow, mapOrganizationRow, mapPersonRow } from '../repositories/supabase/mappers';
 
@@ -63,7 +63,7 @@ export function resolveLocationManagers(locations: Location[], people: Person[])
   }));
 }
 
-export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> {
+export async function loadSupabaseBootstrap(options?: ReadOptions): Promise<SupabaseBootstrapResult> {
   const client = requireSupabase();
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
@@ -95,7 +95,7 @@ export async function loadSupabaseBootstrap(): Promise<SupabaseBootstrapResult> 
 
   const orgId = membership.organizationId;
   const [people, locations, slices] = await Promise.all([
-    loadPeopleWithAccess(orgId), new SupabaseLocationReader().getAll(orgId), loadDataSlices(orgId, DATA_SLICES),
+    loadPeopleWithAccess(orgId), new SupabaseLocationReader().getAll(orgId), loadDataSlices(orgId, DATA_SLICES, options),
   ]);
   const locationsWithManagers = resolveLocationManagers(locations, people);
   const { spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories, inventoryItems,

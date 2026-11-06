@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { HistoryFooter } from '../common/HistoryFooter';
 import { vi, formatCurrency } from '../../locales/vi';
 import {
   Plus,
@@ -33,6 +34,8 @@ export const BookingsView: React.FC = () => {
     currentLocationId,
     createBooking,
     updateBookingStatus,
+    bookingRange,
+    ensureBookingRange,
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
 
@@ -350,6 +353,19 @@ export const BookingsView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        {bookingRange && (
+          <div className="border-t border-slate-100">
+            <HistoryFooter
+              note={vi.history.bookingNote(formatOperationalDate(bookingRange.from), formatOperationalDate(bookingRange.to))}
+              loadMoreLabel={vi.history.bookingOlder}
+              onLoadMore={ensureBookingRange ? () => {
+                const older = new Date(bookingRange.from);
+                older.setUTCDate(older.getUTCDate() - 90);
+                return ensureBookingRange(older.toISOString(), bookingRange.to);
+              } : undefined}
+            />
+          </div>
+        )}
       </div>
 
       {/* Modal: Create Reservation */}

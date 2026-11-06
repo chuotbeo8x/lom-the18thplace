@@ -617,6 +617,18 @@ export const vi = {
     deleteSuccess: 'Xóa thành công!',
   },
 
+  // Bounded history (see READ_DEFAULTS)
+  history: {
+    loadMore: 'Tải thêm',
+    loading: 'Đang tải…',
+    loadFailed: 'Không tải được dữ liệu cũ hơn. Vui lòng thử lại.',
+    activityNote: (count: number) => `Đang hiển thị ${count} hoạt động gần nhất.`,
+    stockMovementNote: (count: number) => `Đang hiển thị ${count} giao dịch kho gần nhất.`,
+    bookingNote: (from: string, to: string) => `Đang hiển thị đặt phòng từ ${from} đến ${to} và mọi khách đang lưu trú.`,
+    bookingOlder: 'Xem thêm 3 tháng trước',
+    closedTaskNote: (days: number) => `Công việc đã hoàn thành hoặc đã hủy chỉ hiển thị trong ${days} ngày gần nhất; lịch sử cũ hơn xem tại Nhật ký hoạt động.`,
+  },
+
   // Crash recovery (ErrorBoundary)
   errors: {
     viewTitle: 'Màn hình này đang gặp lỗi',
