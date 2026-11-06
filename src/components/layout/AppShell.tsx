@@ -107,6 +107,8 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         return;
       }
       if (event.key !== 'Tab' || !drawerRef.current) return;
+      // Never trap focus inside a drawer that is not rendered (e.g. hidden by md:hidden).
+      if (drawerRef.current.getClientRects().length === 0) return;
 
       // Keep Tab focus inside the modal drawer.
       const focusable = Array.from(
@@ -126,9 +128,19 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     };
     window.addEventListener('keydown', handleKeyDown);
 
+    // The drawer only exists below the md breakpoint. If the viewport widens while it
+    // is open (tablet rotation, window resize), close it so the desktop UI is usable.
+    const desktop = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 768px)') : null;
+    const closeOnDesktop = (event: { matches: boolean }) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+    if (desktop?.matches) setMobileMenuOpen(false);
+    desktop?.addEventListener('change', closeOnDesktop);
+
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      desktop?.removeEventListener('change', closeOnDesktop);
       // Return focus to the control that opened the drawer.
       menuButton?.focus();
     };

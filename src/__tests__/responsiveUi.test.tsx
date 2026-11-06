@@ -84,6 +84,32 @@ describe('responsive UI foundation', () => {
     await act(async () => tree.unmount());
   });
 
+  it('closes the mobile drawer when the viewport crosses the desktop breakpoint', async () => {
+    const listeners = new Set<(event: { matches: boolean }) => void>();
+    const media = {
+      matches: false,
+      addEventListener: (_: string, fn: (event: { matches: boolean }) => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: (event: { matches: boolean }) => void) => listeners.delete(fn),
+    };
+    (globalThis as any).window.matchMedia = () => media;
+    try {
+      const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
+      const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-main-menu' });
+      await act(async () => toggle.props.onClick());
+      expect(tree.root.findAllByProps({ id: 'mobile-main-menu' }).length).toBe(1);
+      expect(listeners.size).toBe(1);
+
+      media.matches = true;
+      await act(async () => listeners.forEach((fn) => fn({ matches: true })));
+      expect(tree.root.findAllByProps({ id: 'mobile-main-menu' }).length).toBe(0);
+      expect(listeners.size).toBe(0);
+      expect((globalThis as any).document.body.style.overflow).toBe('');
+      await act(async () => tree.unmount());
+    } finally {
+      delete (globalThis as any).window.matchMedia;
+    }
+  });
+
   it('keeps shell-level desktop content fluid instead of constraining it to max-w-7xl', async () => {
     const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
     expect(withClass(tree, 'max-w-7xl').length).toBe(0);
