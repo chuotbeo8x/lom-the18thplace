@@ -56,6 +56,28 @@ describe('staff account server boundary',()=>{
     expect(r.admin.updateUserById).toHaveBeenCalledWith('existing',{password:value.password});
     expect(r.admin.createUser).not.toHaveBeenCalled();expect(r.calls.some(c=>c[0].includes('finish_staff_account'))).toBe(false);
   });
+  it('reset audits, then revokes every existing session, then changes the password (all in one transaction)',async()=>{
+    const r=runtime({user_id:'existing'});const order:string[]=[];
+    r.admin.updateUserById.mockImplementation(async()=>{order.push('auth:update');return {error:null};});
+    const tx=r.tx;r.sql.begin=async(fn:any)=>fn(Object.assign(async(parts:TemplateStringsArray,...params:any[])=>{
+      const text=parts.join('?');
+      if(text.includes('append_activity'))order.push('audit');
+      if(text.includes('auth.sessions'))order.push('revoke:'+params[0]);
+      return tx(parts,...params);
+    },{json:tx.json}));
+    await executeStaff(r.sql,r.auth,'actor',parseInput({...value,action:'reset',personId:org}));
+    expect(order).toEqual(['audit','revoke:existing','auth:update']);
+    expect(r.calls.some(c=>c[0].includes('delete from auth.sessions where user_id = ?::uuid'))).toBe(true);
+  });
+  it('reset fails closed when Auth rejects the new password, so audit and revocation roll back',async()=>{
+    const r=runtime({user_id:'existing'});r.admin.updateUserById.mockResolvedValue({error:{code:'weak_password'}} as any);
+    await expect(executeStaff(r.sql,r.auth,'actor',parseInput({...value,action:'reset',personId:org}))).rejects.toThrow('staff_auth_update_failed');
+  });
+  it('reactivating an existing identity on provision also revokes its old sessions',async()=>{
+    const r=runtime({user_id:'existing'});await executeStaff(r.sql,r.auth,'actor',parseInput(value));
+    expect(r.calls.some(c=>c[0].includes('auth.sessions')&&c[1][0]==='existing')).toBe(true);
+    expect(r.calls.some(c=>c[0].includes('append_activity'))).toBe(false);
+  });
   it('ambiguous commit does not enable or delete the new account',async()=>{
     const r=runtime();r.sql.begin=async(fn:any)=>{await fn(r.tx);throw Error('connection lost at commit');};
     await expect(executeStaff(r.sql,r.auth,'actor',parseInput(value))).rejects.toThrow('staff_provision_incomplete');
