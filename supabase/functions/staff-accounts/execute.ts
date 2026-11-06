@@ -56,11 +56,22 @@ export async function executeStaff(sql:any,auth:any,actor:string,input:StaffInpu
  * The signed-in user replaces their own password. app_metadata is writable only with
  * the service role, so the forced-change flag can be cleared only by actually changing
  * the password here; the client cannot clear it on its own.
+ *
+ * The admin update path neither rejects the current password nor keeps the caller's
+ * session: it accepts any strong-enough password and logs out every session. So the
+ * new password is first checked against the stored hash (isCurrentPassword), and the
+ * client signs in again with the new password afterwards.
  */
-export async function changeOwnPassword(auth:any,actor:string,password:string):Promise<void>{
+export async function changeOwnPassword(
+  auth:any,actor:string,password:string,isCurrentPassword:(actor:string,password:string)=>Promise<boolean>,
+):Promise<void>{
+  let same:boolean;
+  try { same=await isCurrentPassword(actor,password); }
+  catch { throw new StaffError('staff_operation_failed',503); }
+  // Re-entering the temporary (manager-known) password must not clear the flag.
+  if(same)throw new StaffError('staff_same_password');
   const {error}=await auth.auth.admin.updateUserById(actor,{password,app_metadata:{must_change_password:false}});
   if(!error)return;
-  if(error.code==='same_password')throw new StaffError('staff_same_password');
   if(error.code==='weak_password')throw new StaffError('staff_weak_password');
   throw new StaffError('staff_auth_update_failed',503);
 }

@@ -41,9 +41,13 @@ try{
   assert.equal(afterReset.user.id,staffId);
   // A password chosen by the owner is temporary: the staff member must replace it.
   assert.equal(afterReset.user.app_metadata?.must_change_password,true);
+  // Re-entering the temporary password must not clear the flag.
+  assert.ok((await staff.functions.invoke('staff-accounts',{body:{action:'self_password',password:nextPassword}})).error);
   check(await staff.functions.invoke('staff-accounts',{body:{action:'self_password',password:ownPassword}}));
-  check(await staff.auth.refreshSession());
+  // The server-side change signs out every session; the client signs in again.
+  assert.ok((await staff.auth.refreshSession()).error);
   check(await staff.auth.signOut({scope:'local'}));
+  assert.ok((await staff.auth.signInWithPassword({email,password:nextPassword})).error);
   const own=check(await staff.auth.signInWithPassword({email,password:ownPassword}));
   assert.equal(own.user.app_metadata?.must_change_password,false);
   const after=check(await admin.from('organization_memberships').select('*').eq('id',membership.id).single());

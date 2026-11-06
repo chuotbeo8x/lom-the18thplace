@@ -105,12 +105,21 @@ describe('staff account server boundary',()=>{
   });
   it('changing your own password clears the forced-change flag and maps Auth refusals',async()=>{
     const admin={updateUserById:vi.fn(async()=>({error:null}))};
-    await changeOwnPassword({auth:{admin}},'me','A-new-secret-123');
+    const differs=vi.fn(async()=>false);
+    await changeOwnPassword({auth:{admin}},'me','A-new-secret-123',differs);
+    expect(differs).toHaveBeenCalledWith('me','A-new-secret-123');
     expect(admin.updateUserById).toHaveBeenCalledWith('me',{password:'A-new-secret-123',app_metadata:{must_change_password:false}});
-    admin.updateUserById.mockResolvedValueOnce({error:{code:'same_password'}} as any);
-    await expect(changeOwnPassword({auth:{admin}},'me','A-new-secret-123')).rejects.toThrow('staff_same_password');
     admin.updateUserById.mockResolvedValueOnce({error:{code:'weak_password'}} as any);
-    await expect(changeOwnPassword({auth:{admin}},'me','A-new-secret-123')).rejects.toThrow('staff_weak_password');
+    await expect(changeOwnPassword({auth:{admin}},'me','A-new-secret-123',differs)).rejects.toThrow('staff_weak_password');
+  });
+  it('re-entering the temporary password is refused and leaves the flag set',async()=>{
+    // The admin update path does not compare with the current password itself.
+    const admin={updateUserById:vi.fn(async()=>({error:null}))};
+    await expect(changeOwnPassword({auth:{admin}},'me','Temp-password-123',async()=>true)).rejects.toThrow('staff_same_password');
+    expect(admin.updateUserById).not.toHaveBeenCalled();
+    // If the current hash cannot be checked, nothing changes (fail closed).
+    await expect(changeOwnPassword({auth:{admin}},'me','A-new-secret-123',async()=>{throw new Error('db down');})).rejects.toThrow('staff_operation_failed');
+    expect(admin.updateUserById).not.toHaveBeenCalled();
   });
   it('restricts browser origins when an allow-list is configured',async()=>{
     const d=deps({execute:vi.fn(async()=>({personId:org}))});

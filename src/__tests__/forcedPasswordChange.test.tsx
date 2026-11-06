@@ -23,8 +23,9 @@ beforeEach(() => {
   (globalThis as any).document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
   client = {
     auth: {
-      getSession: vi.fn(async () => ({ data: { session: { user: { id: 'staff', app_metadata: { must_change_password: true } } } }, error: null })),
-      refreshSession: vi.fn(async () => ({ data: {}, error: null })),
+      getSession: vi.fn(async () => ({ data: { session: { user: { id: 'staff', email: 'staff@example.test', app_metadata: { must_change_password: true } } } }, error: null })),
+      signInWithPassword: vi.fn(async () => ({ data: {}, error: null })),
+      signOut: vi.fn(async () => ({ error: null })),
     },
     rpc: vi.fn(async () => ({ data: null, error: null })),
     from: vi.fn(),
@@ -61,16 +62,25 @@ describe('forced password change after a temporary password', () => {
     expect((await loadSupabaseBootstrap()).state).toBe('no_access');
   });
 
-  it('changes the password through the server and refreshes the session', async () => {
+  it('changes the password through the server, then signs in again with it', async () => {
     await changeOwnPassword('A-new-secret-123');
     expect(client.functions.invoke).toHaveBeenCalledWith('staff-accounts', { body: { action: 'self_password', password: 'A-new-secret-123' } });
-    expect(client.auth.refreshSession).toHaveBeenCalledOnce();
+    // The server-side change revokes every session, so a refresh would fail.
+    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'staff@example.test', password: 'A-new-secret-123' });
+    expect(client.auth.signOut).not.toHaveBeenCalled();
   });
 
-  it('explains a refused change in Vietnamese and does not refresh', async () => {
+  it('falls back to the login screen if signing in again fails', async () => {
+    client.auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: new Error('network') });
+    await expect(changeOwnPassword('A-new-secret-123')).rejects.toThrow('Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.');
+    expect(client.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  it('explains a refused change in Vietnamese and keeps the session', async () => {
     client.functions.invoke.mockResolvedValueOnce({ data: null, error: { context: { json: async () => ({ error: 'staff_same_password' }) } } });
     await expect(changeOwnPassword('A-new-secret-123')).rejects.toThrow('Mật khẩu mới phải khác mật khẩu tạm.');
-    expect(client.auth.refreshSession).not.toHaveBeenCalled();
+    expect(client.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(client.auth.signOut).not.toHaveBeenCalled();
   });
 
   it('shows only the change-password form, then continues after a successful change', async () => {
@@ -88,11 +98,15 @@ describe('forced password change after a temporary password', () => {
 
     await act(async () => { inputs[1].props.onChange({ target: { value: 'A-new-secret-123' } }); });
     expect(submit.props.disabled).toBe(false);
-    // After the change the session no longer carries the flag.
-    client.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    // changeOwnPassword reads the email from the current (flagged) session first; after the
+    // change and the fresh sign-in, later bootstrap reads no longer see the flag.
+    client.auth.getSession
+      .mockResolvedValueOnce({ data: { session: { user: { id: 'staff', email: 'staff@example.test', app_metadata: { must_change_password: true } } } }, error: null })
+      .mockResolvedValue({ data: { session: null }, error: null });
     await act(async () => { tree!.root.findByType('form').props.onSubmit({ preventDefault() {} }); });
     await settle();
     expect(client.functions.invoke).toHaveBeenCalledWith('staff-accounts', { body: { action: 'self_password', password: 'A-new-secret-123' } });
+    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'staff@example.test', password: 'A-new-secret-123' });
     expect(text()).not.toContain('Đổi mật khẩu và tiếp tục');
   });
 

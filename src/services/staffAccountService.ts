@@ -30,15 +30,22 @@ export async function staffAccount(action:'provision'|'reset',person:Omit<Person
 
 /**
  * Replace the signed-in user's own password (required after a temporary password).
- * The server clears the forced-change flag; refreshing the session picks it up.
+ * The server clears the forced-change flag; the server-side change also signs out
+ * every session (including this one), so sign in again with the new password.
  */
 export async function changeOwnPassword(password:string):Promise<void>{
   const client=requireSupabase();
+  const {data:sessionData}=await client.auth.getSession();
+  const email=sessionData.session?.user.email;
   const {error}=await client.functions.invoke('staff-accounts',{body:{action:'self_password',password}});
   if(error){
     let code='';try{code=(await error.context?.json())?.error??'';}catch{/* do not surface raw server errors */}
     throw new Error(messages[code]??'Không thể đổi mật khẩu. Vui lòng thử lại.');
   }
-  const {error:refreshError}=await client.auth.refreshSession();
-  if(refreshError)throw new Error('Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.');
+  const signIn=email?await client.auth.signInWithPassword({email,password}):{error:new Error('no email')};
+  if(signIn.error){
+    // The old session is revoked: drop it locally so the login screen is shown.
+    await client.auth.signOut({scope:'local'});
+    throw new Error('Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.');
+  }
 }
