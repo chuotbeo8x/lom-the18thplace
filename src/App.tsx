@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from './context/AppContext';
 import { SupabaseAppProvider } from './context/SupabaseAppProvider';
 import { AppShell } from './components/layout/AppShell';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { TodayView } from './components/views/TodayView';
 import { OperationalTodayView } from './components/views/OperationalTodayView';
 import { LocationsView } from './components/views/LocationsView';
@@ -159,7 +160,9 @@ export function MainRouter() {
 
   return (
     <AppShell currentTab={effectiveTab} onSelectTab={selectAuthorizedTab}>
-      <React.Fragment key={authorizationScopeKey}>{renderContent()}</React.Fragment>
+      <ErrorBoundary scope="view" resetKey={`${effectiveTab}|${authorizationScopeKey}`}>
+        <React.Fragment key={authorizationScopeKey}>{renderContent()}</React.Fragment>
+      </ErrorBoundary>
     </AppShell>
   );
 }

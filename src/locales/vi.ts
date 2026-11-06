@@ -615,6 +615,16 @@ export const vi = {
     saveSuccess: 'Lưu thay đổi thành công!',
     deleteSuccess: 'Xóa thành công!',
   },
+
+  // Crash recovery (ErrorBoundary)
+  errors: {
+    viewTitle: 'Màn hình này đang gặp lỗi',
+    viewBody: 'Dữ liệu đã lưu không bị ảnh hưởng. Bạn có thể thử mở lại màn hình, chuyển sang mục khác trên menu, hoặc tải lại trang.',
+    appTitle: 'Ứng dụng gặp lỗi',
+    appBody: 'Dữ liệu đã lưu không bị ảnh hưởng. Vui lòng tải lại trang. Nếu lỗi lặp lại, hãy báo cho quản lý kèm thời điểm xảy ra.',
+    retry: 'Thử lại',
+    reload: 'Tải lại trang',
+  },
 };
 
 export type TranslationKeys = typeof vi;
