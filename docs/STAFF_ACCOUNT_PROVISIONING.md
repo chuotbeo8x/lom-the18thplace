@@ -57,3 +57,14 @@ The hosted test requires `LOM_STAFF_TEST_CONFIRM=disposable-fixtures`, `LOM_STAF
 ## Operational status
 
 **Not deployed. Not merged.** Migration and Edge Function installation are a separate release action. This PR is a draft until the real Auth/Edge acceptance gate is run in an authorized integration environment. Do not describe unit mocks or the historical hosted audit as evidence that this new flow has passed hosted acceptance.
+
+## Hardening update (2026-11)
+
+Behaviour added after the original provisioning work:
+
+- **Old sessions revoked on reset.** A reset deletes the identity's `auth.sessions` rows (refresh tokens cascade) inside the transaction, after writing `STAFF_PASSWORD_RESET` and before the Auth call. Already-issued access tokens remain valid until JWT expiry.
+- **Temporary passwords must be replaced.** Provisioning and reset set `app_metadata.must_change_password = true`. `loadSupabaseBootstrap` returns `password_change_required` for such a session and the app shows only a change-password form (plus sign-out). The new `self_password` action changes the caller's own password and clears the flag with the service role; `app_metadata` is not user-writable, so the flag cannot be cleared without changing the password. Auth refusals map to `staff_same_password` / `staff_weak_password`. This is a UI gate: RLS does not inspect the flag.
+- **Rate limit.** Every authenticated request consumes `private.consume_rate_limit(actor, 'staff-accounts', 10, 60)` (migration `20261106150000_staff_accounts_rate_limit.sql`) before parsing; over the limit returns `429 staff_rate_limited`. The counter is in the database so it holds across function instances; browser roles cannot read or call it.
+- **CORS allow-list.** Set the function secret `STAFF_ACCOUNTS_ALLOWED_ORIGINS` (comma-separated, e.g. `https://lom.example.com`). Browser requests, preflight included, from other origins get `403 staff_origin_not_allowed`. Unset keeps `Access-Control-Allow-Origin: *` (bearer auth still required).
+
+Deploy order: apply the migration, then deploy the function (until the migration exists the function skips rate limiting rather than failing), then set the allow-list secret, then run `scripts/staff-account-hosted-test.mjs`, which now also covers the forced self-change.

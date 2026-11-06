@@ -14,7 +14,7 @@ const client=(k)=>createClient(url,k,{auth:{persistSession:false,autoRefreshToke
 const admin=client(secret),owner=client(key),staff=client(key);
 const org=randomUUID(),ownerPerson=randomUUID(),location=randomUUID(),hiddenLocation=randomUUID();
 const suffix=randomUUID();const ownerEmail=`lom-owner-${suffix}@example.test`,email=`lom-staff-${suffix}@example.test`;
-const password=randomBytes(24).toString('base64url')+'aA!1',nextPassword=randomBytes(24).toString('base64url')+'aA!1';
+const password=randomBytes(24).toString('base64url')+'aA!1',nextPassword=randomBytes(24).toString('base64url')+'aA!1',ownPassword=randomBytes(24).toString('base64url')+'aA!1';
 let ownerId,staffId,staffPerson;
 const check=({data,error})=>{if(error)throw new Error('Hosted API assertion failed');return data;};
 try{
@@ -37,10 +37,18 @@ try{
   // The pre-reset login must be revoked server-side: its refresh token no longer works.
   assert.ok((await staff.auth.refreshSession()).error);
   check(await staff.auth.signOut({scope:'local'}));assert.ok((await staff.auth.signInWithPassword({email,password})).error);
-  assert.equal(check(await staff.auth.signInWithPassword({email,password:nextPassword})).user.id,staffId);
+  const afterReset=check(await staff.auth.signInWithPassword({email,password:nextPassword}));
+  assert.equal(afterReset.user.id,staffId);
+  // A password chosen by the owner is temporary: the staff member must replace it.
+  assert.equal(afterReset.user.app_metadata?.must_change_password,true);
+  check(await staff.functions.invoke('staff-accounts',{body:{action:'self_password',password:ownPassword}}));
+  check(await staff.auth.refreshSession());
+  check(await staff.auth.signOut({scope:'local'}));
+  const own=check(await staff.auth.signInWithPassword({email,password:ownPassword}));
+  assert.equal(own.user.app_metadata?.must_change_password,false);
   const after=check(await admin.from('organization_memberships').select('*').eq('id',membership.id).single());
   assert.equal(after.person_id,staffPerson);assert.equal(after.user_id,staffId);assert.deepEqual(after.roles,membership.roles);
-  console.log('PASS: real Auth create/login/reset (old session revoked), exact Person membership, roles, locations, staff RLS, denied staff provisioning.');
+  console.log('PASS: real Auth create/login/reset (old session revoked, forced self-change), exact Person membership, roles, locations, staff RLS, denied staff provisioning.');
 }catch{
   console.error('FAIL: hosted staff regression; credentials and raw API errors omitted.');process.exitCode=1;
 }finally{

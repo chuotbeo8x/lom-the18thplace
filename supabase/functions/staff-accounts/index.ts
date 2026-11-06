@@ -1,4 +1,4 @@
-import { executeStaff } from './execute.ts';
+import { changeOwnPassword, consumeStaffRateLimit, executeStaff } from './execute.ts';
 // Deno resolves these pinned npm imports; this file is not in the Vite graph.
 // @ts-ignore Deno npm specifier
 import { createClient } from 'npm:@supabase/supabase-js@2.115.0';
@@ -18,4 +18,10 @@ Deno.serve(handler({
     return error?null:data.user?.id??null;
   },
   execute: (actor, input) => executeStaff(sql,auth,actor,input),
+  changeOwnPassword: (actor, password) => changeOwnPassword(auth,actor,password),
+  consumeRateLimit: (actor) => consumeStaffRateLimit(sql,actor),
+}, {
+  // Comma-separated, e.g. "https://lom.example.com,https://lom-preview.example.com".
+  // Unset keeps the previous behaviour (any origin; bearer auth is still required).
+  allowedOrigins: (Deno.env.get('STAFF_ACCOUNTS_ALLOWED_ORIGINS') ?? '').split(','),
 }));

@@ -31,7 +31,7 @@ export interface SupabaseBootstrapData {
 }
 
 export interface SupabaseBootstrapResult {
-  state: 'signed_out' | 'no_access' | 'needs_organization' | 'ready';
+  state: 'signed_out' | 'password_change_required' | 'no_access' | 'needs_organization' | 'ready';
   data?: SupabaseBootstrapData;
 }
 
@@ -69,6 +69,9 @@ export async function loadSupabaseBootstrap(options?: ReadOptions): Promise<Supa
   if (sessionError) throw sessionError;
   const user = sessionData.session?.user;
   if (!user) return { state: 'signed_out' };
+  // Set by the staff-accounts function whenever someone else chose this password.
+  // Nothing else loads until the user has replaced it (the flag is cleared server-side).
+  if (user.app_metadata?.must_change_password === true) return { state: 'password_change_required' };
 
   await claimPendingInvitation();
   const { data: membershipRows, error: membershipError } = await client.from('organization_memberships')
