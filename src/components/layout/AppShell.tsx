@@ -138,17 +138,6 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     <div className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col font-sans overflow-x-clip">
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
         <div className="w-full flex min-h-16 items-center gap-2 px-3 py-2 sm:px-6 sm:py-0 lg:px-8">
-          <button
-            ref={menuButtonRef}
-            type="button"
-            aria-label={mobileMenuOpen ? vi.shell.closeMainMenu : vi.shell.openMainMenu}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-main-menu"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden -ml-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
             <button
               type="button"
@@ -270,6 +259,18 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             </button>
           </div>
 
+          <button
+            ref={menuButtonRef}
+            type="button"
+            aria-label={mobileMenuOpen ? vi.shell.closeMainMenu : vi.shell.openMainMenu}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-main-menu"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+
         </div>
 
         {mutationError && (
@@ -342,7 +343,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             role="dialog"
             aria-modal="true"
             aria-label={vi.shell.mainMenu}
-            className="absolute inset-y-0 left-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl animate-in slide-in-from-left duration-200"
+            className="absolute inset-y-0 right-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-200"
           >
             <div className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 pt-[max(env(safe-area-inset-top),0px)]">
               <div className="flex min-w-0 items-center gap-3">

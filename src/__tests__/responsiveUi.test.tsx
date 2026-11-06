@@ -57,10 +57,10 @@ describe('responsive UI foundation', () => {
   it('opens mobile main navigation as an off-canvas drawer without expanding the header flow', async () => {
     const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
     const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-main-menu' });
-    // Hamburger sits at the leading edge of the header, matching the left-side drawer
-    // in both visual position and keyboard focus order.
+    // Hamburger sits at the trailing edge of the header, on the same side the drawer
+    // slides in from, in both visual position and keyboard focus order.
     const headerRow = tree.root.findByType('header').children[0] as any;
-    expect(headerRow.children[0]).toBe(toggle);
+    expect(headerRow.children[headerRow.children.length - 1]).toBe(toggle);
     expect(toggle.props['aria-expanded']).toBe(false);
 
     await act(async () => toggle.props.onClick());
@@ -69,7 +69,7 @@ describe('responsive UI foundation', () => {
     expect(drawer.props.role).toBe('dialog');
     expect(drawer.props['aria-modal']).toBe('true');
     expect(drawer.props.className).not.toContain('fixed');
-    expect(drawer.props.className).toContain('slide-in-from-left');
+    expect(drawer.props.className).toContain('slide-in-from-right');
     expect(drawer.findAllByType('button').some(button => button.children.includes('Đăng xuất'))).toBe(true);
     expect((globalThis as any).document.body.style.overflow).toBe('hidden');
     expect(withClass(tree, 'overflow-x-clip').length).toBe(1);
