@@ -57,6 +57,10 @@ describe('responsive UI foundation', () => {
   it('opens mobile main navigation as an off-canvas drawer without expanding the header flow', async () => {
     const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
     const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-main-menu' });
+    // Hamburger sits at the leading edge of the header, matching the left-side drawer
+    // in both visual position and keyboard focus order.
+    const headerRow = tree.root.findByType('header').children[0] as any;
+    expect(headerRow.children[0]).toBe(toggle);
     expect(toggle.props['aria-expanded']).toBe(false);
 
     await act(async () => toggle.props.onClick());

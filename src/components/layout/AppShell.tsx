@@ -1,6 +1,6 @@
 import { signOutSupabase } from '../../services/supabaseAuthService';
 import { useMutation } from '../../hooks/useMutation';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { vi, getLocalizedStatus } from '../../locales/vi';
 import { AppViewId, canAccessAppView } from '../../services/permissionService';
@@ -40,6 +40,9 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
 
   const mainTabs: Array<{ id: AppViewId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'today', label: vi.nav.today, icon: LayoutDashboard },
@@ -94,14 +97,40 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const menuButton = menuButtonRef.current;
+    // Move focus into the dialog so keyboard and screen-reader users land in the menu.
+    drawerCloseRef.current?.focus();
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileMenuOpen(false);
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !drawerRef.current) return;
+
+      // Keep Tab focus inside the modal drawer.
+      const focusable = Array.from(
+        drawerRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !drawerRef.current.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !drawerRef.current.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      // Return focus to the control that opened the drawer.
+      menuButton?.focus();
     };
   }, [mobileMenuOpen]);
 
@@ -109,6 +138,17 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     <div className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col font-sans overflow-x-clip">
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
         <div className="w-full flex min-h-16 items-center gap-2 px-3 py-2 sm:px-6 sm:py-0 lg:px-8">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            aria-label={mobileMenuOpen ? vi.shell.closeMainMenu : vi.shell.openMainMenu}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-main-menu"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden -ml-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
             <button
               type="button"
@@ -230,16 +270,6 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             </button>
           </div>
 
-          <button
-            type="button"
-            aria-label={mobileMenuOpen ? vi.shell.closeMainMenu : vi.shell.openMainMenu}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-main-menu"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
         </div>
 
         {mutationError && (
@@ -307,6 +337,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside
+            ref={drawerRef}
             id="mobile-main-menu"
             role="dialog"
             aria-modal="true"
@@ -329,6 +360,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 </div>
               </div>
               <button
+                ref={drawerCloseRef}
                 type="button"
                 aria-label={vi.shell.closeMainMenu}
                 onClick={() => setMobileMenuOpen(false)}
