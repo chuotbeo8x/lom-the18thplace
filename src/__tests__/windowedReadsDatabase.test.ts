@@ -47,7 +47,13 @@ beforeAll(async () => {
       (${q(203)},${q(21)},'In window',     '2026-06-10','2026-06-12','overnight','confirmed',  'PRIVATE NOTE'),
       (${q(204)},${q(21)},'Overlaps start','2026-05-30','2026-06-02','overnight','confirmed',  'PRIVATE NOTE'),
       (${q(205)},${q(21)},'Far future',    '2027-06-01','2027-06-03','overnight','confirmed',  'PRIVATE NOTE'),
-      (${q(206)},${q(22)},'Other location','2026-06-10','2026-06-12','overnight','confirmed',  'PRIVATE NOTE');
+      (${q(206)},${q(22)},'Other location','2026-06-10','2026-06-12','overnight','confirmed',  'PRIVATE NOTE'),
+      (${q(207)},${q(21)},'Old, open turnover','2026-02-01','2026-02-03','overnight','checked_out','PRIVATE NOTE'),
+      (${q(208)},${q(21)},'Old, turnover done','2026-02-05','2026-02-07','overnight','checked_out','PRIVATE NOTE');
+
+    insert into public.tasks(id,location_id,booking_id,title,type,status) values
+      (${q(401)},${q(21)},${q(207)},'Turnover still open','housekeeping','todo'),
+      (${q(402)},${q(21)},${q(208)},'Turnover completed','housekeeping','completed');
 
     insert into public.inventory_categories(id,organization_id,name) values(${q(241)},${q(11)},'Consumables');
     insert into public.inventory_items(id,organization_id,category_id,name,code,base_unit) values
@@ -69,7 +75,14 @@ describe('read_bookings_window_for_app', () => {
   it('returns bookings overlapping the window plus every checked-in stay', async () => {
     await asUser(1);
     const names = (await call(window('2026-06-01', '2026-06-30'))).map((b) => b.customer_name).sort();
-    expect(names).toEqual(['In window', 'Long in-house', 'Other location', 'Overlaps start']);
+    expect(names).toEqual(['In window', 'Long in-house', 'Old, open turnover', 'Other location', 'Overlaps start']);
+  });
+
+  it('keeps an out-of-window booking while an open task still references it', async () => {
+    await asUser(1);
+    const names = (await call(window('2026-06-01', '2026-06-30'))).map((b) => b.customer_name);
+    expect(names).toContain('Old, open turnover');
+    expect(names).not.toContain('Old, turnover done');
   });
 
   it('is exactly the authorized reader filtered: same rows, same fields, same redaction', async () => {
@@ -77,7 +90,7 @@ describe('read_bookings_window_for_app', () => {
       await asUser(user);
       const full = await call(`public.read_bookings_for_app(${q(11)})`);
       const windowed = await call(window('2026-06-01', '2026-06-30'));
-      const expected = full.filter((b) => ['In window', 'Long in-house', 'Other location', 'Overlaps start'].includes(b.customer_name));
+      const expected = full.filter((b) => ['In window', 'Long in-house', 'Old, open turnover', 'Other location', 'Overlaps start'].includes(b.customer_name));
       expect(windowed).toEqual(expected);
     }
   });
@@ -90,7 +103,7 @@ describe('read_bookings_window_for_app', () => {
 
   it('treats null bounds as open', async () => {
     await asUser(1);
-    expect(await call(window(null, null))).toHaveLength(6);
+    expect(await call(window(null, null))).toHaveLength(8);
   });
 
   it('is not callable by anonymous users', async () => {

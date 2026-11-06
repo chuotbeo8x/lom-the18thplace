@@ -6,8 +6,13 @@
 -- reduce what is sent to the browser on every (Realtime-triggered) re-read.
 -- SECURITY INVOKER: the wrapped private readers perform their own membership checks.
 
--- Bookings overlapping [p_from, p_to], plus every booking currently checked in
--- (an in-house stay is always relevant whatever its dates). NULL bounds are open.
+-- Bookings overlapping [p_from, p_to], plus, whatever their dates:
+--   * every booking currently checked in (an in-house stay is always relevant);
+--   * every booking referenced by an open task, because open booking-originated work
+--     (e.g. post-checkout turnover, which requires its booking to be checked_out)
+--     must stay actionable however long it stays open.
+-- The open-task lookup runs as the caller (SECURITY INVOKER), so it only sees tasks the
+-- caller can already see. NULL bounds are open.
 create or replace function public.read_bookings_window_for_app(
   p_organization_id uuid,
   p_from timestamptz,
@@ -25,7 +30,13 @@ as $$
       (e.booking->>'end_at')::timestamptz >= coalesce(p_from, '-infinity'::timestamptz)
       and (e.booking->>'start_at')::timestamptz <= coalesce(p_to, 'infinity'::timestamptz)
     )
-    or e.booking->>'booking_status' = 'checked_in';
+    or e.booking->>'booking_status' = 'checked_in'
+    or (e.booking->>'id')::uuid in (
+      select t.booking_id
+      from public.tasks t
+      where t.booking_id is not null
+        and t.status in ('todo', 'in_progress', 'blocked')
+    );
 $$;
 
 -- Newest p_limit stock movements (the private reader already orders newest first).
