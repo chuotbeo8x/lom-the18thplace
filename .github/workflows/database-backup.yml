@@ -1,0 +1,48 @@
+name: Database backup
+
+# Nightly encrypted logical backup while the project is on a Supabase plan without
+# managed backups. Setup and restore: docs/DATABASE_BACKUP.md.
+on:
+  schedule:
+    - cron: '17 19 * * *' # 02:17 Asia/Ho_Chi_Minh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL 17 client and age
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common age
+          # pg_dump must be at least the server's major version (Supabase runs 17).
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Back up and encrypt
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          pg_dump --version
+          scripts/db-backup.sh backup
+
+      - name: Store encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: lom-db-backup-${{ github.run_id }}
+          path: backup/
+          retention-days: 30
+          if-no-files-found: error
