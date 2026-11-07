@@ -8,6 +8,7 @@ import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
+import { effectiveHousekeepingStatus, getPendingBookingTurnoverForSpace } from '../../services/bookingTurnoverPresentation';
 import { Modal } from '../common/Modal';
 import { vi, getLocalizedStatus } from '../../locales/vi';
 import { Plus, Search, Edit2, SlidersHorizontal, Layers } from 'lucide-react';
@@ -24,6 +25,9 @@ export const SpacesView: React.FC = () => {
     organization,
     currentUser,
     spaces,
+    bookings,
+    tasks,
+    closedTasksSince,
     locations,
     currentLocationId,
     addSpace,
@@ -277,7 +281,10 @@ export const SpacesView: React.FC = () => {
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <Badge status={space.operationalStatus} label={`Vận hành: ${getLocalizedStatus(space.operationalStatus)}`} size="sm" />
                     <Badge status={space.occupancyStatus} label={`Hiện trạng: ${getLocalizedStatus(space.occupancyStatus)}`} size="sm" />
-                    <Badge status={space.housekeepingStatus} label={`Vệ sinh: ${getLocalizedStatus(space.housekeepingStatus)}`} size="sm" />
+                    {(() => {
+                      const housekeeping = effectiveHousekeepingStatus(space.housekeepingStatus, getPendingBookingTurnoverForSpace(space.id, bookings, tasks, closedTasksSince));
+                      return <Badge status={housekeeping.status} label={`Vệ sinh: ${housekeeping.awaitingTurnover ? vi.spaces.awaitingTurnover : getLocalizedStatus(housekeeping.status)}`} size="sm" />;
+                    })()}
                   </div>
                 </div>
                 {space.amenities.length > 0 && <div className="flex min-w-0 flex-wrap gap-1 pt-1">{space.amenities.slice(0, 3).map((am, idx) => <span key={idx} className="max-w-full break-words rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{am}</span>)}{space.amenities.length > 3 && <span className="text-xs text-slate-500">+{space.amenities.length - 3}</span>}</div>}
