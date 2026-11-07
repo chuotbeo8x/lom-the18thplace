@@ -3,6 +3,9 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import './index.css';
+import { installVietnameseValidation } from './services/formValidation';
+
+installVietnameseValidation();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -39,7 +39,7 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
           <tbody className="divide-y divide-slate-100">
             {stockMovements.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-slate-400">
+                <td colSpan={8} className="py-12 text-center text-slate-500">
                   {vi.inventory.empty.noMovements}
                 </td>
               </tr>
@@ -71,7 +71,7 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
 
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-900">{item?.name || 'Vật tư'}</div>
-                      <div className="text-[11px] font-mono text-slate-400">{item?.code}</div>
+                      <div className="text-xs font-mono text-slate-500">{item?.code}</div>
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap">

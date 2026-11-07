@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { Modal } from '../../common/Modal';
 import type { NewCategoryFormState, Setter } from './types';
 import { vi } from '../../../locales/vi';
 
@@ -15,21 +15,11 @@ interface NewCategoryModalProps {
 /** Create an inventory category. */
 export function NewCategoryModal({ setIsNewCategoryModalOpen, handleCreateCategory, mutationError, newCatData, setNewCatData, mutationPending }: NewCategoryModalProps) {
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative">
-        <button
-          onClick={() => setIsNewCategoryModalOpen(false)}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <h3 className="font-bold text-slate-900 text-lg mb-4">{vi.inventory.modals.newCategoryTitle}</h3>
-
+    <Modal isOpen onClose={() => setIsNewCategoryModalOpen(false)} title={vi.inventory.modals.newCategoryTitle} maxWidth="md">
         <form onSubmit={handleCreateCategory} className="space-y-4">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div>
-            <label htmlFor="new-category-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
+            <label htmlFor="new-category-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-600">*</span></label>
             <input id="new-category-modal-field-1"
               type="text"
               required
@@ -68,7 +58,6 @@ export function NewCategoryModal({ setIsNewCategoryModalOpen, handleCreateCatego
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

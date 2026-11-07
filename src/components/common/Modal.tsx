@@ -28,7 +28,7 @@ export const Modal: React.FC<ModalProps> = ({
   // Focus moves into the dialog on open, Tab stays inside it, and focus returns to
   // the element that opened it on close (WCAG 2.4.3).
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || typeof document === 'undefined') return; // no DOM (server render / test renderer)
     const opener = (document.activeElement as HTMLElement | null) ?? null;
     const dialog = dialogRef.current;
     const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
@@ -89,7 +89,7 @@ export const Modal: React.FC<ModalProps> = ({
             type="button"
             aria-label="Đóng"
             onClick={onClose}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors sm:min-h-0 sm:min-w-0 sm:p-1"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-500 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors sm:min-h-0 sm:min-w-0 sm:p-1"
           >
             <X className="w-5 h-5" />
           </button>

@@ -28,26 +28,26 @@ export function InventoryMetrics({ metrics, activeInventoryCategories }: Invento
 
       <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
+          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
             {vi.inventory.levels.optimal}
           </span>
           <div className="text-2xl font-bold text-emerald-700 mt-1">{metrics.healthy}</div>
-          <div className="text-xs text-emerald-600/80 mt-0.5">Trên định mức tối thiểu</div>
+          <div className="text-xs text-emerald-700 mt-0.5">Trên định mức tối thiểu</div>
         </div>
-        <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+        <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
           <CheckCircle2 className="w-5 h-5" />
         </div>
       </div>
 
       <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-amber-600">
+          <span className="text-xs font-semibold uppercase tracking-wider text-amber-700">
             {vi.inventory.levels.low}
           </span>
           <div className="text-2xl font-bold text-amber-700 mt-1">{metrics.lowStock}</div>
-          <div className="text-xs text-amber-600/80 mt-0.5">Cần bổ sung kho sớm</div>
+          <div className="text-xs text-amber-700 mt-0.5">Cần bổ sung kho sớm</div>
         </div>
-        <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+        <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
           <TrendingDown className="w-5 h-5" />
         </div>
       </div>
@@ -58,7 +58,7 @@ export function InventoryMetrics({ metrics, activeInventoryCategories }: Invento
             {vi.inventory.levels.out_of_stock}
           </span>
           <div className="text-2xl font-bold text-rose-700 mt-1">{metrics.outOfStock}</div>
-          <div className="text-xs text-rose-600/80 mt-0.5">Khẩn cấp cần nhập hàng</div>
+          <div className="text-xs text-rose-700 mt-0.5">Khẩn cấp cần nhập hàng</div>
         </div>
         <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
           <AlertTriangle className="w-5 h-5" />

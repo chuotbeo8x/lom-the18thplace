@@ -139,7 +139,7 @@ export const LocationsView: React.FC<{
 
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
           <input aria-label={vi.locations.searchPlaceholder}
             type="text"
             placeholder={vi.locations.searchPlaceholder}
@@ -187,7 +187,7 @@ export const LocationsView: React.FC<{
                   <Badge status={loc.status} size="sm" />
                 </div>
                 <div className="absolute bottom-3 left-3 right-3 min-w-0 text-white">
-                  <span className="inline-block max-w-full truncate rounded bg-black/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider backdrop-blur-xs">
+                  <span className="inline-block max-w-full truncate rounded bg-black/40 px-2 py-0.5 font-mono text-xs uppercase tracking-wider backdrop-blur-xs">
                     {loc.code}
                   </span>
                   <h3 className="mt-1 break-words text-base font-bold leading-snug text-white drop-shadow-xs">
@@ -201,11 +201,11 @@ export const LocationsView: React.FC<{
 
                 <div className="space-y-2 text-xs text-slate-600">
                   <div className="flex min-w-0 items-start gap-1.5 text-slate-500">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                     <span className="min-w-0 break-words">{loc.address}</span>
                   </div>
                   <div className="flex min-w-0 items-start gap-1.5 text-slate-500">
-                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                     <span className="min-w-0 break-words">
                       {vi.locations.checkInTime} {loc.defaultCheckInTime} • {vi.locations.checkOutTime} {loc.defaultCheckOutTime} ({loc.timezone})
                     </span>
@@ -220,8 +220,8 @@ export const LocationsView: React.FC<{
                   </div>
 
                   <div className="flex min-w-0 items-start gap-1 min-[430px]:justify-end">
-                    <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    <span className="min-w-0 break-words text-[11px] text-slate-500 min-[430px]:text-right">
+                    <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <span className="min-w-0 break-words text-xs text-slate-500 min-[430px]:text-right">
                       {managers.length > 0 ? managers.map((m) => m.name.split(' ')[0]).join(', ') : vi.locations.noManager}
                     </span>
                   </div>

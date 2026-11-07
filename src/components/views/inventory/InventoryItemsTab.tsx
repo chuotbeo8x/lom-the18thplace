@@ -32,7 +32,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
       {/* Filters Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="flex-1 relative">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
           <input aria-label="Tìm kiếm vật tư theo tên hoặc mã (code)..."
             type="text"
             placeholder="Tìm kiếm vật tư theo tên hoặc mã (code)..."
@@ -98,7 +98,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
             <tbody className="divide-y divide-slate-100">
               {filteredItemSummaries.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-500">
                     {vi.inventory.empty.noItems}
                   </td>
                 </tr>
@@ -113,7 +113,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900">{item.name}</div>
-                        <div className="text-xs font-mono text-slate-400 mt-0.5">{item.code}</div>
+                        <div className="text-xs font-mono text-slate-500 mt-0.5">{item.code}</div>
                       </td>
 
                       <td className="py-3.5 px-4 text-slate-600">
@@ -136,7 +136,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
                             summary.status === 'out_of_stock'
                               ? 'text-rose-600'
                               : summary.status === 'low_stock'
-                              ? 'text-amber-600'
+                              ? 'text-amber-700'
                               : 'text-slate-900'
                           }`}
                         >
@@ -154,7 +154,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
                                 key={sl.id}
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono ${
                                   qty === 0
-                                    ? 'bg-slate-100 text-slate-400'
+                                    ? 'bg-slate-100 text-slate-600'
                                     : 'bg-blue-50 text-blue-700 font-medium'
                                 }`}
                               >
@@ -194,7 +194,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
                               <button
                                 onClick={() => handleOpenMovementModal(item, 'stock_in')}
                                 title={vi.inventory.movementTypes.stock_in}
-                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
                               >
                                 <ArrowDownLeft className="w-4 h-4" />
                               </button>
@@ -212,7 +212,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
                               <button
                                 onClick={() => handleOpenMovementModal(item, 'transfer')}
                                 title={vi.inventory.movementTypes.transfer}
-                                className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                                className="p-1.5 text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
                               >
                                 <ArrowRightLeft className="w-4 h-4" />
                               </button>

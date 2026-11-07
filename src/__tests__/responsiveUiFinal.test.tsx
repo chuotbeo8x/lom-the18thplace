@@ -114,7 +114,7 @@ describe('final whole-product responsive regression', () => {
     expect(touchButtons.length).toBeGreaterThanOrEqual(4);
 
     const checklist = tree.root.findAllByType('label').find(label =>
-      typeof label.props.className === 'string' && label.props.className.includes('min-h-10'),
+      typeof label.props.className === 'string' && label.props.className.includes('min-h-11'),
     );
     expect(checklist).toBeDefined();
 
@@ -147,11 +147,19 @@ describe('final whole-product responsive regression', () => {
     await act(async () => tree.unmount());
   });
 
-  it('keeps Inventory custom dialogs to one vertical scroll owner on narrow viewports', () => {
-    const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
-    expect(css).toContain('.space-y-6.pb-12 > .fixed.inset-0');
-    expect(css).toContain('overflow-y: hidden;');
-    expect(css).toContain('scroll-padding-bottom: 6rem;');
-    expect(css).toContain('max-height: calc(100dvh - 1rem);');
+  it('keeps Inventory dialogs on the shared Modal, which owns the single vertical scroll', () => {
+    // UI audit U16: the four Inventory dialogs and the consumption dialog used to build
+    // their own overlay, with different close, scroll and focus behaviour.
+    const files = ['NewCategoryModal', 'NewItemModal', 'NewStockLocationModal', 'StockMovementModal']
+      .map((name) => `../components/views/inventory/${name}.tsx`)
+      .concat('../components/views/OperationalInventoryView.tsx');
+    for (const file of files) {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(source, file).toContain('<Modal');
+      expect(source, file).not.toContain('fixed inset-0');
+    }
+    const modal = readFileSync(new URL('../components/common/Modal.tsx', import.meta.url), 'utf8');
+    expect(modal).toContain('max-h-[calc(100dvh-1rem)]');
+    expect(modal).toContain('overflow-y-auto overscroll-contain');
   });
 });

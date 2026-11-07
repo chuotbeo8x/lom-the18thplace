@@ -203,7 +203,7 @@ export const SpacesView: React.FC = () => {
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative w-full md:w-72">
-            <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
             <input aria-label={vi.spaces.searchPlaceholder}
               type="text"
               placeholder={vi.spaces.searchPlaceholder}
@@ -256,10 +256,10 @@ export const SpacesView: React.FC = () => {
             <div key={space.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition-all hover:border-slate-300">
               <div className="relative h-36 overflow-hidden bg-slate-100">
                 <img src={space.images[0] || 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=600&auto=format&fit=crop&q=80'} alt={space.name} className="h-full w-full object-cover" />
-                <div className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur-xs">{space.code}</div>
+                <div className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded bg-slate-900/80 px-2 py-0.5 font-mono text-xs text-white backdrop-blur-xs">{space.code}</div>
                 <div className="absolute bottom-3 left-3 right-3 flex min-w-0 flex-col items-start gap-1.5 text-white min-[430px]:flex-row min-[430px]:items-end min-[430px]:justify-between">
                   <span className="max-w-full rounded bg-black/50 px-2 py-0.5 text-xs font-semibold backdrop-blur-xs">{vi.spaces.capacity}: {space.capacity} {vi.spaces.persons}</span>
-                  <span className="max-w-full break-words rounded bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase shadow-2xs min-[430px]:text-right">{getLocalizedStatus(space.type)}</span>
+                  <span className="max-w-full break-words rounded bg-indigo-600 px-2 py-0.5 text-xs font-bold uppercase shadow-2xs min-[430px]:text-right">{getLocalizedStatus(space.type)}</span>
                 </div>
               </div>
 
@@ -267,20 +267,20 @@ export const SpacesView: React.FC = () => {
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <h3 className="min-w-0 break-words text-sm font-bold text-slate-900">{space.name}</h3>
-                    {canDefinition && <button type="button" aria-label={`${vi.common.edit} ${space.name}`} disabled={mutationPending} onClick={() => handleOpenEditModal(space)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600 sm:min-h-8 sm:min-w-8"><Edit2 className="h-3.5 w-3.5" /></button>}
+                    {canDefinition && <button type="button" aria-label={`${vi.common.edit} ${space.name}`} disabled={mutationPending} onClick={() => handleOpenEditModal(space)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-600 sm:min-h-8 sm:min-w-8"><Edit2 className="h-3.5 w-3.5" /></button>}
                   </div>
                   <p className="break-words text-xs text-slate-500">{loc?.name || 'Chưa xác định địa điểm'} • {space.floorZone || 'Tầng trệt'}</p>
                 </div>
                 <p className="break-words text-xs text-slate-600 line-clamp-2">{space.description}</p>
                 <div className="space-y-1.5 border-t border-slate-100 pt-2">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{vi.spaces.card.statusTitle}</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">{vi.spaces.card.statusTitle}</div>
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <Badge status={space.operationalStatus} label={`Vận hành: ${getLocalizedStatus(space.operationalStatus)}`} size="sm" />
                     <Badge status={space.occupancyStatus} label={`Hiện trạng: ${getLocalizedStatus(space.occupancyStatus)}`} size="sm" />
                     <Badge status={space.housekeepingStatus} label={`Vệ sinh: ${getLocalizedStatus(space.housekeepingStatus)}`} size="sm" />
                   </div>
                 </div>
-                {space.amenities.length > 0 && <div className="flex min-w-0 flex-wrap gap-1 pt-1">{space.amenities.slice(0, 3).map((am, idx) => <span key={idx} className="max-w-full break-words rounded bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">{am}</span>)}{space.amenities.length > 3 && <span className="text-[10px] text-slate-400">+{space.amenities.length - 3}</span>}</div>}
+                {space.amenities.length > 0 && <div className="flex min-w-0 flex-wrap gap-1 pt-1">{space.amenities.slice(0, 3).map((am, idx) => <span key={idx} className="max-w-full break-words rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{am}</span>)}{space.amenities.length > 3 && <span className="text-xs text-slate-500">+{space.amenities.length - 3}</span>}</div>}
               </div>
 
               {(canOperational || canHousekeeping) && <div className="flex items-center justify-end border-t border-slate-100 bg-slate-50 p-3">

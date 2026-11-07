@@ -27,7 +27,7 @@ export const HistoryFooter: React.FC<HistoryFooterProps> = ({ note, onLoadMore, 
   };
 
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-4 text-center text-[11px] text-slate-500 sm:flex-row sm:justify-between sm:text-left">
+    <div className="flex flex-col items-center gap-2 px-4 py-4 text-center text-xs text-slate-500 sm:flex-row sm:justify-between sm:text-left">
       <span className="min-w-0 break-words">{note}</span>
       {onLoadMore && (
         <button

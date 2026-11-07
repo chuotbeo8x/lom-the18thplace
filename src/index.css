@@ -41,30 +41,13 @@
     min-width: 0;
   }
 
-  .space-y-6.pb-12 > .fixed.inset-0 {
-    align-items: stretch;
-    overflow-y: hidden;
-    padding: 0.5rem;
-  }
-
-  .space-y-6.pb-12 > .fixed.inset-0 > div {
-    max-height: calc(100dvh - 1rem);
-    margin-block: auto;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scroll-padding-bottom: 6rem;
-    padding: 1rem;
-  }
-
-  .space-y-6.pb-12 > .fixed.inset-0 > div > button {
-    min-width: 2.75rem;
-  }
-
-  .space-y-6.pb-12 > .fixed.inset-0 form > .grid {
+  /* Inventory dialogs use the shared Modal (own scrolling and close button); only
+     their form layout and sticky action bar are adjusted on phones. */
+  .space-y-6.pb-12 [role="dialog"] form > .grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .space-y-6.pb-12 > .fixed.inset-0 form > .pt-2.flex.items-center.justify-end {
+  .space-y-6.pb-12 [role="dialog"] form > .pt-2.flex.items-center.justify-end {
     position: sticky;
     bottom: -1rem;
     z-index: 10;
@@ -77,7 +60,7 @@
     padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
   }
 
-  .space-y-6.pb-12 > .fixed.inset-0 form > .pt-2.flex.items-center.justify-end > button {
+  .space-y-6.pb-12 [role="dialog"] form > .pt-2.flex.items-center.justify-end > button {
     width: 100%;
   }
 }
@@ -85,5 +68,15 @@
 @media (min-width: 430px) and (max-width: 639px) {
   .space-y-6.pb-12 .overflow-x-auto:has(> select) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* U23: respect the system "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

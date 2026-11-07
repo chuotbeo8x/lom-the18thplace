@@ -38,8 +38,8 @@ export const vi = {
     occupied: 'Đang có khách',
 
     // Housekeeping Status
-    clean: 'Sạch sẽ (Sẵn sàng)',
-    dirty: 'Chưa dọn (Cần dọn)',
+    clean: 'Sạch',
+    dirty: 'Cần dọn',
     inspecting: 'Đang kiểm tra',
 
     // Booking Status
@@ -289,7 +289,8 @@ export const vi = {
     subtitle: 'Các khu vực sử dụng cụ thể tại các cơ sở vật chất',
     operationalSubtitle: 'Trạng thái vận hành của các không gian trong phạm vi cơ sở được phân công',
     spacesCountUnit: 'không gian',
-    turnoverNotice: 'Phòng đang chờ hoàn tất công việc vệ sinh sau checkout. Hãy hoàn thành nhiệm vụ turnover để chuyển phòng sang sạch.',
+    turnoverNotice: 'Phòng chưa sẵn sàng: còn việc dọn phòng sau khi khách trả phòng. Hoàn thành việc đó để phòng chuyển sang Sạch.',
+    awaitingTurnover: 'Chờ dọn sau trả phòng',
     housekeepingStatus: 'Trạng thái vệ sinh',
     addSpace: 'Thêm không gian mới',
     updateStatuses: 'Cập nhật trạng thái',
@@ -451,7 +452,7 @@ export const vi = {
 
   // Inventory View
   inventory: {
-    title: 'Quản lý Vật tư Tiêu hao (Inventory)',
+    title: 'Quản lý Vật tư tiêu hao',
     subtitle: 'Theo dõi tồn kho tiêu hao, định mức cảnh báo & biến động toàn hệ thống',
     subtitleAll: 'Theo dõi tồn kho tiêu hao, định mức cảnh báo & biến động toàn hệ thống',
     subtitleLocation: (name: string) => `Vật tư tiêu hao tại ${name}`,
@@ -478,14 +479,14 @@ export const vi = {
     },
     movementTypes: {
       all: 'Tất cả loại biến động',
-      stock_in: '📥 Nhập kho (Stock In)',
-      stock_out: '📤 Xuất kho (Stock Out)',
-      consumption: '🧹 Sử dụng buồng phòng / vận hành (Consumption)',
-      transfer: '🔄 Chuyển kho nội bộ (Transfer)',
-      adjustment_in: '📈 Điều chỉnh tăng (Adjustment In)',
-      adjustment_out: '📉 Điều chỉnh giảm (Adjustment Out)',
-      damaged: '⚠️ Ghi nhận hư hỏng (Damaged)',
-      lost: '🚨 Ghi nhận thất thoát (Lost)',
+      stock_in: '📥 Nhập kho',
+      stock_out: '📤 Xuất kho',
+      consumption: '🧹 Sử dụng buồng phòng / vận hành',
+      transfer: '🔄 Chuyển kho nội bộ',
+      adjustment_in: '📈 Điều chỉnh tăng',
+      adjustment_out: '📉 Điều chỉnh giảm',
+      damaged: '⚠️ Ghi nhận hư hỏng',
+      lost: '🚨 Ghi nhận thất thoát',
       purchase: 'Nhập mua hàng',
       waste: 'Hao hụt / Hư hỏng',
       loss: 'Thất thoát',

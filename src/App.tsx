@@ -86,7 +86,7 @@ function NoLocationAccess() {
 }
 
 const GLOBAL_TO_LOCATION_VIEW: Partial<Record<AppViewId, AppViewId>> = {
-  today: 'loc_overview', locations: 'loc_overview', spaces: 'loc_spaces', bookings: 'loc_bookings', tasks: 'loc_tasks',
+  today: 'loc_overview', locations: 'loc_overview', spaces: 'loc_spaces', bookings: 'loc_bookings', calendar: 'loc_calendar', tasks: 'loc_tasks',
   maintenance: 'loc_maintenance', assets: 'loc_assets', inventory: 'loc_inventory', people: 'loc_people', activity: 'loc_activity',
 };
 
@@ -176,6 +176,7 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
       case 'loc_bookings':
         return <BookingsView />;
       case 'calendar':
+      case 'loc_calendar':
         return <CalendarView />;
       case 'tasks':
       case 'loc_tasks':

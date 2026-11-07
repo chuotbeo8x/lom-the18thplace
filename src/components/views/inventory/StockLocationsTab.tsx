@@ -46,12 +46,12 @@ export function StockLocationsTab({ canManageStockLocs, setIsNewStockLocationMod
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
+                    <span className="text-xs font-mono uppercase tracking-wider text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
                       {sl.code}
                     </span>
                     <h3 className="font-bold text-slate-900 text-base mt-1.5">{sl.name}</h3>
                   </div>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700">
                     {loc?.name || 'Chưa gán'}
                   </span>
                 </div>

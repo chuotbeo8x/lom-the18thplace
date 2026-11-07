@@ -61,6 +61,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     { id: 'loc_overview', label: vi.nav.locationOverview, icon: LayoutDashboard },
     { id: 'loc_spaces', label: vi.nav.spaces, icon: Layers },
     { id: 'loc_bookings', label: vi.nav.bookings, icon: BookOpen },
+    { id: 'loc_calendar', label: vi.nav.calendar, icon: Calendar },
     { id: 'loc_tasks', label: vi.nav.tasks, icon: CheckSquare },
     { id: 'loc_maintenance', label: vi.nav.maintenance, icon: Wrench },
     { id: 'loc_assets', label: vi.nav.assets, icon: Box },
@@ -176,7 +177,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 <span className="hidden sm:block font-bold text-slate-900 text-base tracking-tight block leading-tight">
                   The 18th Place
                 </span>
-                <span className="hidden sm:block text-[10px] text-slate-500 font-medium tracking-wide uppercase">
+                <span className="hidden sm:block text-xs text-slate-500 font-medium tracking-wide uppercase">
                   {vi.app.title}
                 </span>
               </div>
@@ -195,7 +196,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 <span className="min-w-0 flex-1 truncate sm:max-w-[180px]">
                   {authorizedActiveLocation ? authorizedActiveLocation.name : vi.app.allLocations}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-500" />
               </button>
 
               {locationDropdownOpen && (
@@ -203,7 +204,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                   className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 animate-in fade-in zoom-in-95 duration-100 sm:left-0 sm:right-auto"
                   onClick={() => setLocationDropdownOpen(false)}
                 >
-                  <div className="px-3 py-2 border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                  <div className="px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     {vi.common.filter} {vi.common.location}
                   </div>
                   <button
@@ -217,12 +218,12 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                     }`}
                   >
                     <span className="min-w-0 break-words">{vi.app.allLocations}</span>
-                    <span className="shrink-0 text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">
+                    <span className="shrink-0 text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">
                       {locations.length} {vi.common.location.toLowerCase()}
                     </span>
                   </button>
                   <div className="border-t border-slate-100 my-1" />
-                  <div className="px-3 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                  <div className="px-3 py-1 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     {vi.nav.locations}
                   </div>
                   {locations.map((location) => (
@@ -240,7 +241,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                       }`}
                     >
                       <span className="min-w-0 truncate">{location.name}</span>
-                      <span className="shrink-0 text-[10px] text-slate-400">{location.code}</span>
+                      <span className="shrink-0 text-xs text-slate-500">{location.code}</span>
                     </button>
                   ))}
                 </div>
@@ -257,13 +258,13 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                   className="w-5 h-5 rounded-full object-cover"
                 />
               ) : (
-                <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold">
+                <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold">
                   {currentUser.name[0]}
                 </div>
               )}
               <div className="text-left hidden lg:block max-w-48">
                 <span className="block truncate leading-tight font-semibold text-slate-900">{currentUser.name}</span>
-                <span className="block truncate text-[10px] text-slate-500 capitalize">
+                <span className="block truncate text-xs text-slate-500 capitalize">
                   {currentUser.roles.map((role) => getLocalizedStatus(role)).join(', ')}
                 </span>
               </div>
@@ -315,7 +316,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-500'}`} />
                     <span className="truncate">{tab.label}</span>
                   </button>
                 );
@@ -337,7 +338,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-500'}`} />
                       <span className="truncate">{tab.label}</span>
                     </button>
                   );
@@ -374,7 +375,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold text-slate-900">The 18th Place</div>
-                  <div className="truncate text-[11px] text-slate-500">
+                  <div className="truncate text-xs text-slate-500">
                     {authorizedActiveLocation ? authorizedActiveLocation.name : vi.app.allLocations}
                   </div>
                 </div>
@@ -406,7 +407,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                           : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                       }`}
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-500'}`} />
                       <span className="min-w-0 break-words">{tab.label}</span>
                     </button>
                   );
@@ -453,7 +454,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
           <div className="min-w-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
             {vi.shell.copyright}
           </div>
-          <div className="min-w-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-slate-400 sm:justify-end">
+          <div className="min-w-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-slate-500 sm:justify-end">
             <span className="break-words">{vi.shell.organizationLabel} {organization.name}</span>
             <span className="break-words">{vi.common.assignee}: {currentUser.name}</span>
           </div>
