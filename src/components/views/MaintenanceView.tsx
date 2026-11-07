@@ -14,6 +14,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { maintenanceIssueTitle, shortCode } from '../../services/displayCodes';
 import { vi } from '../../locales/vi';
 import { Plus, Search, Box, Wrench } from 'lucide-react';
 import { MaintenanceIssue, IssueSeverity } from '../../types';
@@ -193,7 +194,7 @@ export const MaintenanceView: React.FC = () => {
           const mayAssign = ['reported', 'triaged', 'assigned'].includes(issue.status) && canAssignMaintenanceAtLocation(currentUser, issue.locationId);
           return (
             <div key={issue.id} className={`min-w-0 p-4 bg-white rounded-xl border shadow-2xs space-y-3 hover:border-slate-300 transition-all ${issue.severity === 'critical' ? 'border-l-4 border-l-rose-600 border-slate-200' : 'border-slate-200'}`}>
-              <div className="flex flex-wrap items-start justify-between gap-2"><span className="min-w-0 break-all font-mono font-bold text-slate-900 text-xs">{issue.id}</span><div className="flex flex-wrap items-center gap-1.5"><Badge status={issue.severity} size="sm" /><Badge status={issue.status} size="sm" /></div></div>
+              <div className="flex flex-wrap items-start justify-between gap-2"><span className="min-w-0 break-words font-bold text-slate-900 text-xs">{maintenanceIssueTitle(issue, spaces, assets)} <span className="font-mono font-normal text-slate-500" title={issue.id}>#{shortCode(issue.id)}</span></span><div className="flex flex-wrap items-center gap-1.5"><Badge status={issue.severity} size="sm" /><Badge status={issue.status} size="sm" /></div></div>
               <p className="break-words text-xs text-slate-800 font-medium leading-relaxed">{issue.description}</p>
               <div className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 min-[430px]:grid-cols-2">
                 <div className="min-w-0"><span className="font-semibold text-slate-400 block">Địa điểm & Không gian:</span><span className="break-words text-slate-800">{loc?.name} {space ? `• ${space.name}` : ''}</span></div>

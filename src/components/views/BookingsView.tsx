@@ -3,12 +3,13 @@ import { hasCapabilityWithLocation, hasCapability } from '../../services/permiss
 import {
   dateTimeLocalToISOString,
   formatOperationalDate,
-  toDateTimeLocalValue,
 } from '../../services/operationalPresentation';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { matchesRecordCode, shortCode } from '../../services/displayCodes';
+import { defaultStayWindow } from '../../services/bookingDefaults';
 import { HistoryFooter } from '../common/HistoryFooter';
 import { vi, formatCurrency } from '../../locales/vi';
 import {
@@ -56,14 +57,13 @@ export const BookingsView: React.FC = () => {
     customerPhone: '',
     customerIdent: '',
     guestCount: 2,
-    startDateTime: toDateTimeLocalValue(new Date()),
-    endDateTime: toDateTimeLocalValue(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)),
+    ...defaultStayWindow(locations.find((location) => location.id === (currentLocationId || locations[0]?.id))),
     type: 'overnight' as BookingType,
     source: 'Truc tiep',
     bookingStatus: 'pending' as BookingStatus,
     paymentStatus: 'unpaid' as PaymentStatus,
-    baseAmount: 500,
-    cleaningFee: 50,
+    baseAmount: 0,
+    cleaningFee: 0,
     notes: '',
     specialRequests: '',
   });
@@ -75,7 +75,7 @@ export const BookingsView: React.FC = () => {
   const filteredBookings = scopeBookings.filter((bk) => {
     const matchesSearch =
       bk.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      bk.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      matchesRecordCode(bk.id, searchQuery) ||
       (canReadBookingSensitive && bk.customer.email.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesStatus = filterStatus === 'all' || bk.bookingStatus === filterStatus;
     const matchesPayment = !canReadBookingSensitive || filterPayment === 'all' || bk.paymentStatus === filterPayment;
@@ -88,9 +88,7 @@ export const BookingsView: React.FC = () => {
   const handleOpenCreateModal = () => {
     setConflictError(null);
     const locId = currentLocationId || (locations[0]?.id || '');
-    const locationTimeZone = locations.find((location) => location.id === locId)?.timezone;
     const defaultSpace = spaces.find((s) => s.locationId === locId);
-    const now = new Date();
     setFormData({
       locationId: locId,
       spaceIds: defaultSpace ? [defaultSpace.id] : [],
@@ -99,14 +97,13 @@ export const BookingsView: React.FC = () => {
       customerPhone: '',
       customerIdent: '',
       guestCount: 2,
-      startDateTime: toDateTimeLocalValue(now, locationTimeZone),
-      endDateTime: toDateTimeLocalValue(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000), locationTimeZone),
+      ...defaultStayWindow(locations.find((location) => location.id === locId)),
       type: 'overnight',
       source: 'Truc tiep',
       bookingStatus: 'pending',
       paymentStatus: 'unpaid',
-      baseAmount: 500,
-      cleaningFee: 50,
+      baseAmount: 0,
+      cleaningFee: 0,
       notes: '',
       specialRequests: '',
     });
@@ -156,7 +153,7 @@ export const BookingsView: React.FC = () => {
         baseAmount: Number(formData.baseAmount),
         cleaningFee: Number(formData.cleaningFee),
         totalAmount,
-        currency: 'USD',
+        currency: 'VND',
       },
       notes: formData.notes,
       specialRequests: formData.specialRequests,
@@ -279,7 +276,7 @@ export const BookingsView: React.FC = () => {
 
                   return (
                     <tr key={bk.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900">{bk.id}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-slate-900" title={bk.id}>#{shortCode(bk.id)}</td>
                       <td className="py-3 px-4 max-w-56">
                         <div className="font-semibold text-slate-900 break-words">{bk.customer.name}</div>
                         <div className="text-[11px] text-slate-400 break-words">
@@ -534,7 +531,7 @@ export const BookingsView: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Phí vệ sinh ($)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.cleaningFee}</label>
               <input
                 type="number"
                 value={formData.cleaningFee}

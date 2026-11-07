@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { shortCode } from '../../services/displayCodes';
 import { vi, formatCurrency } from '../../locales/vi';
 import {
   formatOperationalDateTime,
@@ -209,7 +210,7 @@ export const CalendarView: React.FC = () => {
                                     {activeBooking.customer.name}
                                   </span>
                                   <span className="block truncate text-[9px] opacity-80 uppercase font-mono">
-                                    #{activeBooking.id}
+                                    #{shortCode(activeBooking.id)}
                                   </span>
                                 </button>
                               ))}
@@ -242,7 +243,7 @@ export const CalendarView: React.FC = () => {
         <Modal
           isOpen={true}
           onClose={() => setSelectedBookingId(null)}
-          title={`Đặt phòng #${selectedBooking.id}: ${selectedBooking.customer.name}`}
+          title={`Đặt phòng #${shortCode(selectedBooking.id)}: ${selectedBooking.customer.name}`}
           subtitle="Chi tiết đặt phòng & kiểm soát trạng thái"
         >
           <div className="space-y-4 text-xs text-slate-700">

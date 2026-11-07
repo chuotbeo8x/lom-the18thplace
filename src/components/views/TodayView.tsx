@@ -15,6 +15,7 @@ import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { maintenanceIssueTitle, shortCode } from '../../services/displayCodes';
 import { vi, formatDate, formatDateTime } from '../../locales/vi';
 import {
   Calendar,
@@ -38,6 +39,7 @@ export const TodayView: React.FC<{
   const { organization, currentUser,
     bookings,
     spaces,
+    assets,
     tasks,
     maintenanceIssues,
     updateBookingStatus,
@@ -491,7 +493,7 @@ export const TodayView: React.FC<{
                   className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 hover:border-slate-300"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <span className="min-w-0 break-all text-xs font-semibold text-slate-900">{iss.id}</span>
+                    <span className="min-w-0 break-words text-xs font-semibold text-slate-900">{maintenanceIssueTitle(iss, spaces, assets)} <span className="font-mono font-normal text-slate-500" title={iss.id}>#{shortCode(iss.id)}</span></span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge status={iss.severity} size="sm" />
                       <Badge status={iss.status} size="sm" />
