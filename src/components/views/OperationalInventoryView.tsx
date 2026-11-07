@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownLeft, History, Package, Search, X } from 'lucide-react';
+import { ArrowDownLeft, History, Package, Search } from 'lucide-react';
+import { Modal } from '../common/Modal';
 import { useApp } from '../../context/AppContext';
 import { useMutation } from '../../hooks/useMutation';
 import { canRecordStockMovementType } from '../../services/permissionService';
@@ -273,15 +274,8 @@ export const OperationalInventoryView: React.FC = () => {
       )}
 
       {isConsumptionOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-lg rounded-2xl border border-slate-100 bg-white p-6 shadow-2xl">
-            <button type="button" aria-label={vi.common.close} onClick={() => setIsConsumptionOpen(false)} className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-600">
-              <X className="h-4 w-4" />
-            </button>
-            <h2 className="text-lg font-bold text-slate-900">{vi.inventory.actions.recordConsumption}</h2>
-            <p className="mt-1 text-xs text-slate-500">Chỉ tạo biến động consumption tại cơ sở được phân quyền.</p>
-
-            <form onSubmit={submitConsumption} className="mt-5 space-y-4">
+        <Modal isOpen onClose={() => setIsConsumptionOpen(false)} title={vi.inventory.actions.recordConsumption} subtitle="Ghi nhận vật tư đã dùng tại cơ sở bạn được phân công.">
+            <form onSubmit={submitConsumption} className="space-y-4">
               {(mutationError || consumptionError) && <p role="alert" className="text-sm text-red-600">{consumptionError || mutationError}</p>}
               <div>
                 <label htmlFor="operational-inventory-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.shell.locationLabel}</label>
@@ -323,8 +317,7 @@ export const OperationalInventoryView: React.FC = () => {
                 <button type="submit" disabled={mutationPending} className="min-h-11 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{vi.inventory.actions.recordConsumption}</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

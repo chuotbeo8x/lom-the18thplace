@@ -15,6 +15,9 @@ import { READ_DEFAULTS } from '../src/services/dataSlices';
 import { localizeTaskCompletionError } from '../src/services/supabaseTaskService';
 import type { AppViewId } from '../src/services/permissionService';
 import * as fx from './fixtures';
+import { installVietnameseValidation } from '../src/services/formValidation';
+
+installVietnameseValidation();
 
 const params = new URLSearchParams(window.location.search);
 const role = (params.get('role') ?? 'owner') as fx.AuditRole;

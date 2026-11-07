@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRightLeft, X } from 'lucide-react';
+import { Modal } from '../../common/Modal';
 import type { InventoryItem, Location, StockBalance, StockLocation, StockMovementType } from '../../../types';
 import type { MovementFormState, MovementOption, Setter } from './types';
 import { vi } from '../../../locales/vi';
@@ -25,25 +25,7 @@ interface StockMovementModalProps {
 /** Record a stock movement; source/destination fields depend on the movement type. */
 export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovement, mutationError, movementError, movementSuccess, movementForm, setMovementForm, activeInventoryItems, setSelectedMovementItem, allowedMovementOptions, relevantStockLocations, stockBalances, selectedMovementItem, mutationPending, isSubmittingMovement }: StockMovementModalProps) {
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative">
-        <button
-          onClick={() => setIsMovementModalOpen(false)}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center gap-3 mb-5">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-            <ArrowRightLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="font-bold text-slate-900 text-lg">{vi.inventory.modals.movementTitle}</h3>
-            <p className="text-xs text-slate-500">{vi.inventory.modals.movementSubtitle}</p>
-          </div>
-        </div>
-
+    <Modal isOpen onClose={() => setIsMovementModalOpen(false)} title={vi.inventory.modals.movementTitle} subtitle={vi.inventory.modals.movementSubtitle} maxWidth="lg">
         <form onSubmit={handleSubmitMovement} className="space-y-4">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           {movementError && (
@@ -196,7 +178,6 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -15,6 +15,7 @@ import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { Notice, type NoticeMessage } from '../common/Notice';
 import { maintenanceIssueTitle, shortCode } from '../../services/displayCodes';
 import { vi, formatDate, formatDateTime } from '../../locales/vi';
 import {
@@ -54,7 +55,7 @@ export const TodayView: React.FC<{
   const [selectedBookingForCheckIn, setSelectedBookingForCheckIn] = useState<Booking | null>(null);
   const [selectedTaskForDetail, setSelectedTaskForDetail] = useState<Task | null>(null);
   const [taskCompletionNote, setTaskCompletionNote] = useState('');
-  const [checkInWarning, setCheckInWarning] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [checkInError, setCheckInError] = useState<string | null>(null);
 
   // Scope filter: if in location workspace, filter by location
@@ -96,22 +97,27 @@ export const TodayView: React.FC<{
 
   const handleCheckInSubmit = (booking: Booking) => runMutation(async () => {
     setCheckInError(null);
-    setCheckInWarning(null);
+    setNotice(null);
     const result = await updateBookingStatus(booking.id, 'checked_in');
     if (!result.success) {
       setCheckInError(result.error || 'Nhận phòng thất bại');
     } else {
-      if (result.warnings && result.warnings.length > 0) {
-        setCheckInWarning(result.warnings.join('; '));
-      }
+      setNotice(result.warnings && result.warnings.length > 0
+        ? { tone: 'warning', text: `Đã nhận phòng. Lưu ý: ${result.warnings.join('; ')}` }
+        : { tone: 'success', text: `Đã nhận phòng cho ${booking.customer.name}.` });
       setSelectedBookingForCheckIn(null);
     }
   });
 
   const handleCheckOutSubmit = (booking: Booking) => runMutation(async () => {
+    setNotice(null);
     const result = await updateBookingStatus(booking.id, 'checked_out');
     if (!result.success) {
-      alert(result.error);
+      setNotice({ tone: 'error', text: result.error || 'Trả phòng thất bại.' });
+    } else if (result.warnings && result.warnings.length > 0) {
+      setNotice({ tone: 'warning', text: `Đã trả phòng. Lưu ý: ${result.warnings.join('; ')}` });
+    } else {
+      setNotice({ tone: 'success', text: `Đã trả phòng cho ${booking.customer.name}.` });
     }
   });
 
@@ -123,11 +129,7 @@ export const TodayView: React.FC<{
           {checkInError}
         </p>
       )}
-      {checkInWarning && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
-          {checkInWarning}
-        </p>
-      )}
+      <Notice notice={notice} onDismiss={() => setNotice(null)} />
       {/* Top Banner / Header */}
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-6">
         <div className="min-w-0">

@@ -15,7 +15,6 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 const TABLET = { viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true };
 
-const byText = (page, text) => page.getByText(text, { exact: false }).first();
 const button = (page, name) => page.getByRole('button', { name, exact: false }).first();
 
 const FLOWS = [
@@ -27,8 +26,13 @@ const FLOWS = [
   { id: 'H2-housekeeping-task', device: PHONE, query: { role: 'housekeeping', tab: 'tasks' }, steps: [
     ['list view', async (p) => button(p, 'Danh sách').click()],
     ['kanban back', async (p) => button(p, 'Bảng Kanban').click()],
-    ['tick checklist', async (p) => p.locator('input[type=checkbox]:not(:checked)').first().check()],
-    ['open complete', async (p) => button(p, 'Hoàn thành').click()],
+    // Completion stays disabled until the checklist is done, so finish the first card's list.
+    ['tick checklist', async (p) => {
+      for (let i = 0; i < 8 && !(await p.locator('button:has-text("Hoàn thành"):enabled').count()); i++) {
+        await p.locator('input[type=checkbox]:not(:checked):enabled').first().check();
+      }
+    }],
+    ['open complete', async (p) => p.locator('button:has-text("Hoàn thành"):enabled').first().click()],
     ['confirm complete', async (p) => button(p, 'Xác nhận hoàn thành').click()],
   ] },
   { id: 'H3-housekeeping-spaces', device: PHONE, query: { role: 'housekeeping', tab: 'loc_spaces', location: 'l1' }, steps: [
@@ -51,8 +55,8 @@ const FLOWS = [
     ['open create', async (p) => p.getByRole('button').filter({ hasText: /Tạo|Thêm|đặt/ }).first().click()],
     ['submit empty', async (p) => p.locator('form button[type=submit]').first().click()],
   ] },
-  { id: 'R3-reception-checkout', device: DESKTOP, query: { role: 'reception' }, steps: [
-    ['scroll to departures', async (p) => byText(p, 'Lượt đi hôm nay').scrollIntoViewIfNeeded()],
+  // Single-Location reception starts in its Location; check-out happens from Bookings.
+  { id: 'R3-reception-checkout', device: DESKTOP, query: { role: 'reception', tab: 'bookings' }, steps: [
     ['check-out', async (p) => button(p, 'Trả phòng').click()],
   ] },
   { id: 'R4-reception-bookings-list', device: DESKTOP, query: { role: 'reception', tab: 'bookings' }, steps: [

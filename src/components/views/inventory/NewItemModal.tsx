@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { Modal } from '../../common/Modal';
 import type { InventoryCategory } from '../../../types';
 import type { NewItemFormState, Setter } from './types';
 import { vi } from '../../../locales/vi';
@@ -17,17 +17,7 @@ interface NewItemModalProps {
 /** Create an inventory item. */
 export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutationError, newItemData, setNewItemData, activeInventoryCategories, mutationPending }: NewItemModalProps) {
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative">
-        <button
-          onClick={() => setIsNewItemModalOpen(false)}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <h3 className="font-bold text-slate-900 text-lg mb-4">{vi.inventory.modals.newItemTitle}</h3>
-
+    <Modal isOpen onClose={() => setIsNewItemModalOpen(false)} title={vi.inventory.modals.newItemTitle} maxWidth="lg">
         <form onSubmit={handleCreateItem} className="space-y-4">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div>
@@ -124,7 +114,6 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

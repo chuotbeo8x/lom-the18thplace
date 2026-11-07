@@ -105,7 +105,7 @@ describe('Authorization Phase 4 Inventory projection', () => {
       const consume = tree.root.findAllByType('button').find((button) => textOf(button).includes('Ghi nhận sử dụng vật tư'));
       expect(consume).toBeTruthy();
       await act(async () => consume!.props.onClick());
-      expect(textOf(tree.root)).toContain('Chỉ tạo biến động consumption');
+      expect(textOf(tree.root)).toContain('Ghi nhận vật tư đã dùng tại cơ sở bạn được phân công.');
       expect(textOf(tree.root)).not.toContain('Nhập kho');
       expect(textOf(tree.root)).not.toContain('Chuyển kho');
       expect(textOf(tree.root)).not.toContain('Điều chỉnh');

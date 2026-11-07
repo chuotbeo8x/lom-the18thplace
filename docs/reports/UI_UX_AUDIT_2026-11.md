@@ -38,6 +38,8 @@ Chạy lại: `node scripts/ui-audit.mjs` và `node scripts/ui-walkthrough.mjs` 
 
 **Sau khi sửa nhóm A–C (2026-11-07):** chạy lại `scripts/ui-audit.mjs` trên cùng 354 màn hình — `select-name`, `button-name`, `label` và `scrollable-region-focusable` về **0**; còn lại `color-contrast` (342 màn hình, thuộc nhóm D). Đã kiểm thử bàn phím: mở hộp thoại thì focus vào hộp thoại, Tab không ra ngoài, Esc trả focus về nút đã mở; Tab đầu tiên trên mọi trang là "Bỏ qua tới nội dung".
 
+**Sau khi sửa nhóm D–F (2026-11-07):** axe-core trên 354 màn hình **không còn vi phạm nào** (kể cả `color-contrast`, trước đó 342 màn hình); không còn vùng chạm dưới 24px, không tràn ngang; mọi bước trong `scripts/ui-walkthrough.mjs` chạy được và không còn hộp thoại `alert()`. Chưa làm: gom ~87 chuỗi viết thẳng trong mã vào `vi.ts` (U16, chỉ ảnh hưởng bảo trì mã, không thay đổi giao diện).
+
 ## 3. Phát hiện
 
 ### P1

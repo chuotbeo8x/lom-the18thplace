@@ -28,7 +28,7 @@ export const Modal: React.FC<ModalProps> = ({
   // Focus moves into the dialog on open, Tab stays inside it, and focus returns to
   // the element that opened it on close (WCAG 2.4.3).
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || typeof document === 'undefined') return; // no DOM (server render / test renderer)
     const opener = (document.activeElement as HTMLElement | null) ?? null;
     const dialog = dialogRef.current;
     const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])

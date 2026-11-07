@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { Modal } from '../../common/Modal';
 import type { Location } from '../../../types';
 import type { NewStockLocationFormState, Setter } from './types';
 import { vi } from '../../../locales/vi';
@@ -18,17 +18,7 @@ interface NewStockLocationModalProps {
 /** Create a stock location. */
 export function NewStockLocationModal({ setIsNewStockLocationModalOpen, handleCreateStockLocation, mutationError, newStockLocData, setNewStockLocData, currentLocationId, activeLocationsList, mutationPending }: NewStockLocationModalProps) {
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative">
-        <button
-          onClick={() => setIsNewStockLocationModalOpen(false)}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <h3 className="font-bold text-slate-900 text-lg mb-4">{vi.inventory.modals.newStockLocationTitle}</h3>
-
+    <Modal isOpen onClose={() => setIsNewStockLocationModalOpen(false)} title={vi.inventory.modals.newStockLocationTitle} maxWidth="md">
         <form onSubmit={handleCreateStockLocation} className="space-y-4">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div>
@@ -99,7 +89,6 @@ export function NewStockLocationModal({ setIsNewStockLocationModalOpen, handleCr
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

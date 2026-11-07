@@ -8,10 +8,11 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { Notice, type NoticeMessage } from '../common/Notice';
 import { matchesRecordCode, shortCode } from '../../services/displayCodes';
 import { defaultStayWindow } from '../../services/bookingDefaults';
 import { HistoryFooter } from '../common/HistoryFooter';
-import { vi, formatCurrency } from '../../locales/vi';
+import { vi, formatCurrency, getLocalizedStatus } from '../../locales/vi';
 import {
   Plus,
   Search,
@@ -40,6 +41,7 @@ export const BookingsView: React.FC = () => {
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
 
+  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterPayment, setFilterPayment] = useState<string>('all');
@@ -168,11 +170,14 @@ export const BookingsView: React.FC = () => {
   });
 
   const handleStatusChange = (bookingId: string, status: BookingStatus) => runMutation(async () => {
+    setNotice(null);
     const res = await updateBookingStatus(bookingId, status);
     if (!res.success) {
-      alert(`Không thể cập nhật trạng thái: ${res.error}`);
+      setNotice({ tone: 'error', text: `Không thể cập nhật trạng thái: ${res.error}` });
     } else if (res.warnings && res.warnings.length > 0) {
-      alert(`Lưu ý: ${res.warnings.join('; ')}`);
+      setNotice({ tone: 'warning', text: `Lưu ý: ${res.warnings.join('; ')}` });
+    } else {
+      setNotice({ tone: 'success', text: `Đã chuyển sang "${getLocalizedStatus(status)}".` });
     }
   });
 
@@ -216,6 +221,7 @@ export const BookingsView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
+      <Notice notice={notice} onDismiss={() => setNotice(null)} />
       {/* Header */}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-center gap-3.5 min-w-0">

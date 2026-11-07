@@ -38,8 +38,8 @@ export const vi = {
     occupied: 'Đang có khách',
 
     // Housekeeping Status
-    clean: 'Sạch sẽ (Sẵn sàng)',
-    dirty: 'Chưa dọn (Cần dọn)',
+    clean: 'Sạch',
+    dirty: 'Cần dọn',
     inspecting: 'Đang kiểm tra',
 
     // Booking Status
@@ -452,7 +452,7 @@ export const vi = {
 
   // Inventory View
   inventory: {
-    title: 'Quản lý Vật tư Tiêu hao (Inventory)',
+    title: 'Quản lý Vật tư tiêu hao',
     subtitle: 'Theo dõi tồn kho tiêu hao, định mức cảnh báo & biến động toàn hệ thống',
     subtitleAll: 'Theo dõi tồn kho tiêu hao, định mức cảnh báo & biến động toàn hệ thống',
     subtitleLocation: (name: string) => `Vật tư tiêu hao tại ${name}`,
@@ -479,14 +479,14 @@ export const vi = {
     },
     movementTypes: {
       all: 'Tất cả loại biến động',
-      stock_in: '📥 Nhập kho (Stock In)',
-      stock_out: '📤 Xuất kho (Stock Out)',
-      consumption: '🧹 Sử dụng buồng phòng / vận hành (Consumption)',
-      transfer: '🔄 Chuyển kho nội bộ (Transfer)',
-      adjustment_in: '📈 Điều chỉnh tăng (Adjustment In)',
-      adjustment_out: '📉 Điều chỉnh giảm (Adjustment Out)',
-      damaged: '⚠️ Ghi nhận hư hỏng (Damaged)',
-      lost: '🚨 Ghi nhận thất thoát (Lost)',
+      stock_in: '📥 Nhập kho',
+      stock_out: '📤 Xuất kho',
+      consumption: '🧹 Sử dụng buồng phòng / vận hành',
+      transfer: '🔄 Chuyển kho nội bộ',
+      adjustment_in: '📈 Điều chỉnh tăng',
+      adjustment_out: '📉 Điều chỉnh giảm',
+      damaged: '⚠️ Ghi nhận hư hỏng',
+      lost: '🚨 Ghi nhận thất thoát',
       purchase: 'Nhập mua hàng',
       waste: 'Hao hụt / Hư hỏng',
       loss: 'Thất thoát',

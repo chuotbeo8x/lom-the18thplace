@@ -1,6 +1,8 @@
 import { changeOwnPassword, staffAccount } from '../services/staffAccountService';
 import { createBootstrapRefresh } from '../services/bootstrapRefresh';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { localizeAuthError } from '../services/authMessages';
 import type { Person } from '../types';
 import type { RecordStockMovementParams } from '../repositories/types';
 import { AppContext, type AppContextType } from './AppContext';
@@ -81,8 +83,33 @@ interface AccessGateProps {
   onRetry: () => Promise<void>;
 }
 
-const fieldClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
+const fieldClass = 'mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm';
 const labelClass = 'mt-4 block text-xs font-semibold text-slate-600';
+
+function GateLogo() {
+  return <img src="/logo.svg" alt="The 18th Place" className="mx-auto mb-4 h-16 w-16 object-contain" />;
+}
+
+/** Password input with a show/hide toggle, so staff can check what they typed on a phone. */
+function PasswordField({ id, label, value, onChange, autoComplete, minLength }: {
+  id: string; label: string; value: string; onChange: (value: string) => void; autoComplete: string; minLength?: number;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <>
+      <label htmlFor={id} className={labelClass}>{label}</label>
+      <div className="relative">
+        <input id={id} className={`${fieldClass} pr-12`} type={visible ? 'text' : 'password'} autoComplete={autoComplete}
+          minLength={minLength} maxLength={128} value={value} onChange={(event) => onChange(event.target.value)} required />
+        <button type="button" onClick={() => setVisible((v) => !v)} aria-pressed={visible}
+          aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+          className="absolute right-0 top-1 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:text-slate-800">
+          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
+    </>
+  );
+}
 
 export function AccessGate({ state, error, onRetry }: AccessGateProps) {
   const [email, setEmail] = useState('');
@@ -102,7 +129,7 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
       await action();
       await onRetry();
     } catch (actionError) {
-      setFormError(actionError instanceof Error ? actionError.message : 'Thao tác thất bại.');
+      setFormError(actionError instanceof Error ? localizeAuthError(actionError.message) : 'Thao tác thất bại.');
     } finally {
       setBusy(false);
     }
@@ -126,16 +153,17 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
             void run(() => signInWithPassword(email, password));
           }}
         >
-          <h1 className="text-lg font-bold text-slate-900">The 18th Place</h1>
-          <p className="mt-1 text-sm text-slate-500">Đăng nhập để truy cập dữ liệu vận hành.</p>
+          <GateLogo />
+          <h1 className="text-center text-lg font-bold text-slate-900">The 18th Place</h1>
+          <p className="mt-1 text-center text-sm text-slate-500">Đăng nhập để truy cập dữ liệu vận hành.</p>
           <label htmlFor="supabase-app-provider-field-1" className={labelClass}>Email</label>
-          <input id="supabase-app-provider-field-1" className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          <label htmlFor="supabase-app-provider-field-2" className={labelClass}>Mật khẩu</label>
-          <input id="supabase-app-provider-field-2" className={fieldClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-          {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
-          <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
+          <input id="supabase-app-provider-field-1" className={fieldClass} type="email" autoComplete="username" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <PasswordField id="supabase-app-provider-field-2" label="Mật khẩu" value={password} onChange={setPassword} autoComplete="current-password" />
+          {(formError || error) && <p role="alert" className="mt-3 text-sm text-red-600">{formError || error}</p>}
+          <button className="mt-5 min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
             {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
+          <p className="mt-4 text-center text-xs text-slate-500">Quên mật khẩu? Liên hệ quản lý cơ sở để được cấp mật khẩu tạm mới.</p>
         </form>
       </div>
     );
@@ -158,23 +186,20 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
             });
           }}
         >
+          <GateLogo />
           <h1 className="text-lg font-bold text-slate-900">Đổi mật khẩu</h1>
           <p className="mt-1 text-sm text-slate-500">
             Tài khoản của bạn đang dùng mật khẩu tạm do quản lý cấp. Hãy đặt mật khẩu riêng trước khi tiếp tục.
           </p>
-          <label htmlFor="supabase-app-provider-field-3" className={labelClass}>Mật khẩu mới (ít nhất 12 ký tự)</label>
-          <input id="supabase-app-provider-field-3" className={fieldClass} type="password" autoComplete="new-password" minLength={12} maxLength={128}
-            value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
-          <label htmlFor="supabase-app-provider-field-4" className={labelClass}>Nhập lại mật khẩu mới</label>
-          <input id="supabase-app-provider-field-4" className={fieldClass} type="password" autoComplete="new-password" minLength={12} maxLength={128}
-            value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
-          {mismatch && <p className="mt-3 text-xs text-red-600">Hai mật khẩu chưa khớp.</p>}
+          <PasswordField id="supabase-app-provider-field-3" label="Mật khẩu mới (ít nhất 12 ký tự)" value={newPassword} onChange={setNewPassword} autoComplete="new-password" minLength={12} />
+          <PasswordField id="supabase-app-provider-field-4" label="Nhập lại mật khẩu mới" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" minLength={12} />
+          {mismatch && <p className="mt-3 text-sm text-red-600">Hai mật khẩu chưa khớp.</p>}
           {(formError || error) && <p role="alert" className="mt-3 text-xs text-red-600">{formError || error}</p>}
-          <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          <button className="mt-5 min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             disabled={busy || tooShort || newPassword !== confirmPassword} type="submit">
             {busy ? 'Đang lưu…' : 'Đổi mật khẩu và tiếp tục'}
           </button>
-          <button type="button" className="mt-3 w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+          <button type="button" className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
             disabled={busy} onClick={() => void run(signOutSupabase)}>
             Đăng xuất
           </button>
