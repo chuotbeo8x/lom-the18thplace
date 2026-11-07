@@ -12,7 +12,7 @@ export async function completeTaskWithOperations(
       p_note: note ?? null,
     });
 
-    return error ? { success: false, error: error.message } : { success: true };
+    return error ? { success: false, error: localizeTaskCompletionError(error.message) } : { success: true };
   } catch (error) {
     return {
       success: false,
@@ -31,10 +31,47 @@ export function canWorkTaskChecklist(task: Task, bookings: Booking[] = []): bool
   return task.status !== 'blocked' && isCheckedOutBookingTask(task, bookings);
 }
 
+/**
+ * Why a task cannot be completed yet (Vietnamese, for the UI), or null when it can.
+ * Mirrors complete_task_with_operations, which stays authoritative.
+ */
+export function taskCompletionBlocker(task: Task, bookings: Booking[] = []): string | null {
+  if (task.status === 'completed' || task.status === 'cancelled') return 'Công việc đã đóng.';
+  const checklist = task.checklist ?? [];
+  const open = checklist.filter((item) => !item.completed).length;
+  const checklistLeft = open ? `Còn ${open}/${checklist.length} mục checklist chưa xong.` : null;
+  if (task.systemKey === 'booking_pre_arrival') {
+    if (!bookings.some((booking) => booking.id === task.bookingId && booking.bookingStatus === 'confirmed')) {
+      return 'Đặt phòng không còn ở trạng thái "Đã xác nhận".';
+    }
+    return checklistLeft;
+  }
+  if (task.systemKey === 'booking_post_checkout') {
+    if (task.status === 'blocked') return 'Công việc đang tạm dừng.';
+    if (!isCheckedOutBookingTask(task, bookings)) return 'Khách chưa trả phòng.';
+    return checklistLeft;
+  }
+  return null;
+}
+
 export function canCompleteTask(task: Task, bookings: Booking[] = []): boolean {
-  if (['completed', 'cancelled'].includes(task.status)) return false;
-  if (task.systemKey !== 'booking_post_checkout') return true;
-  return task.status !== 'blocked'
-    && isCheckedOutBookingTask(task, bookings)
-    && (task.checklist ?? []).every((item) => item.completed);
+  return taskCompletionBlocker(task, bookings) === null;
+}
+
+// Server messages from complete_task_with_operations, shown in Vietnamese.
+const COMPLETION_ERRORS: Record<string, string> = {
+  'pre-arrival preparation checklist is incomplete': 'Checklist chuẩn bị đón khách còn mục chưa xong.',
+  'booking turnover checklist is incomplete': 'Checklist dọn phòng sau trả phòng còn mục chưa xong.',
+  'booking must be confirmed before pre-arrival preparation completion': 'Đặt phòng phải ở trạng thái "Đã xác nhận" mới hoàn thành được việc chuẩn bị đón khách.',
+  'booking must be checked out before turnover completion': 'Khách phải trả phòng trước khi hoàn thành việc dọn phòng.',
+  'booking turnover task must be active before completion': 'Việc dọn phòng đang tạm dừng, chưa thể hoàn thành.',
+  'cancelled task cannot be completed': 'Công việc đã bị hủy.',
+  'not authorized to complete task': 'Bạn không có quyền hoàn thành công việc này.',
+  'task not found': 'Không tìm thấy công việc (có thể đã bị xóa).',
+};
+
+export function localizeTaskCompletionError(message: string | undefined): string {
+  if (!message) return 'Không thể hoàn thành công việc.';
+  const known = Object.entries(COMPLETION_ERRORS).find(([raw]) => message.includes(raw));
+  return known ? known[1] : message;
 }

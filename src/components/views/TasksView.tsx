@@ -1,4 +1,4 @@
-import { canCompleteTask } from '../../services/supabaseTaskService';
+import { canCompleteTask, taskCompletionBlocker } from '../../services/supabaseTaskService';
 import { useMutation } from '../../hooks/useMutation';
 import {
   canAssignTaskAtLocation,
@@ -267,10 +267,13 @@ export const TasksView: React.FC = () => {
                             ))}
                           </div>
                         )}
+                        {canWork && task.status !== 'completed' && task.status !== 'cancelled' && taskCompletionBlocker(task, bookings) && (
+                          <p className="text-xs text-amber-800">{taskCompletionBlocker(task, bookings)}</p>
+                        )}
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400">
                           <div className="flex min-w-0 items-center gap-1">{assignee?.avatar ? <img src={assignee.avatar} className="w-4 h-4 rounded-full object-cover shrink-0" /> : <User className="w-3 h-3 text-slate-400 shrink-0" />}{renderTaskAssignee(task)}</div>
                           {task.status !== 'completed' && canWork ? (
-                            <button type="button" disabled={mutationPending || !canCompleteTask(task, bookings)} onClick={() => setCompletingTask(task)} className="min-h-10 shrink-0 rounded-md px-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">{vi.tasks.complete}</button>
+                            <button type="button" disabled={mutationPending || !canCompleteTask(task, bookings)} title={taskCompletionBlocker(task, bookings) ?? undefined} onClick={() => setCompletingTask(task)} className="min-h-10 shrink-0 rounded-md px-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:text-slate-400">{vi.tasks.complete}</button>
                           ) : task.status === 'completed' ? (
                             <span className="text-emerald-600 font-bold flex items-center gap-0.5"><CheckCircle2 className="w-3 h-3" /> Hoàn thành</span>
                           ) : null}
@@ -298,7 +301,7 @@ export const TasksView: React.FC = () => {
                     <tr key={t.id} className="hover:bg-slate-50">
                       <td className="py-3 px-4 max-w-80"><div className="font-semibold text-slate-900 break-words">{t.title}</div><div className="text-[11px] text-slate-400 line-clamp-2 break-words">{t.description}</div></td>
                       <td className="py-3 px-4 uppercase text-[10px] font-bold text-slate-500">{t.type}</td><td className="py-3 px-4"><Badge status={t.priority} size="sm" /></td><td className="py-3 px-4"><Badge status={t.status} size="sm" /></td><td className="py-3 px-4 max-w-48 break-words">{renderTaskAssignee(t)}</td><td className="py-3 px-4 whitespace-nowrap">{formatOperationalDate(t.dueAt, location?.timezone)}</td>
-                      <td className="py-3 px-4 text-right">{t.status !== 'completed' && canWork && <button type="button" disabled={mutationPending || !canCompleteTask(t, bookings)} onClick={() => setCompletingTask(t)} className="min-h-10 whitespace-nowrap rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700">{vi.tasks.complete}</button>}</td>
+                      <td className="py-3 px-4 text-right">{t.status !== 'completed' && canWork && <button type="button" disabled={mutationPending || !canCompleteTask(t, bookings)} title={taskCompletionBlocker(t, bookings) ?? undefined} onClick={() => setCompletingTask(t)} className="min-h-10 whitespace-nowrap rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700">{vi.tasks.complete}</button>}</td>
                     </tr>
                   );
                 })}
@@ -311,6 +314,7 @@ export const TasksView: React.FC = () => {
       {completingTask && (
         <Modal isOpen={true} onClose={() => setCompletingTask(null)} title={`${vi.tasks.completionModalTitle}: ${completingTask.title}`} subtitle="Nhập ghi chú hoặc kết quả hoàn thành công việc">
           <div className="space-y-4">
+            {mutationError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{mutationError}</p>}
             <div><label className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.completionNote}</label><textarea rows={3} value={completionNote} onChange={(e) => setCompletionNote(e.target.value)} placeholder="Ví dụ: Đã kiểm tra không gian, thay ga giường, tất cả thiết bị hoạt động tốt." className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" /></div>
             <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end"><button type="button" onClick={() => setCompletingTask(null)} className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 min-[430px]:w-auto">{vi.common.cancel}</button><button type="button" disabled={mutationPending} onClick={handleCompleteSubmit} className="min-h-11 w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 min-[430px]:w-auto">{vi.tasks.finalize}</button></div>
           </div>

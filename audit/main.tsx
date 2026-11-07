@@ -12,6 +12,7 @@ import { MainRouter, preloadViews } from '../src/App';
 import { AccessGate } from '../src/context/SupabaseAppProvider';
 import { ErrorBoundary } from '../src/components/common/ErrorBoundary';
 import { READ_DEFAULTS } from '../src/services/dataSlices';
+import { localizeTaskCompletionError } from '../src/services/supabaseTaskService';
 import type { AppViewId } from '../src/services/permissionService';
 import * as fx from './fixtures';
 
@@ -65,8 +66,8 @@ function AuditApp() {
       completeTask: async (taskId, note) => {
         const task = tasks.find((t) => t.id === taskId);
         const incomplete = task?.checklist.some((c) => !c.completed);
-        if (task?.systemKey === 'booking_pre_arrival' && incomplete) throw new Error('pre-arrival preparation checklist is incomplete');
-        if (task?.systemKey === 'booking_post_checkout' && incomplete) throw new Error('booking turnover checklist is incomplete');
+        if (task?.systemKey === 'booking_pre_arrival' && incomplete) throw new Error(localizeTaskCompletionError('pre-arrival preparation checklist is incomplete'));
+        if (task?.systemKey === 'booking_post_checkout' && incomplete) throw new Error(localizeTaskCompletionError('booking turnover checklist is incomplete'));
         setTasks((all) => all.map((t) => t.id === taskId ? { ...t, status: 'completed', completionNote: note } : t));
       },
       addIssue: ok, updateIssueStatus: async (id, status) => setIssues((all) => all.map((i) => i.id === id ? { ...i, status } : i)),

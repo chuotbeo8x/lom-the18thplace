@@ -1,4 +1,4 @@
-import { canCompleteTask } from '../../services/supabaseTaskService';
+import { canCompleteTask, taskCompletionBlocker } from '../../services/supabaseTaskService';
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import {
@@ -529,6 +529,10 @@ export const TodayView: React.FC<{
                 className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
               />
             </div>
+            {taskCompletionBlocker(selectedTaskForDetail, bookings) && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{taskCompletionBlocker(selectedTaskForDetail, bookings)}</p>
+            )}
+            {mutationError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{mutationError}</p>}
             <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end">
               <button
                 onClick={() => setSelectedTaskForDetail(null)}

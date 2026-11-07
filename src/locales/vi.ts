@@ -623,6 +623,25 @@ export const vi = {
     deleteSuccess: 'Xóa thành công!',
   },
 
+  // Operational home for staff without the booking workspace
+  myWork: {
+    title: 'Việc của tôi hôm nay',
+    empty: 'Không có việc nào được giao cho bạn hôm nay.',
+    overdue: 'Trễ hạn',
+    due: (time: string) => `Hạn ${time}`,
+    checklist: (done: number, total: number) => `${done}/${total} mục`,
+    unassigned: (count: number) => `${count} việc hôm nay chưa có người nhận`,
+    viewAll: 'Xem tất cả công việc',
+    roomsTitle: 'Phòng cần dọn',
+    roomsEmpty: 'Không có phòng nào cần dọn.',
+    viewRooms: 'Xem bảng phòng',
+    shortcuts: 'Lối tắt',
+    subtitle: 'Việc cần làm hôm nay và lối tắt theo vai trò của bạn',
+    locationSubtitle: (name: string) => `Việc cần làm hôm nay tại ${name}`,
+    noShortcuts: 'Không có mục nào khác trong phạm vi quyền của bạn.',
+    calendarHint: 'Lịch đặt phòng và bảo trì liên quan đến bạn',
+  },
+
   // Bounded history (see READ_DEFAULTS)
   history: {
     loadMore: 'Tải thêm',
