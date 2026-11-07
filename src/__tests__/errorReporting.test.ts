@@ -26,9 +26,11 @@ describe('error reporting privacy', () => {
     });
   });
 
-  it('drops console and form-input breadcrumbs and cleans request URLs', () => {
+  it('drops console and DOM interaction breadcrumbs and cleans request URLs', () => {
     expect(scrubBreadcrumb({ category: 'console', message: 'x' })).toBeNull();
     expect(scrubBreadcrumb({ category: 'ui.input', message: 'x' })).toBeNull();
+    // A clicked calendar booking is serialised with its title, which holds the guest's name.
+    expect(scrubBreadcrumb({ category: 'ui.click', message: 'main > button[title="Trần Thị Bích · Đã nhận phòng"]' })).toBeNull();
     expect(scrubBreadcrumb({ category: 'fetch', data: { url: 'https://x/rest/v1/bookings?select=*' } }))
       .toEqual({ category: 'fetch', data: { url: 'https://x/rest/v1/bookings' } });
   });

@@ -84,7 +84,9 @@ export const SpacesView: React.FC = () => {
     const matchesType = filterType === 'all' || space.type === filterType;
     const matchesOp = filterOperational === 'all' || space.operationalStatus === filterOperational;
     const matchesOcc = filterOccupancy === 'all' || space.occupancyStatus === filterOccupancy;
-    const matchesHk = filterHousekeeping === 'all' || space.housekeepingStatus === filterHousekeeping;
+    // Filter on the state staff see: a room awaiting post-checkout cleaning counts as dirty.
+    const shownHousekeeping = effectiveHousekeepingStatus(space.housekeepingStatus, getPendingBookingTurnoverForSpace(space.id, bookings, tasks, closedTasksSince)).status;
+    const matchesHk = filterHousekeeping === 'all' || shownHousekeeping === filterHousekeeping;
 
     return matchesSearch && matchesType && matchesOp && matchesOcc && matchesHk;
   });

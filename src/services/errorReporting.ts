@@ -5,7 +5,7 @@
 // Privacy: guest and staff details must never leave the device. We collect no user
 // info, cookies, headers, bodies or query parameters, identify people only by their internal id, strip query strings and fragments
 // from URLs (Supabase REST filters can contain names or phone numbers), drop console
-// and form-input breadcrumbs, and mask e-mail addresses and phone numbers in messages.
+// and all DOM interaction breadcrumbs, and mask e-mail addresses and phone numbers in messages.
 
 type Sentry = typeof import('@sentry/react');
 
@@ -57,7 +57,9 @@ type Breadcrumb = { category?: string; message?: string; data?: Record<string, u
 
 /** Drop or clean a breadcrumb; null drops it. */
 export function scrubBreadcrumb<T extends Breadcrumb>(crumb: T): T | null {
-  if (crumb.category === 'console' || crumb.category === 'ui.input') return null;
+  // DOM breadcrumbs (ui.click, ui.input, ...) describe the element that was used, and
+  // its title or aria-label can name a guest (e.g. a booking on the calendar).
+  if (crumb.category === 'console' || crumb.category?.startsWith('ui.')) return null;
   if (crumb.data && typeof crumb.data.url === 'string') crumb.data = { ...crumb.data, url: scrubUrl(crumb.data.url) };
   if (crumb.data && typeof crumb.data.to === 'string') crumb.data = { ...crumb.data, to: scrubUrl(crumb.data.to), from: undefined };
   if (crumb.message) crumb.message = scrubText(crumb.message);
