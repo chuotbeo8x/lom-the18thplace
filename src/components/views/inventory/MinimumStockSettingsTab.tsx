@@ -1,3 +1,4 @@
+import { vi } from '../../../locales/vi';
 import React from 'react';
 import type { InventoryItem, Location, LocationInventorySetting, Person } from '../../../types';
 import type { MinimumStockDrafts, Setter } from './types';
@@ -19,8 +20,8 @@ export function MinimumStockSettingsTab({ activeInventoryItems, activeLocationsL
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
       <div>
-        <h2 className="font-bold text-slate-900 text-lg">Định mức Tồn kho Tối thiểu Theo Địa điểm</h2>
-        <p className="text-sm text-slate-500">Thiết lập ngưỡng cảnh báo sắp hết hàng cho từng cơ sở cụ thể</p>
+        <h2 className="font-bold text-slate-900 text-lg">{vi.screens.minimumStockSettingsTab.dinhMucTonKhoToi}</h2>
+        <p className="text-sm text-slate-500">{vi.screens.minimumStockSettingsTab.thietLapNguongCanhBao}</p>
       </div>
 
       <div className="space-y-3">
@@ -30,7 +31,7 @@ export function MinimumStockSettingsTab({ activeInventoryItems, activeLocationsL
               <div>
                 <span className="text-xs font-mono text-slate-500">{item.code}</span>
                 <h3 className="font-bold text-slate-900 text-sm">{item.name}</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Mặc định hệ thống: {item.minimumStock} {item.baseUnit}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{vi.screens.minimumStockSettingsTab.macDinhHeThong}{item.minimumStock} {item.baseUnit}</p>
               </div>
 
               <div className="flex items-center gap-3 flex-wrap">

@@ -33,3 +33,16 @@ export function getPendingBookingTurnoverForSpace(
   }
   return null;
 }
+
+/**
+ * The housekeeping state staff should see. While a booking's post-checkout cleaning
+ * task is still open the room is not ready, even if its stored flag still says clean
+ * (UI audit U18): show "awaiting turnover" as a dirty state instead of "Sạch".
+ */
+export function effectiveHousekeepingStatus<T extends string>(
+  stored: T,
+  pendingTurnover: PendingBookingTurnover | null | undefined,
+): { status: T | 'dirty'; awaitingTurnover: boolean } {
+  const awaitingTurnover = Boolean(pendingTurnover) && stored === 'clean';
+  return { status: awaitingTurnover ? 'dirty' : stored, awaitingTurnover };
+}

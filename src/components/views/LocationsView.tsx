@@ -93,7 +93,7 @@ export const LocationsView: React.FC<{
 
     if (editingLocation) {
       if (!canUpdateLocationAtLocation(currentUser, editingLocation.id)) return;
-      assertEditSnapshotCurrent(editingLocation, locations.find((location) => location.id === editingLocation.id), 'Địa điểm');
+      assertEditSnapshotCurrent(editingLocation, locations.find((location) => location.id === editingLocation.id), vi.screens.locations.diaDiem);
       await updateLocation({
         ...editingLocation,
         ...formData,
@@ -121,9 +121,7 @@ export const LocationsView: React.FC<{
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.locations.title}</h1>
-            <p className="mt-0.5 break-words text-xs text-slate-500">
-              Quản lý cơ sở vật chất, villa, văn phòng, nhà chung và địa điểm sự kiện (Tổng cộng {locations.length} địa điểm)
-            </p>
+            <p className="mt-0.5 break-words text-xs text-slate-500">{vi.screens.locations.quanLyCoSoVat}{locations.length}{vi.screens.locations.diaDiem2}</p>
           </div>
         </div>
         {canCreateLocation(currentUser) && (
@@ -152,7 +150,7 @@ export const LocationsView: React.FC<{
         <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
           <span className="text-xs font-medium text-slate-500">{vi.locations.status}:</span>
           <select
-            aria-label="Lọc theo trạng thái"
+            aria-label={vi.screens.locations.locTheoTrangThai}
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
@@ -273,7 +271,7 @@ export const LocationsView: React.FC<{
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Ví dụ: Villa Pinecrest Hill"
+                placeholder={vi.screens.locations.viDuVillaPinecrestHill}
                 className={fieldClass}
               />
             </div>
@@ -284,7 +282,7 @@ export const LocationsView: React.FC<{
                 required
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                placeholder="Ví dụ: PIN-VILLA"
+                placeholder={vi.screens.locations.viDuPinVilla}
                 className={`${fieldClass} font-mono uppercase`}
               />
             </div>
@@ -299,10 +297,10 @@ export const LocationsView: React.FC<{
                 className={fieldClass}
               >
                 <option value="Villa / Homestay">Villa / Homestay</option>
-                <option value="Shared Workspace & Event Space">Không gian làm việc & Sự kiện</option>
-                <option value="Shared House / Co-Living">Nhà chia sẻ / Co-Living</option>
-                <option value="Private Property & Grounds">Bất động sản tư nhân</option>
-                <option value="Commercial Facility">Cơ sở thương mại</option>
+                <option value="Shared Workspace & Event Space">{vi.screens.locations.khongGianLamViecSu}</option>
+                <option value="Shared House / Co-Living">{vi.screens.locations.nhaChiaSeCoLiving}</option>
+                <option value="Private Property & Grounds">{vi.screens.locations.batDongSanTuNhan}</option>
+                <option value="Commercial Facility">{vi.screens.locations.coSoThuongMai}</option>
               </select>
             </div>
             <div>
@@ -325,7 +323,7 @@ export const LocationsView: React.FC<{
               type="text"
               value={formData.address}
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              placeholder="Địa chỉ chi tiết, phường/xa, quận/huyện, tỉnh/thành phố"
+              placeholder={vi.screens.locations.diaChiChiTietPhuong}
               className={fieldClass}
             />
           </div>
@@ -336,7 +334,7 @@ export const LocationsView: React.FC<{
               rows={2}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Tổng quan về bất động sản hoặc cơ sở vật chất..."
+              placeholder={vi.screens.locations.tongQuanVeBatDong}
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
             />
           </div>

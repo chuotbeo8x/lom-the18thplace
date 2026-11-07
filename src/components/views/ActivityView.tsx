@@ -30,9 +30,7 @@ export const ActivityView: React.FC = () => {
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.activity.title}</h1>
-            <p className="mt-0.5 break-words text-xs text-slate-500">
-              Lịch sử nhật ký ghi lại các thay đổi trạng thái, đặt phòng, hoàn thành nhiệm vụ và bảo trì
-            </p>
+            <p className="mt-0.5 break-words text-xs text-slate-500">{vi.screens.activity.lichSuNhatKyGhi}</p>
           </div>
         </div>
       </div>
@@ -81,7 +79,7 @@ export const ActivityView: React.FC = () => {
                     </span>
                     {loc && (
                       <span className="min-w-0 break-words text-slate-500">
-                        <span className="hidden min-[430px]:inline">• </span>Địa điểm: {loc.name}
+                        <span className="hidden min-[430px]:inline">• </span>{vi.screens.activity.diaDiem}{loc.name}
                       </span>
                     )}
                   </div>

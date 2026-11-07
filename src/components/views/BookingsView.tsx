@@ -127,7 +127,7 @@ export const BookingsView: React.FC = () => {
     setConflictError(null);
 
     if (formData.spaceIds.length === 0) {
-      setConflictError('Vui lòng gán ít nhất một không gian cho đơn đặt chỗ.');
+      setConflictError(vi.screens.bookings.vuiLongGanItNhat);
       return;
     }
 
@@ -163,7 +163,7 @@ export const BookingsView: React.FC = () => {
     });
 
     if (!result.success) {
-      setConflictError(result.error || 'Tạo đặt chỗ thất bại do xung đột lịch đặt');
+      setConflictError(result.error || vi.screens.bookings.taoDatChoThatBai);
     } else {
       setIsModalOpen(false);
     }
@@ -173,11 +173,11 @@ export const BookingsView: React.FC = () => {
     setNotice(null);
     const res = await updateBookingStatus(bookingId, status);
     if (!res.success) {
-      setNotice({ tone: 'error', text: `Không thể cập nhật trạng thái: ${res.error}` });
+      setNotice({ tone: 'error', text: vi.screens.bookings.khongTheCapNhatTrang(res.error) });
     } else if (res.warnings && res.warnings.length > 0) {
-      setNotice({ tone: 'warning', text: `Lưu ý: ${res.warnings.join('; ')}` });
+      setNotice({ tone: 'warning', text: vi.screens.bookings.luuY(res.warnings.join('; ')) });
     } else {
-      setNotice({ tone: 'success', text: `Đã chuyển sang "${getLocalizedStatus(status)}".` });
+      setNotice({ tone: 'success', text: vi.screens.bookings.daChuyenSang(getLocalizedStatus(status)) });
     }
   });
 
@@ -186,7 +186,7 @@ export const BookingsView: React.FC = () => {
     return (
       <>
         {bk.bookingStatus === 'pending' && (
-          <button disabled={blocked} onClick={() => handleStatusChange(bk.id, 'confirmed')} className="min-h-10 rounded-md px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Xác nhận</button>
+          <button disabled={blocked} onClick={() => handleStatusChange(bk.id, 'confirmed')} className="min-h-10 rounded-md px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">{vi.common.confirm}</button>
         )}
         {bk.bookingStatus === 'confirmed' && (
           <button
@@ -208,9 +208,7 @@ export const BookingsView: React.FC = () => {
           <button
             disabled={blocked} onClick={() => handleStatusChange(bk.id, 'cancelled')}
             className="min-h-10 rounded-md bg-slate-100 px-3 text-xs text-rose-700 hover:bg-rose-100"
-          >
-            Hủy
-          </button>
+          >{vi.screens.bookings.huy}</button>
         )}
             </>
     );
@@ -231,8 +229,7 @@ export const BookingsView: React.FC = () => {
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.bookings.title}</h1>
             <p className="text-xs text-slate-500 mt-0.5 break-words">
-              {vi.bookings.subtitle} ({filteredBookings.length} đơn đặt)
-            </p>
+              {vi.bookings.subtitle} ({filteredBookings.length}{vi.screens.bookings.donDat}</p>
           </div>
         </div>
         <button
@@ -259,7 +256,7 @@ export const BookingsView: React.FC = () => {
 
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
             <select
-              aria-label="Lọc theo trạng thái"
+              aria-label={vi.screens.bookings.locTheoTrangThai}
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
               className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
@@ -274,7 +271,7 @@ export const BookingsView: React.FC = () => {
 
             {canReadBookingSensitive && (
               <select
-                aria-label="Lọc theo thanh toán"
+                aria-label={vi.screens.bookings.locTheoThanhToan}
                 value={filterPayment}
                 onChange={(e) => setFilterPayment(e.target.value)}
                 className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
@@ -297,7 +294,7 @@ export const BookingsView: React.FC = () => {
             <li className="py-8 text-center text-xs text-slate-500">{vi.empty.noBookings}</li>
           ) : filteredBookings.map((bk) => {
             const loc = locations.find((l) => l.id === bk.locationId);
-            const spaceNames = spaces.filter((s) => bk.spaceIds.includes(s.id)).map((s) => s.name).join(', ') || 'Chưa gán không gian';
+            const spaceNames = spaces.filter((s) => bk.spaceIds.includes(s.id)).map((s) => s.name).join(', ') || vi.screens.bookings.chuaGanKhongGian;
             const hasFullRead = ((bk as ReadScopedBooking).readAccess ?? 'full') === 'full';
             return (
               <li key={bk.id} className="space-y-2 p-4">
@@ -363,7 +360,7 @@ export const BookingsView: React.FC = () => {
                       </td>
                       <td className="py-3 px-4 max-w-64">
                         <div className="font-medium text-slate-800 break-words">
-                          {assignedSpaces.map((s) => s.name).join(', ') || 'Chưa gán không gian'}
+                          {assignedSpaces.map((s) => s.name).join(', ') || vi.screens.bookings.chuaGanKhongGian}
                         </div>
                         <div className="text-xs text-slate-500 break-words">{loc?.name}</div>
                       </td>
@@ -372,7 +369,7 @@ export const BookingsView: React.FC = () => {
                           {formatOperationalDate(bk.startDateTime, loc?.timezone)} - {formatOperationalDate(bk.endDateTime, loc?.timezone)}
                         </div>
                         <div className="text-xs text-indigo-600 font-semibold uppercase">
-                          {bk.type === 'overnight' ? 'Lưu trú qua đêm' : bk.type === 'day_use' ? 'Sử dụng theo giờ/ngày' : bk.type === 'event' ? 'Sự kiện' : bk.type}
+                          {bk.type === 'overnight' ? vi.screens.bookings.luuTruQuaDem : bk.type === 'day_use' ? vi.screens.bookings.suDungTheoGioNgay : bk.type === 'event' ? vi.screens.bookings.suKien : bk.type}
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -387,7 +384,7 @@ export const BookingsView: React.FC = () => {
                             <Badge status={bk.paymentStatus} size="sm" />
                           </>
                         ) : (
-                          <span className="text-xs text-slate-500">Giới hạn quyền xem</span>
+                          <span className="text-xs text-slate-500">{vi.screens.bookings.gioiHanQuyenXem}</span>
                         )}
                       </td>
                       <td className="py-3 px-4">
@@ -420,7 +417,7 @@ export const BookingsView: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={vi.bookings.modal.createTitle}
-        subtitle="Hệ thống tự động kiểm tra trùng lịch đặt không gian trong thời gian thực"
+        subtitle={vi.screens.bookings.heThongTuDongKiem}
         maxWidth="2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -429,7 +426,7 @@ export const BookingsView: React.FC = () => {
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
               <div className="min-w-0 break-words">
-                <span className="font-bold block">Xung đột lịch đặt phòng:</span>
+                <span className="font-bold block">{vi.screens.bookings.xungDotLichDatPhong}</span>
                 {conflictError}
               </div>
             </div>
@@ -465,11 +462,11 @@ export const BookingsView: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
                 className={fieldClass}
               >
-                <option value="overnight">Lưu trú qua đêm</option>
-                <option value="day_use">Sử dụng theo giờ / ngày</option>
-                <option value="event">Sự kiện & Tiệc</option>
-                <option value="internal">Sử dụng nội bộ</option>
-                <option value="maintenance_block">Khóa để bảo trì</option>
+                <option value="overnight">{vi.screens.bookings.luuTruQuaDem}</option>
+                <option value="day_use">{vi.screens.bookings.suDungTheoGioNgay2}</option>
+                <option value="event">{vi.screens.bookings.suKienTiec}</option>
+                <option value="internal">{vi.screens.bookings.suDungNoiBo}</option>
+                <option value="maintenance_block">{vi.screens.bookings.khoaDeBaoTri}</option>
               </select>
             </div>
           </div>
@@ -477,8 +474,7 @@ export const BookingsView: React.FC = () => {
           {/* Space Multi-Selection */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              {vi.bookings.modal.selectSpaces} ({formData.spaceIds.length} đã chọn)
-            </label>
+              {vi.bookings.modal.selectSpaces} ({formData.spaceIds.length}{vi.screens.bookings.daChon}</label>
             <div className="grid max-h-44 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/50 p-2 min-[390px]:grid-cols-2 sm:grid-cols-3">
               {availableSpaces.map((sp) => {
                 const isSelected = formData.spaceIds.includes(sp.id);
@@ -534,7 +530,7 @@ export const BookingsView: React.FC = () => {
                 required
                 value={formData.customerName}
                 onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
-                placeholder="Ví dụ: Nguyễn Văn An"
+                placeholder={vi.screens.bookings.viDuNguyenVanAn}
                 className={fieldClass}
               />
             </div>
@@ -602,9 +598,7 @@ export const BookingsView: React.FC = () => {
             <button
               disabled={mutationPending} type="submit"
               className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 sm:w-auto"
-            >
-              Xác nhận tạo đặt chỗ
-            </button>
+            >{vi.screens.bookings.xacNhanTaoDatCho}</button>
           </div>
         </form>
       </Modal>

@@ -33,9 +33,9 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
       <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="flex-1 relative">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-          <input aria-label="Tìm kiếm vật tư theo tên hoặc mã (code)..."
+          <input aria-label={vi.screens.inventoryItemsTab.timKiemVatTuTheo}
             type="text"
-            placeholder="Tìm kiếm vật tư theo tên hoặc mã (code)..."
+            placeholder={vi.screens.inventoryItemsTab.timKiemVatTuTheo}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -44,7 +44,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
 
         <div className="flex items-center gap-2 overflow-x-auto">
           <select
-            aria-label="Lọc theo nhóm vật tư"
+            aria-label={vi.screens.inventoryItemsTab.locTheoNhomVatTu}
             value={selectedCategoryId}
             onChange={(e) => setSelectedCategoryId(e.target.value)}
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -58,7 +58,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
           </select>
 
           <select
-            aria-label="Lọc theo trạng thái tồn kho"
+            aria-label={vi.screens.inventoryItemsTab.locTheoTrangThaiTon}
             value={selectedStatusFilter}
             onChange={(e) => setSelectedStatusFilter(e.target.value as any)}
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -118,7 +118,7 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
 
                       <td className="py-3.5 px-4 text-slate-600">
                         <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 text-xs font-medium text-slate-700">
-                          {category?.name || 'Khác'}
+                          {category?.name || vi.taskTypes.other}
                         </span>
                       </td>
 

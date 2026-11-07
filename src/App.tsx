@@ -18,6 +18,7 @@ import {
 } from './services/permissionService';
 import { signOutSupabase } from './services/supabaseAuthService';
 import { useMutation } from './hooks/useMutation';
+import { setReportingUser } from './services/errorReporting';
 
 // Today is the landing screen and stays in the main bundle; every other screen is a
 // separate chunk. Once a chunk has loaded the screen renders synchronously (no
@@ -95,6 +96,12 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
   const { setCurrentLocationId, currentLocationId, currentUser, organization, locations } = useApp();
 
   const locationPresentationScope = getLocationPresentationScope(currentUser, locations);
+
+  // Error reports carry the person's internal id and roles only (no name or e-mail).
+  React.useEffect(() => {
+    setReportingUser(currentUser);
+    return () => setReportingUser(null);
+  }, [currentUser]);
 
   // `locations` is the backend/RLS-authorized snapshot. Fail closed synchronously
   // if a stale selected Location survives for one render while authorization is

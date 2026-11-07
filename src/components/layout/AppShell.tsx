@@ -152,9 +152,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-indigo-700 focus:shadow-lg focus:ring-2 focus:ring-indigo-500"
-      >
-        Bỏ qua tới nội dung
-      </a>
+      >{vi.screens.appShell.boQuaToiNoiDung}</a>
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
         <div className="w-full flex min-h-16 items-center gap-2 px-3 py-2 sm:px-6 sm:py-0 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
@@ -164,7 +162,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 setCurrentLocationId(null);
                 selectTab('today');
               }}
-              aria-label="Về Tổng quan hôm nay"
+              aria-label={vi.screens.appShell.veTongQuanHomNay}
               className="flex shrink-0 items-center gap-2.5 rounded-lg text-left group"
             >
               <img
@@ -274,9 +272,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
               disabled={mutationPending}
               onClick={() => void runMutation(signOutSupabase)}
               className="px-2 py-2 text-xs text-slate-600 rounded-lg hover:bg-slate-100 disabled:opacity-50"
-            >
-              Đăng xuất
-            </button>
+            >{vi.shell.logout}</button>
           </div>
 
           <button
@@ -300,7 +296,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         )}
 
         <div className="hidden w-full border-t border-slate-100 px-3 sm:px-6 lg:px-8 md:block">
-          <nav className="flex w-full flex-col 2xl:flex-row gap-1.5 py-1.5" aria-label="Điều hướng chính">
+          <nav className="flex w-full flex-col 2xl:flex-row gap-1.5 py-1.5" aria-label={vi.shell.mainNav}>
             <div className="flex w-full gap-1.5 flex-1" style={{ flex: navRow1.length }}>
               {navRow1.map((tab) => {
                 const Icon = tab.icon;

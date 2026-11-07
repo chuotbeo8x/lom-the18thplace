@@ -19,7 +19,7 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
       <div className="p-4 border-b border-slate-200/80 flex items-center justify-between">
         <h2 className="font-bold text-slate-900">{vi.inventory.tabs.movements}</h2>
-        <span className="text-xs font-mono text-slate-500">{stockMovements.length} giao dịch</span>
+        <span className="text-xs font-mono text-slate-500">{stockMovements.length}{vi.screens.stockMovementsTab.giaoDich}</span>
       </div>
 
       <div className="overflow-x-auto">
@@ -70,7 +70,7 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
                     </td>
 
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900">{item?.name || 'Vật tư'}</div>
+                      <div className="font-semibold text-slate-900">{item?.name || vi.screens.stockMovementsTab.vatTu}</div>
                       <div className="text-xs font-mono text-slate-500">{item?.code}</div>
                     </td>
 

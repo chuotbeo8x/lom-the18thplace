@@ -59,15 +59,15 @@ export const PeopleView: React.FC = () => {
   ];
 
   const roleLabels: Record<PersonRole, string> = {
-    owner: 'Chủ sở hữu',
-    admin: 'Quản trị viên',
-    location_manager: 'Quản lý địa điểm',
-    reception: 'Lễ tân',
-    housekeeping: 'Vệ sinh / Buồng phòng',
-    maintenance: 'Kỹ thuật / Bảo trì',
-    security: 'Bảo vệ',
-    accountant: 'Kế toán',
-    collaborator: 'Cộng tác viên',
+    owner: vi.roles.owner,
+    admin: vi.roles.admin,
+    location_manager: vi.screens.people.quanLyDiaDiem,
+    reception: vi.roles.reception,
+    housekeeping: vi.screens.people.veSinhBuongPhong,
+    maintenance: vi.screens.people.kyThuatBaoTri,
+    security: vi.roles.security,
+    accountant: vi.roles.accountant,
+    collaborator: vi.roles.collaborator,
   };
 
   const scopePeople = currentLocationId
@@ -95,7 +95,7 @@ export const PeopleView: React.FC = () => {
       status: 'active',
       roles: ['housekeeping'],
       assignedLocationIds: currentLocationId ? [currentLocationId] : [locations[0]?.id || ''],
-      availabilityNote: 'Sẵn sàng theo ca chuẩn',
+      availabilityNote: vi.screens.people.sanSangTheoCaChuan,
     });
     setIsModalOpen(true);
   };
@@ -142,7 +142,7 @@ export const PeopleView: React.FC = () => {
     if (!formData.name || (loginEnabled && !formData.email)) return;
 
     if (editingPerson) {
-      assertEditSnapshotCurrent(editingPerson, people.find((person) => person.id === editingPerson.id), 'Hồ sơ nhân sự');
+      assertEditSnapshotCurrent(editingPerson, people.find((person) => person.id === editingPerson.id), vi.screens.people.hoSoNhanSu);
     }
 
     if (loginEnabled) {
@@ -174,9 +174,7 @@ export const PeopleView: React.FC = () => {
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.people.title}</h1>
-            <p className="text-xs text-slate-500 mt-0.5 break-words">
-              Quản lý đội ngũ nhân sự, phân công địa điểm và vai trò vận hành ({filteredPeople.length} nhân sự)
-            </p>
+            <p className="text-xs text-slate-500 mt-0.5 break-words">{vi.screens.people.quanLyDoiNguNhan}{filteredPeople.length}{vi.screens.people.nhanSu}</p>
           </div>
         </div>
         <button
@@ -203,7 +201,7 @@ export const PeopleView: React.FC = () => {
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <select
-              aria-label="Lọc theo vai trò"
+              aria-label={vi.screens.people.locTheoVaiTro}
               value={filterRole}
               onChange={(e) => setFilterRole(e.target.value)}
               className="min-h-11 w-full px-3 py-2 text-base sm:w-auto sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
@@ -305,7 +303,7 @@ export const PeopleView: React.FC = () => {
         isOpen={isModalOpen}
         onClose={closeModal}
         title={editingPerson ? vi.people.modal.editTitle : vi.people.addPerson}
-        subtitle="Thiết lập thông tin liên hệ, vai trò và quyền truy cập địa điểm"
+        subtitle={vi.screens.people.thietLapThongTinLien}
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -318,13 +316,13 @@ export const PeopleView: React.FC = () => {
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Ví dụ: Nguyễn Văn A"
+                placeholder={vi.screens.people.viDuNguyenVanA}
                 className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
               />
             </div>
 
             <div>
-              <label htmlFor="people-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{loginEnabled ? 'Email đăng nhập' : vi.people.modal.email}</label>
+              <label htmlFor="people-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{loginEnabled ? vi.screens.people.emailDangNhap : vi.people.modal.email}</label>
               <input id="people-view-field-2"
                 type="email"
                 required={loginEnabled}
@@ -355,9 +353,9 @@ export const PeopleView: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
                 className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
               >
-                <option value="active">Đang hoạt động</option>
-                <option value="inactive">Tạm ngưng</option>
-                <option value="on_leave">Đang nghỉ phép</option>
+                <option value="active">{vi.statuses.active}</option>
+                <option value="inactive">{vi.statuses.unavailable}</option>
+                <option value="on_leave">{vi.screens.people.dangNghiPhep}</option>
               </select>
             </div>
           </div>
@@ -365,22 +363,21 @@ export const PeopleView: React.FC = () => {
           <div className="space-y-2 border border-slate-200 rounded-lg p-3">
             <label className="flex min-h-10 items-center gap-2 text-xs font-semibold cursor-pointer">
               <input type="checkbox" checked={loginEnabled} disabled={mutationPending} onChange={e => {setLoginEnabled(e.target.checked); setTemporaryPassword('');}} className="h-6 w-6 shrink-0" />
-              <span className="break-words">Cho phép đăng nhập {editingPerson ? '(cấp mới / khôi phục quyền)' : ''}</span>
+              <span className="break-words">{vi.screens.people.choPhepDangNhap}{editingPerson ? vi.screens.people.capMoiKhoiPhucQuyen : ''}</span>
             </label>
             {(loginEnabled || editingPerson) && <>
-              <label htmlFor="staff-password" className="block text-xs">Mật khẩu tạm{!loginEnabled ? ' (chỉ nhập khi đặt lại)' : ''}</label>
+              <label htmlFor="staff-password" className="block text-xs">{vi.screens.people.matKhauTam}{!loginEnabled ? vi.screens.people.chiNhapKhiDatLai : ''}</label>
               <input id="staff-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required={loginEnabled} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden" />
-              <p className="text-xs text-slate-500 break-words">Từ 12 ký tự. Bạn tự giao email và mật khẩu cho nhân sự; không cần email kích hoạt. Đây là mật khẩu tạm: nhân sự sẽ phải đặt mật khẩu riêng ở lần đăng nhập tiếp theo, kể cả sau khi bạn đặt lại mật khẩu.</p>
+              <p className="text-xs text-slate-500 break-words">{vi.screens.people.tu12KyTuBan}</p>
             </>}
-            {editingPerson && <button type="button" disabled={mutationPending || temporaryPassword.length < 12} onClick={() => runMutation(async () => { await resetStaffPassword(editingPerson, temporaryPassword); setTemporaryPassword(''); setIsModalOpen(false); })} className="min-h-11 w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-indigo-700 disabled:opacity-50 sm:w-auto">Đặt lại mật khẩu tài khoản đã liên kết</button>}
+            {editingPerson && <button type="button" disabled={mutationPending || temporaryPassword.length < 12} onClick={() => runMutation(async () => { await resetStaffPassword(editingPerson, temporaryPassword); setTemporaryPassword(''); setIsModalOpen(false); })} className="min-h-11 w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-indigo-700 disabled:opacity-50 sm:w-auto">{vi.screens.people.datLaiMatKhauTai}</button>}
           </div>
 
           {(editingPerson || loginEnabled) && <>
           {/* Roles Selector */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              {vi.people.modal.roles} (Có thể chọn nhiều)
-            </label>
+              {vi.people.modal.roles}{vi.screens.people.coTheChonNhieu}</label>
             <div className="flex flex-wrap gap-2 p-2 border border-slate-200 rounded-lg bg-slate-50/50">
               {allRoles.map((role) => {
                 const isSelected = formData.roles.includes(role);
@@ -426,12 +423,12 @@ export const PeopleView: React.FC = () => {
           </>}
 
           <div>
-            <label htmlFor="people-view-field-5" className="block text-xs font-semibold text-slate-700 mb-1">Ghi chú ca làm việc / Lịch trình</label>
+            <label htmlFor="people-view-field-5" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.people.ghiChuCaLamViec}</label>
             <input id="people-view-field-5"
               type="text"
               value={formData.availabilityNote}
               onChange={(e) => setFormData({ ...formData, availabilityNote: e.target.value })}
-              placeholder="Ví dụ: Có mặt Thứ 2 - Thứ 5 tại Villa Pinecrest"
+              placeholder={vi.screens.people.viDuCoMatThu}
               className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
             />
           </div>

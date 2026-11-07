@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { vi } from '../../locales/vi';
+import { reportError } from '../../services/errorReporting';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -26,8 +27,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    // Single reporting point: plug an error-monitoring SDK in here when one is adopted.
     console.error(`[LOM] ${this.props.scope} crashed`, error, info.componentStack);
+    reportError(error, { boundary: this.props.scope });
   }
 
   componentDidUpdate(previous: ErrorBoundaryProps) {

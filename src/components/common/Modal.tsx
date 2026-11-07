@@ -1,3 +1,4 @@
+import { vi } from '../../locales/vi';
 import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
@@ -90,7 +91,7 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
           <button
             type="button"
-            aria-label="Đóng"
+            aria-label={vi.common.close}
             onClick={onClose}
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-500 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors sm:min-h-0 sm:min-w-0 sm:p-1"
           >

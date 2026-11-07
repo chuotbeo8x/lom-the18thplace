@@ -104,7 +104,7 @@ export const CalendarView: React.FC = () => {
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <button
             type="button"
-            aria-label="Lùi 7 ngày"
+            aria-label={vi.screens.calendar.lui7Ngay}
             onClick={() => moveDays(-7)}
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50"
           >
@@ -119,7 +119,7 @@ export const CalendarView: React.FC = () => {
           </button>
           <button
             type="button"
-            aria-label="Tiến 7 ngày"
+            aria-label={vi.screens.calendar.tien7Ngay}
             onClick={() => moveDays(7)}
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50"
           >
@@ -129,11 +129,11 @@ export const CalendarView: React.FC = () => {
       </div>
 
       {/* Colour legend: what each cell colour means. */}
-      <ul aria-label="Chú giải màu" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700 shadow-2xs">
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-amber-300 bg-amber-100" />Đã đặt, chưa nhận phòng</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm bg-indigo-600" />Khách đang ở</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-rose-300 bg-rose-100" />Khóa bảo trì</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-slate-200 bg-white" />Trống</li>
+      <ul aria-label={vi.screens.calendar.chuGiaiMau} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700 shadow-2xs">
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-amber-300 bg-amber-100" />{vi.screens.calendar.daDatChuaNhanPhong}</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm bg-indigo-600" />{vi.screens.calendar.khachDangO}</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-rose-300 bg-rose-100" />{vi.calendar.maintenanceBlock}</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-slate-200 bg-white" />{vi.screens.calendar.trong}</li>
       </ul>
 
       {/* Calendar Matrix Table */}
@@ -227,12 +227,11 @@ export const CalendarView: React.FC = () => {
                           ) : activeIssue && space.operationalStatus === 'maintenance' ? (
                             <div className="min-h-11 rounded bg-rose-100 border border-rose-300 p-1 text-left text-xs font-semibold text-rose-900">
                               <span className="flex items-center gap-1 font-bold">
-                                <Wrench className="w-3 h-3 text-rose-700 shrink-0" /> Khóa bảo trì
-                              </span>
+                                <Wrench className="w-3 h-3 text-rose-700 shrink-0" />{vi.screens.calendar.khoaBaoTri}</span>
                               <span className="block break-words opacity-80">{activeIssue.description}</span>
                             </div>
                           ) : (
-                            <span className="sr-only">Trống</span>
+                            <span className="sr-only">{vi.screens.calendar.trong}</span>
                           )}
                         </td>
                       );
@@ -250,19 +249,19 @@ export const CalendarView: React.FC = () => {
         <Modal
           isOpen={true}
           onClose={() => setSelectedBookingId(null)}
-          title={`Đặt phòng #${shortCode(selectedBooking.id)}: ${selectedBooking.customer.name}`}
-          subtitle="Chi tiết đặt phòng & kiểm soát trạng thái"
+          title={vi.screens.calendar.datPhong(shortCode(selectedBooking.id), selectedBooking.customer.name)}
+          subtitle={vi.screens.calendar.chiTietDatPhongKiem}
         >
           <div className="space-y-4 text-xs text-slate-700">
             <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 min-[430px]:grid-cols-2">
               <div className="min-w-0">
-                <span className="font-semibold text-slate-500 block">Thời gian nhận phòng</span>
+                <span className="font-semibold text-slate-500 block">{vi.screens.calendar.thoiGianNhanPhong}</span>
                 <span className="font-bold text-slate-900 break-words">
                   {formatOperationalDateTime(selectedBooking.startDateTime, selectedBookingLocation?.timezone)}
                 </span>
               </div>
               <div className="min-w-0">
-                <span className="font-semibold text-slate-500 block">Thời gian trả phòng</span>
+                <span className="font-semibold text-slate-500 block">{vi.screens.calendar.thoiGianTraPhong}</span>
                 <span className="font-bold text-slate-900 break-words">
                   {formatOperationalDateTime(selectedBooking.endDateTime, selectedBookingLocation?.timezone)}
                 </span>
@@ -270,11 +269,11 @@ export const CalendarView: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-slate-500">Trạng thái đặt phòng:</span>
+              <span className="font-semibold text-slate-500">{vi.screens.calendar.trangThaiDatPhong}</span>
               <Badge status={selectedBooking.bookingStatus} />
               {selectedHasFullRead && (
                 <>
-                  <span className="font-semibold text-slate-500 sm:ml-2">Thanh toán:</span>
+                  <span className="font-semibold text-slate-500 sm:ml-2">{vi.screens.calendar.thanhToan}</span>
                   <Badge status={selectedBooking.paymentStatus} />
                 </>
               )}
@@ -284,25 +283,25 @@ export const CalendarView: React.FC = () => {
               {selectedHasFullRead && (
                 <>
                   <p>
-                    <strong className="text-slate-900">Email liên hệ:</strong> {selectedBooking.customer.email}
+                    <strong className="text-slate-900">{vi.screens.calendar.emailLienHe}</strong> {selectedBooking.customer.email}
                   </p>
                   <p>
-                    <strong className="text-slate-900">Số điện thoại:</strong> {selectedBooking.customer.phone}
+                    <strong className="text-slate-900">{vi.screens.calendar.soDienThoai}</strong> {selectedBooking.customer.phone}
                   </p>
                 </>
               )}
               <p>
-                <strong className="text-slate-900">Số khách:</strong> {selectedBooking.guestCount}
+                <strong className="text-slate-900">{vi.screens.calendar.soKhach}</strong> {selectedBooking.guestCount}
               </p>
               {selectedHasFullRead && (
                 <p>
-                  <strong className="text-slate-900">Tổng giá tiền:</strong>{' '}
+                  <strong className="text-slate-900">{vi.screens.calendar.tongGiaTien}</strong>{' '}
                   {formatCurrency(selectedBooking.pricing.totalAmount, selectedBooking.pricing.currency)}
                 </p>
               )}
               {selectedHasFullRead && selectedBooking.notes && (
                 <p className="p-2 bg-amber-50 rounded border border-amber-200 text-amber-900 mt-2">
-                  <strong>Ghi chú:</strong> {selectedBooking.notes}
+                  <strong>{vi.screens.calendar.ghiChu}</strong> {selectedBooking.notes}
                 </p>
               )}
             </div>

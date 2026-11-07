@@ -5,7 +5,7 @@ import { useMutation } from '../../hooks/useMutation';
 import { Badge } from '../common/Badge';
 import { getLocalizedStatus, vi } from '../../locales/vi';
 import { canSetSpaceHousekeepingStatus } from '../../services/permissionService';
-import { getPendingBookingTurnoverForSpace } from '../../services/bookingTurnoverPresentation';
+import { effectiveHousekeepingStatus, getPendingBookingTurnoverForSpace } from '../../services/bookingTurnoverPresentation';
 import type { SpaceHousekeepingStatus } from '../../types';
 
 /**
@@ -70,6 +70,7 @@ export const OperationalSpacesView: React.FC = () => {
           const location = locations.find((candidate) => candidate.id === space.locationId);
           const mayUpdateHousekeeping = canSetSpaceHousekeepingStatus(currentUser, space.locationId);
           const pendingTurnover = getPendingBookingTurnoverForSpace(space.id, bookings, tasks, closedTasksSince);
+          const housekeeping = effectiveHousekeepingStatus(space.housekeepingStatus, pendingTurnover);
           return (
             <article key={space.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
               {/* Only rooms with a photo get the image strip; an empty grey block wasted ~120px per card on phones. */}
@@ -91,12 +92,10 @@ export const OperationalSpacesView: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  <Badge status={space.operationalStatus} label={`Vận hành: ${getLocalizedStatus(space.operationalStatus)}`} size="sm" />
-                  <Badge status={space.occupancyStatus} label={`Hiện trạng: ${getLocalizedStatus(space.occupancyStatus)}`} size="sm" />
+                  <Badge status={space.operationalStatus} label={vi.screens.operationalSpaces.vanHanh(getLocalizedStatus(space.operationalStatus))} size="sm" />
+                  <Badge status={space.occupancyStatus} label={vi.screens.operationalSpaces.hienTrang(getLocalizedStatus(space.occupancyStatus))} size="sm" />
                   {/* While the post-checkout cleaning task is open the room is not ready, whatever the stored flag says. */}
-                  {pendingTurnover && space.housekeepingStatus === 'clean'
-                    ? <Badge status="dirty" label={`Vệ sinh: ${vi.spaces.awaitingTurnover}`} size="sm" />
-                    : <Badge status={space.housekeepingStatus} label={`Vệ sinh: ${getLocalizedStatus(space.housekeepingStatus)}`} size="sm" />}
+                  <Badge status={housekeeping.status} label={vi.screens.operationalSpaces.veSinh(housekeeping.awaitingTurnover ? vi.spaces.awaitingTurnover : getLocalizedStatus(housekeeping.status))} size="sm" />
                 </div>
 
                 {pendingTurnover && (
@@ -112,7 +111,7 @@ export const OperationalSpacesView: React.FC = () => {
                     </label>
                     <select id={`housekeeping-status-${space.id}`}
                       disabled={mutationPending}
-                      value={space.housekeepingStatus}
+                      value={housekeeping.status}
                       onChange={(event) => void updateHousekeeping(space.id, event.target.value as SpaceHousekeepingStatus)}
                       className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-60 sm:text-xs"
                     >
