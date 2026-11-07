@@ -101,10 +101,10 @@ export const OperationalSpacesView: React.FC = () => {
 
                 {mayUpdateHousekeeping && (
                   <div className="border-t border-slate-100 pt-3">
-                    <label htmlFor="operational-spaces-view-field-1" className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                    <label htmlFor={`housekeeping-status-${space.id}`} className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
                       <SlidersHorizontal className="h-3.5 w-3.5" /> {vi.spaces.housekeepingStatus}
                     </label>
-                    <select id="operational-spaces-view-field-1"
+                    <select id={`housekeeping-status-${space.id}`}
                       disabled={mutationPending}
                       value={space.housekeepingStatus}
                       onChange={(event) => void updateHousekeeping(space.id, event.target.value as SpaceHousekeepingStatus)}

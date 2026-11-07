@@ -44,7 +44,7 @@ export const Modal: React.FC<ModalProps> = ({
       if (items.length === 0) { e.preventDefault(); dialog.focus(); return; }
       const [head, tail] = [items[0], items[items.length - 1]];
       const active = document.activeElement;
-      if (e.shiftKey && (active === head || !dialog.contains(active))) { e.preventDefault(); tail.focus(); }
+      if (e.shiftKey && (active === head || active === dialog || !dialog.contains(active))) { e.preventDefault(); tail.focus(); }
       else if (!e.shiftKey && (active === tail || !dialog.contains(active))) { e.preventDefault(); head.focus(); }
     };
     const previousOverflow = document.body.style.overflow;
