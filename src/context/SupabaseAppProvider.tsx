@@ -128,10 +128,10 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
         >
           <h1 className="text-lg font-bold text-slate-900">The 18th Place</h1>
           <p className="mt-1 text-sm text-slate-500">Đăng nhập để truy cập dữ liệu vận hành.</p>
-          <label className={labelClass}>Email</label>
-          <input className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          <label className={labelClass}>Mật khẩu</label>
-          <input className={fieldClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <label htmlFor="supabase-app-provider-field-1" className={labelClass}>Email</label>
+          <input id="supabase-app-provider-field-1" className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <label htmlFor="supabase-app-provider-field-2" className={labelClass}>Mật khẩu</label>
+          <input id="supabase-app-provider-field-2" className={fieldClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
           <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
             {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
@@ -162,11 +162,11 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
           <p className="mt-1 text-sm text-slate-500">
             Tài khoản của bạn đang dùng mật khẩu tạm do quản lý cấp. Hãy đặt mật khẩu riêng trước khi tiếp tục.
           </p>
-          <label className={labelClass}>Mật khẩu mới (ít nhất 12 ký tự)</label>
-          <input className={fieldClass} type="password" autoComplete="new-password" minLength={12} maxLength={128}
+          <label htmlFor="supabase-app-provider-field-3" className={labelClass}>Mật khẩu mới (ít nhất 12 ký tự)</label>
+          <input id="supabase-app-provider-field-3" className={fieldClass} type="password" autoComplete="new-password" minLength={12} maxLength={128}
             value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
-          <label className={labelClass}>Nhập lại mật khẩu mới</label>
-          <input className={fieldClass} type="password" autoComplete="new-password" minLength={12} maxLength={128}
+          <label htmlFor="supabase-app-provider-field-4" className={labelClass}>Nhập lại mật khẩu mới</label>
+          <input id="supabase-app-provider-field-4" className={fieldClass} type="password" autoComplete="new-password" minLength={12} maxLength={128}
             value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
           {mismatch && <p className="mt-3 text-xs text-red-600">Hai mật khẩu chưa khớp.</p>}
           {(formError || error) && <p role="alert" className="mt-3 text-xs text-red-600">{formError || error}</p>}
@@ -200,14 +200,14 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
         >
           <h1 className="text-lg font-bold text-slate-900">Khởi tạo tổ chức đầu tiên</h1>
           <p className="mt-1 text-sm text-slate-500">Tạo dữ liệu gốc cho hệ thống vận hành.</p>
-          <label className={labelClass}>Tên tổ chức</label>
-          <input className={fieldClass} value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required />
-          <label className={labelClass}>Mã tổ chức</label>
-          <input className={fieldClass} value={organizationCode} onChange={(event) => setOrganizationCode(event.target.value)} required />
-          <label className={labelClass}>Tên của bạn</label>
-          <input className={fieldClass} value={personName} onChange={(event) => setPersonName(event.target.value)} required />
-          <label className={labelClass}>Email hồ sơ</label>
-          <input className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <label htmlFor="supabase-app-provider-field-5" className={labelClass}>Tên tổ chức</label>
+          <input id="supabase-app-provider-field-5" className={fieldClass} value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required />
+          <label htmlFor="supabase-app-provider-field-6" className={labelClass}>Mã tổ chức</label>
+          <input id="supabase-app-provider-field-6" className={fieldClass} value={organizationCode} onChange={(event) => setOrganizationCode(event.target.value)} required />
+          <label htmlFor="supabase-app-provider-field-7" className={labelClass}>Tên của bạn</label>
+          <input id="supabase-app-provider-field-7" className={fieldClass} value={personName} onChange={(event) => setPersonName(event.target.value)} required />
+          <label htmlFor="supabase-app-provider-field-8" className={labelClass}>Email hồ sơ</label>
+          <input id="supabase-app-provider-field-8" className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
           {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
           <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
             {busy ? 'Đang khởi tạo…' : 'Khởi tạo'}

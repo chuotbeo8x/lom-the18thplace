@@ -29,8 +29,8 @@ export function NewCategoryModal({ setIsNewCategoryModalOpen, handleCreateCatego
         <form onSubmit={handleCreateCategory} className="space-y-4">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
-            <input
+            <label htmlFor="new-category-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
+            <input id="new-category-modal-field-1"
               type="text"
               required
               placeholder="VD: Hóa chất sinh học / Đồ dùng nhà bếp"
@@ -41,8 +41,8 @@ export function NewCategoryModal({ setIsNewCategoryModalOpen, handleCreateCatego
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.description}</label>
-            <input
+            <label htmlFor="new-category-modal-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.description}</label>
+            <input id="new-category-modal-field-2"
               type="text"
               placeholder="Ghi chú thêm về phạm vi nhóm vật tư..."
               value={newCatData.description}

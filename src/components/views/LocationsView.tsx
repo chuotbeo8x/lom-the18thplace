@@ -140,7 +140,7 @@ export const LocationsView: React.FC<{
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
-          <input
+          <input aria-label={vi.locations.searchPlaceholder}
             type="text"
             placeholder={vi.locations.searchPlaceholder}
             value={searchQuery}
@@ -152,6 +152,7 @@ export const LocationsView: React.FC<{
         <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
           <span className="text-xs font-medium text-slate-500">{vi.locations.status}:</span>
           <select
+            aria-label="Lọc theo trạng thái"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
@@ -266,8 +267,8 @@ export const LocationsView: React.FC<{
           {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.name}</label>
-              <input
+              <label htmlFor="locations-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.name}</label>
+              <input id="locations-view-field-1"
                 type="text"
                 required
                 value={formData.name}
@@ -277,8 +278,8 @@ export const LocationsView: React.FC<{
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.code}</label>
-              <input
+              <label htmlFor="locations-view-field-2" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.code}</label>
+              <input id="locations-view-field-2"
                 type="text"
                 required
                 value={formData.code}
@@ -291,8 +292,8 @@ export const LocationsView: React.FC<{
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.type}</label>
-              <select
+              <label htmlFor="locations-view-field-3" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.type}</label>
+              <select id="locations-view-field-3"
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                 className={fieldClass}
@@ -305,8 +306,8 @@ export const LocationsView: React.FC<{
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.status}</label>
-              <select
+              <label htmlFor="locations-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.status}</label>
+              <select id="locations-view-field-4"
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as Location['status'] })}
                 className={fieldClass}
@@ -319,8 +320,8 @@ export const LocationsView: React.FC<{
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.address}</label>
-            <input
+            <label htmlFor="locations-view-field-5" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.address}</label>
+            <input id="locations-view-field-5"
               type="text"
               value={formData.address}
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
@@ -330,8 +331,8 @@ export const LocationsView: React.FC<{
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.description}</label>
-            <textarea
+            <label htmlFor="locations-view-field-6" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.description}</label>
+            <textarea id="locations-view-field-6"
               rows={2}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -342,8 +343,8 @@ export const LocationsView: React.FC<{
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.timezone}</label>
-              <input
+              <label htmlFor="locations-view-field-7" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.timezone}</label>
+              <input id="locations-view-field-7"
                 type="text"
                 value={formData.timezone}
                 onChange={(e) => setFormData({ ...formData, timezone: e.target.value })}
@@ -351,8 +352,8 @@ export const LocationsView: React.FC<{
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.checkInTime}</label>
-              <input
+              <label htmlFor="locations-view-field-8" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.checkInTime}</label>
+              <input id="locations-view-field-8"
                 type="time"
                 value={formData.defaultCheckInTime}
                 onChange={(e) => setFormData({ ...formData, defaultCheckInTime: e.target.value })}
@@ -360,8 +361,8 @@ export const LocationsView: React.FC<{
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.checkOutTime}</label>
-              <input
+              <label htmlFor="locations-view-field-9" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.checkOutTime}</label>
+              <input id="locations-view-field-9"
                 type="time"
                 value={formData.defaultCheckOutTime}
                 onChange={(e) => setFormData({ ...formData, defaultCheckOutTime: e.target.value })}
@@ -371,8 +372,8 @@ export const LocationsView: React.FC<{
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.coverImage}</label>
-            <input
+            <label htmlFor="locations-view-field-10" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.coverImage}</label>
+            <input id="locations-view-field-10"
               type="text"
               value={formData.coverImage}
               onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}

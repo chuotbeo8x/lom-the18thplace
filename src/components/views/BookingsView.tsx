@@ -3,12 +3,13 @@ import { hasCapabilityWithLocation, hasCapability } from '../../services/permiss
 import {
   dateTimeLocalToISOString,
   formatOperationalDate,
-  toDateTimeLocalValue,
 } from '../../services/operationalPresentation';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { matchesRecordCode, shortCode } from '../../services/displayCodes';
+import { defaultStayWindow } from '../../services/bookingDefaults';
 import { HistoryFooter } from '../common/HistoryFooter';
 import { vi, formatCurrency } from '../../locales/vi';
 import {
@@ -56,14 +57,13 @@ export const BookingsView: React.FC = () => {
     customerPhone: '',
     customerIdent: '',
     guestCount: 2,
-    startDateTime: toDateTimeLocalValue(new Date()),
-    endDateTime: toDateTimeLocalValue(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)),
+    ...defaultStayWindow(locations.find((location) => location.id === (currentLocationId || locations[0]?.id))),
     type: 'overnight' as BookingType,
     source: 'Truc tiep',
     bookingStatus: 'pending' as BookingStatus,
     paymentStatus: 'unpaid' as PaymentStatus,
-    baseAmount: 500,
-    cleaningFee: 50,
+    baseAmount: 0,
+    cleaningFee: 0,
     notes: '',
     specialRequests: '',
   });
@@ -75,7 +75,7 @@ export const BookingsView: React.FC = () => {
   const filteredBookings = scopeBookings.filter((bk) => {
     const matchesSearch =
       bk.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      bk.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      matchesRecordCode(bk.id, searchQuery) ||
       (canReadBookingSensitive && bk.customer.email.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesStatus = filterStatus === 'all' || bk.bookingStatus === filterStatus;
     const matchesPayment = !canReadBookingSensitive || filterPayment === 'all' || bk.paymentStatus === filterPayment;
@@ -88,9 +88,7 @@ export const BookingsView: React.FC = () => {
   const handleOpenCreateModal = () => {
     setConflictError(null);
     const locId = currentLocationId || (locations[0]?.id || '');
-    const locationTimeZone = locations.find((location) => location.id === locId)?.timezone;
     const defaultSpace = spaces.find((s) => s.locationId === locId);
-    const now = new Date();
     setFormData({
       locationId: locId,
       spaceIds: defaultSpace ? [defaultSpace.id] : [],
@@ -99,14 +97,13 @@ export const BookingsView: React.FC = () => {
       customerPhone: '',
       customerIdent: '',
       guestCount: 2,
-      startDateTime: toDateTimeLocalValue(now, locationTimeZone),
-      endDateTime: toDateTimeLocalValue(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000), locationTimeZone),
+      ...defaultStayWindow(locations.find((location) => location.id === locId)),
       type: 'overnight',
       source: 'Truc tiep',
       bookingStatus: 'pending',
       paymentStatus: 'unpaid',
-      baseAmount: 500,
-      cleaningFee: 50,
+      baseAmount: 0,
+      cleaningFee: 0,
       notes: '',
       specialRequests: '',
     });
@@ -156,7 +153,7 @@ export const BookingsView: React.FC = () => {
         baseAmount: Number(formData.baseAmount),
         cleaningFee: Number(formData.cleaningFee),
         totalAmount,
-        currency: 'USD',
+        currency: 'VND',
       },
       notes: formData.notes,
       specialRequests: formData.specialRequests,
@@ -210,7 +207,7 @@ export const BookingsView: React.FC = () => {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" />
-            <input
+            <input aria-label={vi.bookings.searchPlaceholder}
               type="text"
               placeholder={vi.bookings.searchPlaceholder}
               value={searchQuery}
@@ -221,6 +218,7 @@ export const BookingsView: React.FC = () => {
 
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
             <select
+              aria-label="Lọc theo trạng thái"
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
               className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
@@ -235,6 +233,7 @@ export const BookingsView: React.FC = () => {
 
             {canReadBookingSensitive && (
               <select
+                aria-label="Lọc theo thanh toán"
                 value={filterPayment}
                 onChange={(e) => setFilterPayment(e.target.value)}
                 className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500"
@@ -279,7 +278,7 @@ export const BookingsView: React.FC = () => {
 
                   return (
                     <tr key={bk.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900">{bk.id}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-slate-900" title={bk.id}>#{shortCode(bk.id)}</td>
                       <td className="py-3 px-4 max-w-56">
                         <div className="font-semibold text-slate-900 break-words">{bk.customer.name}</div>
                         <div className="text-[11px] text-slate-400 break-words">
@@ -390,8 +389,8 @@ export const BookingsView: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.selectLocation}</label>
-              <select
+              <label htmlFor="bookings-view-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.selectLocation}</label>
+              <select id="bookings-view-field-1"
                 required
                 value={formData.locationId}
                 onChange={(e) =>
@@ -412,8 +411,8 @@ export const BookingsView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.bookingType}</label>
-              <select
+              <label htmlFor="bookings-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.bookingType}</label>
+              <select id="bookings-view-field-2"
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
                 className={fieldClass}
@@ -457,8 +456,8 @@ export const BookingsView: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.startDate}</label>
-              <input
+              <label htmlFor="bookings-view-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.startDate}</label>
+              <input id="bookings-view-field-3"
                 type="datetime-local"
                 required
                 value={formData.startDateTime}
@@ -467,8 +466,8 @@ export const BookingsView: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.endDate}</label>
-              <input
+              <label htmlFor="bookings-view-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.endDate}</label>
+              <input id="bookings-view-field-4"
                 type="datetime-local"
                 required
                 value={formData.endDateTime}
@@ -481,8 +480,8 @@ export const BookingsView: React.FC = () => {
           {/* Customer / Guest Info */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.customerName}</label>
-              <input
+              <label htmlFor="bookings-view-field-5" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.customerName}</label>
+              <input id="bookings-view-field-5"
                 type="text"
                 required
                 value={formData.customerName}
@@ -492,8 +491,8 @@ export const BookingsView: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.email}</label>
-              <input
+              <label htmlFor="bookings-view-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.email}</label>
+              <input id="bookings-view-field-6"
                 type="email"
                 value={formData.customerEmail}
                 onChange={(e) => setFormData({ ...formData, customerEmail: e.target.value })}
@@ -502,8 +501,8 @@ export const BookingsView: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.phone}</label>
-              <input
+              <label htmlFor="bookings-view-field-7" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.phone}</label>
+              <input id="bookings-view-field-7"
                 type="tel"
                 value={formData.customerPhone}
                 onChange={(e) => setFormData({ ...formData, customerPhone: e.target.value })}
@@ -515,8 +514,8 @@ export const BookingsView: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.guestsCount}</label>
-              <input
+              <label htmlFor="bookings-view-field-8" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.guestsCount}</label>
+              <input id="bookings-view-field-8"
                 type="number"
                 min={1}
                 value={formData.guestCount}
@@ -525,8 +524,8 @@ export const BookingsView: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.nightlyRate}</label>
-              <input
+              <label htmlFor="bookings-view-field-9" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.nightlyRate}</label>
+              <input id="bookings-view-field-9"
                 type="number"
                 value={formData.baseAmount}
                 onChange={(e) => setFormData({ ...formData, baseAmount: Number(e.target.value) })}
@@ -534,8 +533,8 @@ export const BookingsView: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Phí vệ sinh ($)</label>
-              <input
+              <label htmlFor="bookings-view-field-10" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.cleaningFee}</label>
+              <input id="bookings-view-field-10"
                 type="number"
                 value={formData.cleaningFee}
                 onChange={(e) => setFormData({ ...formData, cleaningFee: Number(e.target.value) })}

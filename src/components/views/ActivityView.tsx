@@ -41,7 +41,7 @@ export const ActivityView: React.FC = () => {
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
-          <input
+          <input aria-label={vi.activity.searchPlaceholder}
             type="text"
             placeholder={vi.activity.searchPlaceholder}
             value={searchQuery}

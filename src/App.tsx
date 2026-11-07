@@ -85,6 +85,11 @@ function NoLocationAccess() {
   );
 }
 
+const GLOBAL_TO_LOCATION_VIEW: Partial<Record<AppViewId, AppViewId>> = {
+  today: 'loc_overview', locations: 'loc_overview', spaces: 'loc_spaces', bookings: 'loc_bookings', tasks: 'loc_tasks',
+  maintenance: 'loc_maintenance', assets: 'loc_assets', inventory: 'loc_inventory', people: 'loc_people', activity: 'loc_activity',
+};
+
 export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } = {}) {
   const [currentTab, setCurrentTab] = useState<AppViewId>(initialTab);
   const { setCurrentLocationId, currentLocationId, currentUser, organization, locations } = useApp();
@@ -126,6 +131,18 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
       setCurrentTab(effectiveTab);
     }
   }, [authorizedLocationId, currentLocationId, currentTab, effectiveTab, setCurrentLocationId]);
+
+  // Staff assigned to exactly one Location start in that Location's workspace (where
+  // its rooms board lives) instead of the all-Locations scope. Done once per account,
+  // so choosing "all Locations" afterwards is respected.
+  const autoSelectedForRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (locations.length !== 1 || autoSelectedForRef.current === currentUser.id) return;
+    autoSelectedForRef.current = currentUser.id;
+    if (currentLocationId) return;
+    setCurrentLocationId(locations[0].id);
+    setCurrentTab((tab) => GLOBAL_TO_LOCATION_VIEW[tab] ?? tab);
+  }, [locations, currentUser.id, currentLocationId, setCurrentLocationId]);
 
   // Keep the provider mounted so membership/location additions can revalidate,
   // but never render an operational empty-state as if a restricted user still had

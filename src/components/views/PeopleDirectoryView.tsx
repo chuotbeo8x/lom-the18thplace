@@ -44,6 +44,7 @@ export const PeopleDirectoryView: React.FC = () => {
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
           <input
+            aria-label={vi.people.searchPlaceholder}
             type="text"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}

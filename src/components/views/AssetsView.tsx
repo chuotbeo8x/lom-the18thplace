@@ -158,7 +158,7 @@ export const AssetsView: React.FC = () => {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80">
             <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
-            <input
+            <input aria-label={vi.assets.searchPlaceholder}
               type="text"
               placeholder={vi.assets.searchPlaceholder}
               value={searchQuery}
@@ -168,6 +168,7 @@ export const AssetsView: React.FC = () => {
           </div>
 
           <select
+            aria-label="Lọc theo tình trạng"
             value={filterCondition}
             onChange={(e) => setFilterCondition(e.target.value)}
             className="min-h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:w-auto sm:text-xs"
@@ -247,8 +248,8 @@ export const AssetsView: React.FC = () => {
           {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.location}</label>
-              <select
+              <label htmlFor="assets-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.location}</label>
+              <select id="assets-view-field-1"
                 required
                 disabled={Boolean(editingAsset || currentLocationId)}
                 value={formData.locationId}
@@ -262,8 +263,8 @@ export const AssetsView: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.space}</label>
-              <select
+              <label htmlFor="assets-view-field-2" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.space}</label>
+              <select id="assets-view-field-2"
                 value={formData.spaceId}
                 onChange={(e) => setFormData({ ...formData, spaceId: e.target.value })}
                 className={fieldClass}
@@ -278,8 +279,8 @@ export const AssetsView: React.FC = () => {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.name}</label>
-              <input
+              <label htmlFor="assets-view-field-3" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.name}</label>
+              <input id="assets-view-field-3"
                 type="text"
                 required
                 value={formData.name}
@@ -290,8 +291,8 @@ export const AssetsView: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.code}</label>
-              <input
+              <label htmlFor="assets-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.code}</label>
+              <input id="assets-view-field-4"
                 type="text"
                 required
                 value={formData.code}
@@ -303,8 +304,8 @@ export const AssetsView: React.FC = () => {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.category}</label>
-              <input
+              <label htmlFor="assets-view-field-5" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.category}</label>
+              <input id="assets-view-field-5"
                 type="text"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
@@ -314,8 +315,8 @@ export const AssetsView: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.condition}</label>
-              <select
+              <label htmlFor="assets-view-field-6" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.condition}</label>
+              <select id="assets-view-field-6"
                 value={formData.condition}
                 onChange={(e) => setFormData({ ...formData, condition: e.target.value as AssetCondition })}
                 className={fieldClass}
@@ -331,8 +332,8 @@ export const AssetsView: React.FC = () => {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.price}</label>
-              <input
+              <label htmlFor="assets-view-field-7" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.price}</label>
+              <input id="assets-view-field-7"
                 type="number"
                 value={formData.purchasePrice}
                 onChange={(e) => setFormData({ ...formData, purchasePrice: Number(e.target.value) })}
@@ -341,8 +342,8 @@ export const AssetsView: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Nhà cung cấp</label>
-              <input
+              <label htmlFor="assets-view-field-8" className="mb-1 block text-xs font-semibold text-slate-700">Nhà cung cấp</label>
+              <input id="assets-view-field-8"
                 type="text"
                 value={formData.supplier}
                 onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}

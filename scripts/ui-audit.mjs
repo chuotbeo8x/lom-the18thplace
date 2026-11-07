@@ -56,6 +56,7 @@ async function inspect(page, viewportName) {
     for (const el of document.querySelectorAll(selector)) {
       const r = el.getBoundingClientRect(); const style = getComputedStyle(el);
       if (!r.width || !r.height || style.visibility === 'hidden' || style.display === 'none') continue;
+      if (r.width <= 1 && r.height <= 1) continue; // visually hidden (sr-only) until focused, e.g. the skip link
       total++;
       if (r.width < 44 || r.height < 44) under44++;
       if (r.width < 24 || r.height < 24) {

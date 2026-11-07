@@ -60,10 +60,10 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
 
           {/* Select Item */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="stock-movement-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">
               {vi.inventory.fields.name} <span className="text-rose-500">*</span>
             </label>
-            <select
+            <select id="stock-movement-modal-field-1"
               value={movementForm.inventoryItemId}
               onChange={(e) => {
                 const id = e.target.value;
@@ -83,10 +83,10 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
 
           {/* Select Movement Type */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="stock-movement-modal-field-2" className="block text-xs font-semibold text-slate-700 mb-1">
               {vi.common.type} <span className="text-rose-500">*</span>
             </label>
-            <select
+            <select id="stock-movement-modal-field-2"
               value={movementForm.type}
               onChange={(e) =>
                 setMovementForm((prev) => ({ ...prev, type: e.target.value as StockMovementType }))
@@ -107,10 +107,10 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
             movementForm.type === 'damaged' ||
             movementForm.type === 'lost') && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="stock-movement-modal-field-3" className="block text-xs font-semibold text-slate-700 mb-1">
                 {vi.inventory.fields.sourceLocation} <span className="text-rose-500">*</span>
               </label>
-              <select
+              <select id="stock-movement-modal-field-3"
                 value={movementForm.fromStockLocationId}
                 onChange={(e) => setMovementForm((prev) => ({ ...prev, fromStockLocationId: e.target.value }))}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -136,10 +136,10 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
             movementForm.type === 'transfer' ||
             movementForm.type === 'adjustment_in') && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="stock-movement-modal-field-4" className="block text-xs font-semibold text-slate-700 mb-1">
                 {vi.inventory.fields.destinationLocation} <span className="text-rose-500">*</span>
               </label>
-              <select
+              <select id="stock-movement-modal-field-4"
                 value={movementForm.toStockLocationId}
                 onChange={(e) => setMovementForm((prev) => ({ ...prev, toStockLocationId: e.target.value }))}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -155,10 +155,10 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
 
           {/* Quantity */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="stock-movement-modal-field-5" className="block text-xs font-semibold text-slate-700 mb-1">
               {vi.inventory.fields.quantity} ({selectedMovementItem?.baseUnit || 'đơn vị'}) <span className="text-rose-500">*</span>
             </label>
-            <input
+            <input id="stock-movement-modal-field-5"
               type="number"
               min="1"
               value={movementForm.quantity}
@@ -169,8 +169,8 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
 
           {/* Reason / Note */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.reason}</label>
-            <input
+            <label htmlFor="stock-movement-modal-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.reason}</label>
+            <input id="stock-movement-modal-field-6"
               type="text"
               placeholder="VD: Cấp phát định kỳ buồng phòng / Hóa đơn GTGT #88210..."
               value={movementForm.reason}

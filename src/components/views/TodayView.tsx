@@ -1,4 +1,4 @@
-import { canCompleteTask } from '../../services/supabaseTaskService';
+import { canCompleteTask, taskCompletionBlocker } from '../../services/supabaseTaskService';
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import {
@@ -15,6 +15,7 @@ import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
+import { maintenanceIssueTitle, shortCode } from '../../services/displayCodes';
 import { vi, formatDate, formatDateTime } from '../../locales/vi';
 import {
   Calendar,
@@ -38,6 +39,7 @@ export const TodayView: React.FC<{
   const { organization, currentUser,
     bookings,
     spaces,
+    assets,
     tasks,
     maintenanceIssues,
     updateBookingStatus,
@@ -364,7 +366,7 @@ export const TodayView: React.FC<{
             </button>
           </div>
 
-          <div className="grid max-h-[380px] grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+          <div tabIndex={0} role="region" aria-label="Danh sách phòng" className="grid max-h-[380px] rounded-lg focus-visible:outline-2 focus-visible:outline-indigo-500 grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
             {scopeSpaces.map((space) => {
               const loc = locations.find((l) => l.id === space.locationId);
               return (
@@ -491,7 +493,7 @@ export const TodayView: React.FC<{
                   className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 hover:border-slate-300"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <span className="min-w-0 break-all text-xs font-semibold text-slate-900">{iss.id}</span>
+                    <span className="min-w-0 break-words text-xs font-semibold text-slate-900">{maintenanceIssueTitle(iss, spaces, assets)} <span className="font-mono font-normal text-slate-500" title={iss.id}>#{shortCode(iss.id)}</span></span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge status={iss.severity} size="sm" />
                       <Badge status={iss.status} size="sm" />
@@ -518,8 +520,8 @@ export const TodayView: React.FC<{
         >
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.tasks.completionNote}</label>
-              <textarea
+              <label htmlFor="today-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.tasks.completionNote}</label>
+              <textarea id="today-view-field-1"
                 rows={3}
                 value={taskCompletionNote}
                 onChange={(e) => setTaskCompletionNote(e.target.value)}
@@ -527,6 +529,10 @@ export const TodayView: React.FC<{
                 className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
               />
             </div>
+            {taskCompletionBlocker(selectedTaskForDetail, bookings) && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{taskCompletionBlocker(selectedTaskForDetail, bookings)}</p>
+            )}
+            {mutationError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{mutationError}</p>}
             <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end">
               <button
                 onClick={() => setSelectedTaskForDetail(null)}

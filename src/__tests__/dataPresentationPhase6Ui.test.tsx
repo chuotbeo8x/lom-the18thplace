@@ -1,3 +1,4 @@
+import { shortCode } from '../services/displayCodes';
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -85,7 +86,7 @@ describe('Phase 6 selected-entity convergence', () => {
     await act(async () => {
       tree.update(<AppContext.Provider value={context([booking('Guest Canonical', 'canonical refreshed')])}><CalendarView /></AppContext.Provider>);
     });
-    expect(textOf(tree.root)).toContain('Đặt phòng #booking-a: Guest Canonical');
+    expect(textOf(tree.root)).toContain(`Đặt phòng #${shortCode('booking-a')}: Guest Canonical`);
     expect(textOf(tree.root)).toContain('canonical refreshed');
     expect(textOf(tree.root)).not.toContain('old note');
 

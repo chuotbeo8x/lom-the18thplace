@@ -1,8 +1,14 @@
 import React from 'react';
-import { ArrowRight, Box, CalendarDays, CheckSquare, Layers, Package, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Box, CalendarDays, CheckSquare, Clock, Layers, Package, Sparkles, Users, Wrench } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { canAccessAppView, type AppViewId } from '../../services/permissionService';
-import { isOpenMaintenanceIssue } from '../../services/operationalPresentation';
+import {
+  formatOperationalTime,
+  isOpenMaintenanceIssue,
+  isTaskDueByOperationalDay,
+  isTaskOverdue,
+} from '../../services/operationalPresentation';
+import { Badge } from '../common/Badge';
 import { vi } from '../../locales/vi';
 
 type Destination = {
@@ -22,7 +28,10 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
     spaces,
     inventoryItems,
     people,
+    locations,
   } = useApp();
+  const now = new Date();
+  const timeZoneFor = (locationId: string) => locations.find((location) => location.id === locationId)?.timezone;
 
   const scopedTasks = currentLocationId ? tasks.filter((task) => task.locationId === currentLocationId) : tasks;
   const scopedIssues = currentLocationId
@@ -32,6 +41,17 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
   const openTasks = scopedTasks.filter((task) => task.status !== 'completed' && task.status !== 'cancelled');
   const openIssues = scopedIssues.filter(isOpenMaintenanceIssue);
   const dirtySpaces = scopedSpaces.filter((space) => space.housekeepingStatus === 'dirty');
+
+  const scopeArg = currentLocationId ?? undefined;
+  const tasksView: AppViewId = currentLocationId ? 'loc_tasks' : 'tasks';
+  const spacesView: AppViewId = currentLocationId ? 'loc_spaces' : 'spaces';
+  const canSeeTasks = canAccessAppView(currentUser, tasksView, scopeArg);
+  const canSeeSpaces = canAccessAppView(currentUser, spacesView, scopeArg);
+  const dueToday = openTasks.filter((task) => isTaskDueByOperationalDay(task, now, timeZoneFor(task.locationId)));
+  const myTasks = dueToday
+    .filter((task) => task.assignedTo === currentUser.id)
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  const unassignedToday = dueToday.filter((task) => !task.assignedTo).length;
 
   const destinationCandidates: Destination[] = currentLocationId
     ? [
@@ -43,7 +63,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
         { id: 'loc_people', label: vi.nav.people, description: `${people.length} người trong danh bạ được phép xem`, icon: Users },
       ]
     : [
-        { id: 'calendar', label: vi.nav.calendar, description: 'Lịch vận hành đã được tối thiểu hóa theo vai trò', icon: CalendarDays },
+        { id: 'calendar', label: vi.nav.calendar, description: vi.myWork.calendarHint, icon: CalendarDays },
         { id: 'tasks', label: vi.nav.tasks, description: `${openTasks.length} nhiệm vụ đang mở`, icon: CheckSquare },
         { id: 'maintenance', label: vi.nav.maintenance, description: `${openIssues.length} sự cố đang mở`, icon: Wrench },
         { id: 'assets', label: vi.nav.assets, description: 'Tài sản trong phạm vi được phân công', icon: Box },
@@ -64,8 +84,8 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
           </h1>
           <p className="mt-1 break-words text-xs text-slate-500">
             {currentLocationId && activeLocation
-              ? `Không gian vận hành được phép cho ${activeLocation.name}`
-              : 'Tổng quan các workflow được phép theo vai trò và phạm vi cơ sở hiện tại'}
+              ? vi.myWork.locationSubtitle(activeLocation.name)
+              : vi.myWork.subtitle}
           </p>
           {currentLocationId && activeLocation?.address && (
             <p className="mt-2 break-words text-xs text-slate-400">{activeLocation.address}</p>
@@ -73,6 +93,86 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
         </div>
       </div>
 
+      {(canSeeTasks || (canSeeSpaces && dirtySpaces.length > 0)) && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {canSeeTasks && (
+            <section aria-labelledby="my-work-title" className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs lg:col-span-2">
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="my-work-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                  <CheckSquare className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                  {vi.myWork.title} ({myTasks.length})
+                </h2>
+              </div>
+              {myTasks.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">{vi.myWork.empty}</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-slate-100">
+                  {myTasks.slice(0, 8).map((task) => {
+                    const space = spaces.find((candidate) => candidate.id === task.spaceId);
+                    const done = task.checklist.filter((item) => item.completed).length;
+                    const overdue = isTaskOverdue(task, now);
+                    return (
+                      <li key={task.id}>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(tasksView)}
+                          className="flex min-h-14 w-full min-w-0 items-start gap-3 py-2.5 text-left hover:bg-slate-50"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block break-words text-sm font-semibold text-slate-900">{task.title}</span>
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                              {space && <span>{space.name}</span>}
+                              <span className={`inline-flex items-center gap-1 ${overdue ? 'font-semibold text-rose-700' : ''}`}>
+                                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                {overdue ? vi.myWork.overdue : vi.myWork.due(formatOperationalTime(task.dueAt, timeZoneFor(task.locationId)))}
+                              </span>
+                              {task.checklist.length > 0 && <span>{vi.myWork.checklist(done, task.checklist.length)}</span>}
+                            </span>
+                          </span>
+                          <Badge status={task.priority} size="sm" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <span className="text-xs text-slate-600">{unassignedToday > 0 ? vi.myWork.unassigned(unassignedToday) : ''}</span>
+                <button type="button" onClick={() => onNavigate(tasksView)} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">
+                  {vi.myWork.viewAll}
+                </button>
+              </div>
+            </section>
+          )}
+          {canSeeSpaces && (
+            <section aria-labelledby="rooms-title" className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <h2 id="rooms-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                <Sparkles className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                {vi.myWork.roomsTitle} ({dirtySpaces.length})
+              </h2>
+              {dirtySpaces.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">{vi.myWork.roomsEmpty}</p>
+              ) : (
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {dirtySpaces.slice(0, 12).map((space) => (
+                    <li key={space.id} className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm font-medium text-amber-900">
+                      <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                      {space.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button type="button" onClick={() => onNavigate(spacesView)} className="mt-3 min-h-10 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">
+                {vi.myWork.viewRooms}
+              </button>
+            </section>
+          )}
+        </div>
+      )}
+
+      {destinations.length > 0 && (
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-600">{vi.myWork.shortcuts}</h2>
+      )}
       {destinations.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {destinations.map((destination) => {
@@ -102,7 +202,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
         </div>
       ) : (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          Không có workflow vận hành bổ sung trong phạm vi quyền hiện tại.
+          {vi.myWork.noShortcuts}
         </div>
       )}
     </div>
