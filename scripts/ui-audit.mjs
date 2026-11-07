@@ -1,7 +1,9 @@
 // UI/UX audit runner: screenshots + axe-core (WCAG 2.2 AA) + touch-target checks for
 // every role × screen × viewport of the audit harness (audit/), with a frozen clock.
 //
-// Usage: node scripts/ui-audit.mjs [outputDir]   (default: ui-audit-output/)
+// Usage: node scripts/ui-audit.mjs [outputDir] [--check]   (default: ui-audit-output/)
+// --check (used by CI) exits non-zero on any axe violation, runtime error, horizontal
+// overflow or touch target under 24px on phone/tablet.
 // Needs Playwright with Chromium available (e.g. `npx playwright install chromium`).
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +14,9 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
-const out = resolve(process.argv[2] ?? 'ui-audit-output');
+const args = process.argv.slice(2);
+const check = args.includes('--check');
+const out = resolve(args.find((arg) => !arg.startsWith('--')) ?? 'ui-audit-output');
 const PORT = 4317;
 const BASE = `http://127.0.0.1:${PORT}/audit/index.html`;
 const FIXED_NOW = new Date('2026-11-06T09:30:00+07:00');
@@ -114,6 +118,26 @@ async function main() {
   writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
   writeFileSync(join(out, 'summary.md'), summarize(results));
   process.stdout.write(`\n${results.length} screens → ${out}\n`);
+  if (check) {
+    const problems = gateProblems(results);
+    if (problems.length) {
+      console.error(`UI audit failed (${problems.length}):\n${problems.slice(0, 50).join('\n')}`);
+      process.exitCode = 1;
+    } else console.log('UI audit passed: no axe violations, runtime errors, overflow or undersized touch targets.');
+  }
+}
+
+/** What fails the CI gate; summary.md has the detail. */
+export function gateProblems(results) {
+  const problems = [];
+  for (const r of results) {
+    const where = `${r.viewport}/${r.key}`;
+    for (const v of r.axe) problems.push(`${where}: axe ${v.id} (${v.nodes}) ${v.samples[0]?.target ?? ''}`);
+    for (const e of r.errors) problems.push(`${where}: runtime error ${e}`);
+    if (r.overflowX) problems.push(`${where}: horizontal overflow`);
+    if (r.viewport !== 'desktop' && r.targets?.under24) problems.push(`${where}: ${r.targets.under24} touch target(s) under 24px`);
+  }
+  return problems;
 }
 
 function summarize(results) {

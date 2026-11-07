@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "ui:audit": "node scripts/ui-audit.mjs --check",
+    "ui:walkthrough": "node scripts/ui-walkthrough.mjs --check"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.115.0",
@@ -30,6 +32,7 @@
     "autoprefixer": "^10.4.21",
     "axe-core": "4.10.3",
     "esbuild": "^0.25.0",
+    "playwright": "1.63.0",
     "react-test-renderer": "19",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",

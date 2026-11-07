@@ -1,6 +1,7 @@
 // Role task walkthroughs on the audit harness: performs each step like a user and saves
 // a viewport screenshot per step (not full page), plus step notes, for heuristic review.
-// Usage: node scripts/ui-walkthrough.mjs [outputDir]   (default: ui-audit-output/walkthroughs)
+// Usage: node scripts/ui-walkthrough.mjs [outputDir] [--check]   (default: ui-audit-output/walkthroughs)
+// --check (used by CI) exits non-zero if a step fails or a native browser dialog appears.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -8,7 +9,9 @@ import { join, resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const out = resolve(process.argv[2] ?? 'ui-audit-output/walkthroughs');
+const args = process.argv.slice(2);
+const check = args.includes('--check');
+const out = resolve(args.find((arg) => !arg.startsWith('--')) ?? 'ui-audit-output/walkthroughs');
 const PORT = 4318;
 const BASE = `http://127.0.0.1:${PORT}/audit/index.html`;
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -106,5 +109,10 @@ async function main() {
   } finally { await browser.close(); server.kill(); }
   writeFileSync(join(out, 'notes.txt'), notes.join('\n') + '\n');
   console.log(notes.join('\n'));
+  const problems = notes.filter((note) => note.includes(': FAILED') || note.includes(' native dialogs: '));
+  if (check && problems.length) {
+    console.error(`Walkthrough failed (${problems.length}):\n${problems.join('\n')}`);
+    process.exitCode = 1;
+  }
 }
 main().catch((e) => { console.error(e); process.exit(1); });
