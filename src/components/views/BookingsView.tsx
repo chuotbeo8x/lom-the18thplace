@@ -305,6 +305,7 @@ export const BookingsView: React.FC = () => {
                   <div className="min-w-0">
                     <div className="break-words text-sm font-semibold text-slate-900">{bk.customer.name}</div>
                     <div className="break-words text-xs text-slate-600">{spaceNames} · {bk.guestCount} {vi.today.guests}</div>
+                    {!currentLocationId && loc && <div className="break-words text-xs text-slate-500">{loc.name}</div>}
                   </div>
                   <Badge status={bk.bookingStatus} />
                 </div>
