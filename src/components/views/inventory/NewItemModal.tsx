@@ -25,7 +25,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
             <input id="new-item-modal-field-1"
               type="text"
               required
-              placeholder="VD: Dầu gội thảo mộc 30ml / Nước lau sàn"
+              placeholder={vi.screens.newItemModal.vdDauGoiThaoMoc}
               value={newItemData.name}
               onChange={(e) => setNewItemData((prev) => ({ ...prev, name: e.target.value }))}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -67,7 +67,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
               <input id="new-item-modal-field-4"
                 type="text"
                 required
-                placeholder="chai, cuộn, lít, cái..."
+                placeholder={vi.screens.newItemModal.chaiCuonLitCai}
                 value={newItemData.baseUnit}
                 onChange={(e) => setNewItemData((prev) => ({ ...prev, baseUnit: e.target.value }))}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -90,7 +90,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
             <label htmlFor="new-item-modal-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.description}</label>
             <textarea id="new-item-modal-field-6"
               rows={2}
-              placeholder="Quy cách đóng gói, thương hiệu, hướng dẫn bảo quản..."
+              placeholder={vi.screens.newItemModal.quyCachDongGoiThuong}
               value={newItemData.description}
               onChange={(e) => setNewItemData((prev) => ({ ...prev, description: e.target.value }))}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"

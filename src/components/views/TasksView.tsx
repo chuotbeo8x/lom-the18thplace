@@ -61,7 +61,7 @@ export const TasksView: React.FC = () => {
     priority: 'normal' as TaskPriority,
     assignedTo: '',
     dueAt: toDateTimeLocalValue(new Date(Date.now() + 24 * 60 * 60 * 1000)),
-    checklistStr: 'Kiểm tra độ sạch, Thay ga gối, Bổ sung đồ dùng cá nhân',
+    checklistStr: vi.screens.tasks.kiemTraDoSachThay,
   });
 
   const scopeTasks = currentLocationId
@@ -103,8 +103,8 @@ export const TasksView: React.FC = () => {
       assignedTo: manager ? (firstAssignable?.id || '') : currentUser.id,
       dueAt: toDateTimeLocalValue(new Date(Date.now() + 24 * 60 * 60 * 1000), locationTimeZone),
       checklistStr: manager
-        ? 'Kiểm tra độ sạch, Thay ga gối, Bổ sung đồ dùng cá nhân'
-        : 'Xác nhận yêu cầu của khách, Hoàn tất hỗ trợ',
+        ? vi.screens.tasks.kiemTraDoSachThay
+        : vi.screens.tasks.xacNhanYeuCauCua,
     });
     setIsModalOpen(true);
   };
@@ -147,10 +147,10 @@ export const TasksView: React.FC = () => {
   });
 
   const statusColumns: { id: TaskStatus; label: string }[] = [
-    { id: 'todo', label: 'Cần làm' },
-    { id: 'in_progress', label: 'Đang thực hiện' },
-    { id: 'blocked', label: 'Bị tạm dừng' },
-    { id: 'completed', label: 'Đã hoàn thành' },
+    { id: 'todo', label: vi.statuses.todo },
+    { id: 'in_progress', label: vi.statuses.in_progress },
+    { id: 'blocked', label: vi.screens.tasks.biTamDung },
+    { id: 'completed', label: vi.screens.tasks.daHoanThanh },
   ];
 
   const fieldClass = 'min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500';
@@ -159,19 +159,19 @@ export const TasksView: React.FC = () => {
     const assignee = people.find((person) => person.id === task.assignedTo);
     const generatedBookingWork = task.systemKey === 'booking_pre_arrival' || task.systemKey === 'booking_post_checkout';
     if (!generatedBookingWork || ['completed', 'cancelled'].includes(task.status) || !canAssignTaskAtLocation(currentUser, task.locationId)) {
-      return <span className="min-w-0 break-words">{assignee?.name || 'Chưa gán'}</span>;
+      return <span className="min-w-0 break-words">{assignee?.name || vi.screens.tasks.chuaGan}</span>;
     }
     const candidates = people.filter((person) => person.status === 'active' && canWorkOnTask(person, { ...task, assignedTo: person.id }));
     return (
-      <select aria-label={`Phân công: ${task.title}`} value={task.assignedTo || ''} disabled={mutationPending}
+      <select aria-label={vi.screens.tasks.phanCong(task.title)} value={task.assignedTo || ''} disabled={mutationPending}
         className="min-h-11 w-full min-w-0 max-w-48 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700"
         onChange={(event) => runMutation(async () => {
           const current = tasks.find((candidate) => candidate.id === task.id);
           if (!current || ['completed', 'cancelled'].includes(current.status) || !canAssignTaskAtLocation(currentUser, current.locationId)) {
-            throw new Error('Công việc không còn khả dụng để phân công.');
+            throw new Error(vi.screens.tasks.congViecKhongConKha);
           }
           const assignedTo = event.target.value || undefined;
-          if (assignedTo && !candidates.some((person) => person.id === assignedTo)) throw new Error('Người phụ trách không còn khả dụng.');
+          if (assignedTo && !candidates.some((person) => person.id === assignedTo)) throw new Error(vi.screens.tasks.nguoiPhuTrachKhongCon);
           await updateTask({ ...current, assignedTo });
         })}>
         <option value="">{vi.filters.unassigned}</option>
@@ -192,8 +192,7 @@ export const TasksView: React.FC = () => {
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.tasks.title}</h1>
             <p className="text-xs text-slate-500 mt-0.5 break-words">
-              {vi.tasks.subtitle} ({filteredTasks.length} nhiệm vụ)
-            </p>
+              {vi.tasks.subtitle} ({filteredTasks.length}{vi.screens.tasks.nhiemVu}</p>
           </div>
         </div>
         <div className="flex w-full flex-col gap-2 min-[430px]:flex-row lg:w-auto">
@@ -221,14 +220,14 @@ export const TasksView: React.FC = () => {
             <input aria-label={vi.tasks.searchPlaceholder} type="text" placeholder={vi.tasks.searchPlaceholder} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
-            <select aria-label="Lọc theo mức ưu tiên" value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500">
+            <select aria-label={vi.screens.tasks.locTheoMucUuTien} value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500">
               <option value="all">{vi.filters.allPriorities}</option>
               <option value="urgent">{vi.statuses.urgent}</option>
               <option value="high">{vi.statuses.high}</option>
               <option value="normal">{vi.statuses.normal}</option>
               <option value="low">{vi.statuses.low}</option>
             </select>
-            <select aria-label="Lọc theo người phụ trách" value={filterAssignee} onChange={(e) => setFilterAssignee(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500">
+            <select aria-label={vi.screens.tasks.locTheoNguoiPhuTrach} value={filterAssignee} onChange={(e) => setFilterAssignee(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500">
               <option value="all">{vi.filters.allAssignees}</option>
               {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
@@ -275,7 +274,7 @@ export const TasksView: React.FC = () => {
                           {task.status !== 'completed' && canWork ? (
                             <button type="button" disabled={mutationPending || !canCompleteTask(task, bookings)} title={taskCompletionBlocker(task, bookings) ?? undefined} onClick={() => setCompletingTask(task)} className="min-h-10 shrink-0 rounded-md px-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:text-slate-400">{vi.tasks.complete}</button>
                           ) : task.status === 'completed' ? (
-                            <span className="text-emerald-700 font-bold flex items-center gap-0.5"><CheckCircle2 className="w-3 h-3" /> Hoàn thành</span>
+                            <span className="text-emerald-700 font-bold flex items-center gap-0.5"><CheckCircle2 className="w-3 h-3" />{vi.screens.tasks.hoanThanh}</span>
                           ) : null}
                         </div>
                       </div>
@@ -292,7 +291,7 @@ export const TasksView: React.FC = () => {
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
           <div className="overflow-x-auto overscroll-x-contain">
             <table className="min-w-[900px] w-full text-left text-xs border-collapse">
-              <thead><tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs"><th className="py-3 px-4">{vi.tasks.modal.taskTitle}</th><th className="py-3 px-4">{vi.tasks.modal.taskType}</th><th className="py-3 px-4">{vi.tasks.modal.priority}</th><th className="py-3 px-4">Trạng thái</th><th className="py-3 px-4">{vi.tasks.modal.assignee}</th><th className="py-3 px-4">{vi.tasks.modal.dueDate}</th><th className="py-3 px-4 text-right">Thao tác</th></tr></thead>
+              <thead><tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs"><th className="py-3 px-4">{vi.tasks.modal.taskTitle}</th><th className="py-3 px-4">{vi.tasks.modal.taskType}</th><th className="py-3 px-4">{vi.tasks.modal.priority}</th><th className="py-3 px-4">{vi.common.status}</th><th className="py-3 px-4">{vi.tasks.modal.assignee}</th><th className="py-3 px-4">{vi.tasks.modal.dueDate}</th><th className="py-3 px-4 text-right">{vi.common.actions}</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredTasks.map((t) => {
                   const location = locations.find((loc) => loc.id === t.locationId);
@@ -312,16 +311,16 @@ export const TasksView: React.FC = () => {
       )}
 
       {completingTask && (
-        <Modal isOpen={true} onClose={() => setCompletingTask(null)} title={`${vi.tasks.completionModalTitle}: ${completingTask.title}`} subtitle="Nhập ghi chú hoặc kết quả hoàn thành công việc">
+        <Modal isOpen={true} onClose={() => setCompletingTask(null)} title={`${vi.tasks.completionModalTitle}: ${completingTask.title}`} subtitle={vi.screens.tasks.nhapGhiChuHoacKet}>
           <div className="space-y-4">
             {mutationError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{mutationError}</p>}
-            <div><label htmlFor="tasks-view-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.completionNote}</label><textarea id="tasks-view-field-1" rows={3} value={completionNote} onChange={(e) => setCompletionNote(e.target.value)} placeholder="Ví dụ: Đã kiểm tra không gian, thay ga giường, tất cả thiết bị hoạt động tốt." className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" /></div>
+            <div><label htmlFor="tasks-view-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.completionNote}</label><textarea id="tasks-view-field-1" rows={3} value={completionNote} onChange={(e) => setCompletionNote(e.target.value)} placeholder={vi.screens.tasks.viDuDaKiemTra} className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" /></div>
             <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end"><button type="button" onClick={() => setCompletingTask(null)} className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 min-[430px]:w-auto">{vi.common.cancel}</button><button type="button" disabled={mutationPending} onClick={handleCompleteSubmit} className="min-h-11 w-full rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800 min-[430px]:w-auto">{vi.tasks.finalize}</button></div>
           </div>
         </Modal>
       )}
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={vi.tasks.createTask} subtitle={canAdministerTaskForm ? 'Giao việc cho nhân sự theo từng địa điểm và không gian' : 'Tạo công việc dịch vụ khách do bạn trực tiếp xử lý'} maxWidth="lg">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={vi.tasks.createTask} subtitle={canAdministerTaskForm ? vi.screens.tasks.giaoViecChoNhanSu : vi.screens.tasks.taoCongViecDichVu} maxWidth="lg">
         <form onSubmit={handleSubmit} className="space-y-4">
           {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -330,18 +329,18 @@ export const TasksView: React.FC = () => {
               const manager = canAssignTaskAtLocation(currentUser, locationId);
               setFormData({ ...formData, locationId, spaceId: '', type: manager ? formData.type : 'guest_service', assignedTo: manager ? '' : currentUser.id });
             }} className={fieldClass}>{locations.filter((loc) => canCreateTaskAtLocation(currentUser, loc.id)).map((loc) => <option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></div>
-            <div><label htmlFor="tasks-view-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.space}</label><select id="tasks-view-field-3" value={formData.spaceId} onChange={(e) => setFormData({ ...formData, spaceId: e.target.value })} className={fieldClass}><option value="">Công việc chung tại địa điểm</option>{availableSpaces.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}</select></div>
+            <div><label htmlFor="tasks-view-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.space}</label><select id="tasks-view-field-3" value={formData.spaceId} onChange={(e) => setFormData({ ...formData, spaceId: e.target.value })} className={fieldClass}><option value="">{vi.screens.tasks.congViecChungTaiDia}</option>{availableSpaces.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}</select></div>
           </div>
-          <div><label htmlFor="tasks-view-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.taskTitle}</label><input id="tasks-view-field-4" type="text" required value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="Ví dụ: Hỗ trợ yêu cầu của khách" className={fieldClass} /></div>
-          <div><label htmlFor="tasks-view-field-5" className="block text-xs font-semibold text-slate-700 mb-1">Mô tả công việc</label><textarea id="tasks-view-field-5" rows={2} value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Hướng dẫn chi tiết..." className="min-h-24 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" /></div>
+          <div><label htmlFor="tasks-view-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.taskTitle}</label><input id="tasks-view-field-4" type="text" required value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder={vi.screens.tasks.viDuHoTroYeu} className={fieldClass} /></div>
+          <div><label htmlFor="tasks-view-field-5" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.tasks.moTaCongViec}</label><textarea id="tasks-view-field-5" rows={2} value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder={vi.screens.tasks.huongDanChiTiet} className="min-h-24 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" /></div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div><label htmlFor="tasks-view-type" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.taskType}</label>{canAdministerTaskForm ? <select id="tasks-view-type" value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value as TaskType })} className={fieldClass}><option value="housekeeping">Vệ sinh / Dọn dẹp</option><option value="maintenance">Bảo trì</option><option value="inspection">Kiểm tra chất lượng</option><option value="guest_service">Dịch vụ khách hàng</option><option value="setup">Chuẩn bị sự kiện</option><option value="other">Khác</option></select> : <div className={`${fieldClass} bg-slate-50 text-slate-600`}>Dịch vụ khách hàng</div>}</div>
-            <div><label htmlFor="tasks-view-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.priority}</label><select id="tasks-view-field-6" value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value as TaskPriority })} className={fieldClass}><option value="low">Thấp</option><option value="normal">Bình thường</option><option value="high">Cao</option><option value="urgent">Khẩn cấp</option></select></div>
-            <div><label htmlFor="tasks-view-assignee" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.assignee}</label>{canAdministerTaskForm ? <select id="tasks-view-assignee" value={formData.assignedTo} onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })} className={fieldClass}><option value="">Chưa phân công</option>{assignablePeople.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : <div className={`${fieldClass} bg-slate-50 text-slate-600`}>{currentUser.name}</div>}</div>
+            <div><label htmlFor="tasks-view-type" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.taskType}</label>{canAdministerTaskForm ? <select id="tasks-view-type" value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value as TaskType })} className={fieldClass}><option value="housekeeping">{vi.screens.tasks.veSinhDonDep}</option><option value="maintenance">{vi.roles.maintenance}</option><option value="inspection">{vi.screens.tasks.kiemTraChatLuong}</option><option value="guest_service">{vi.taskTypes.guest_service}</option><option value="setup">{vi.screens.tasks.chuanBiSuKien}</option><option value="other">{vi.taskTypes.other}</option></select> : <div className={`${fieldClass} bg-slate-50 text-slate-600`}>{vi.taskTypes.guest_service}</div>}</div>
+            <div><label htmlFor="tasks-view-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.priority}</label><select id="tasks-view-field-6" value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value as TaskPriority })} className={fieldClass}><option value="low">{vi.statuses.low}</option><option value="normal">{vi.statuses.normal}</option><option value="high">Cao</option><option value="urgent">{vi.statuses.urgent}</option></select></div>
+            <div><label htmlFor="tasks-view-assignee" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.assignee}</label>{canAdministerTaskForm ? <select id="tasks-view-assignee" value={formData.assignedTo} onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })} className={fieldClass}><option value="">{vi.common.unassigned}</option>{assignablePeople.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : <div className={`${fieldClass} bg-slate-50 text-slate-600`}>{currentUser.name}</div>}</div>
           </div>
           <div><label htmlFor="tasks-view-field-7" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.dueDate}</label><input id="tasks-view-field-7" type="datetime-local" required value={formData.dueAt} onChange={(e) => setFormData({ ...formData, dueAt: e.target.value })} className={fieldClass} /></div>
-          <div><label htmlFor="tasks-view-field-8" className="block text-xs font-semibold text-slate-700 mb-1">Danh mục kiểm tra (Phân cách bằng dấu phẩy)</label><input id="tasks-view-field-8" type="text" value={formData.checklistStr} onChange={(e) => setFormData({ ...formData, checklistStr: e.target.value })} placeholder="Bước 1, Bước 2" className={fieldClass} /></div>
-          <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:justify-end sm:px-6"><button type="button" onClick={() => setIsModalOpen(false)} className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:w-auto">{vi.common.cancel}</button><button disabled={mutationPending} type="submit" className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 sm:w-auto">Tạo nhiệm vụ</button></div>
+          <div><label htmlFor="tasks-view-field-8" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.tasks.danhMucKiemTraPhan}</label><input id="tasks-view-field-8" type="text" value={formData.checklistStr} onChange={(e) => setFormData({ ...formData, checklistStr: e.target.value })} placeholder={vi.screens.tasks.buoc1Buoc2} className={fieldClass} /></div>
+          <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:justify-end sm:px-6"><button type="button" onClick={() => setIsModalOpen(false)} className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:w-auto">{vi.common.cancel}</button><button disabled={mutationPending} type="submit" className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 sm:w-auto">{vi.tasks.createTask}</button></div>
         </form>
       </Modal>
     </div>

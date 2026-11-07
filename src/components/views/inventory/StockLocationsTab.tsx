@@ -21,7 +21,7 @@ export function StockLocationsTab({ canManageStockLocs, setIsNewStockLocationMod
       <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
         <div>
           <h2 className="font-bold text-slate-900">{vi.inventory.tabs.stockLocations}</h2>
-          <p className="text-xs text-slate-500">Quản lý các kho tổng, quầy lễ tân, tủ buồng phòng và kho kỹ thuật</p>
+          <p className="text-xs text-slate-500">{vi.screens.stockLocationsTab.quanLyCacKhoTong}</p>
         </div>
         {canManageStockLocs && (
           <button
@@ -52,20 +52,18 @@ export function StockLocationsTab({ canManageStockLocs, setIsNewStockLocationMod
                     <h3 className="font-bold text-slate-900 text-base mt-1.5">{sl.name}</h3>
                   </div>
                   <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700">
-                    {loc?.name || 'Chưa gán'}
+                    {loc?.name || vi.screens.stockLocationsTab.chuaGan}
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-500 mt-2 line-clamp-2">{sl.description || 'Không có mô tả'}</p>
+                <p className="text-xs text-slate-500 mt-2 line-clamp-2">{sl.description || vi.screens.stockLocationsTab.khongCoMoTa}</p>
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
                 <div>
-                  <span className="font-bold font-mono text-slate-900 text-sm">{totalItemsInLoc}</span> mặt hàng có sẵn
-                </div>
+                  <span className="font-bold font-mono text-slate-900 text-sm">{totalItemsInLoc}</span>{vi.screens.stockLocationsTab.matHangCoSan}</div>
                 <div className="text-right">
-                  <span className="font-bold font-mono text-slate-900 text-sm">{quantitySummary}</span> tổng tồn theo đơn vị
-                </div>
+                  <span className="font-bold font-mono text-slate-900 text-sm">{quantitySummary}</span>{vi.screens.stockLocationsTab.tongTonTheoDonVi}</div>
               </div>
             </div>
           );

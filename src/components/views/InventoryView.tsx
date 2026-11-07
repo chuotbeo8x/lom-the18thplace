@@ -1,3 +1,4 @@
+import { vi } from '../../locales/vi';
 import { useMutation } from '../../hooks/useMutation';
 import {
   canManageInventoryCatalog,
@@ -233,7 +234,7 @@ export const InventoryView: React.FC = () => {
     if (draft.base !== canonicalValue) {
       clearMinimumStockDraft(key);
       void runMutation(async () => {
-        throw new Error('Định mức đã thay đổi trong lúc chỉnh sửa. Dữ liệu mới nhất đã được giữ lại.');
+        throw new Error(vi.screens.inventory.dinhMucDaThayDoi);
       });
       return;
     }
@@ -287,14 +288,14 @@ export const InventoryView: React.FC = () => {
 
     const targetItem = activeInventoryItems.find((i) => i.id === movementForm.inventoryItemId);
     if (!targetItem) {
-      setMovementError('Không tìm thấy vật tư đang hoạt động.');
+      setMovementError(vi.screens.inventory.khongTimThayVatTu);
       setIsSubmittingMovement(false);
       return;
     }
 
     const locId = currentLocationId || locations[0]?.id || '';
     if (!locId || !canRecordStockMovementType(currentUser, locId, movementForm.type)) {
-      setMovementError('Bạn không có quyền thực hiện loại biến động kho này.');
+      setMovementError(vi.screens.inventory.banKhongCoQuyenThuc);
       setIsSubmittingMovement(false);
       return;
     }
@@ -315,13 +316,13 @@ export const InventoryView: React.FC = () => {
     setIsSubmittingMovement(false);
 
     if (result.success) {
-      setMovementSuccess('Thực hiện giao dịch kho thành công!');
+      setMovementSuccess(vi.screens.inventory.thucHienGiaoDichKho);
       setTimeout(() => {
         setIsMovementModalOpen(false);
         setMovementSuccess(null);
       }, 1000);
     } else {
-      setMovementError(result.error || 'Thao tác thất bại.');
+      setMovementError(result.error || vi.screens.inventory.thaoTacThatBai);
     }
   });
 

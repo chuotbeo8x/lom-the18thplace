@@ -92,10 +92,10 @@ export const OperationalSpacesView: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  <Badge status={space.operationalStatus} label={`Vận hành: ${getLocalizedStatus(space.operationalStatus)}`} size="sm" />
-                  <Badge status={space.occupancyStatus} label={`Hiện trạng: ${getLocalizedStatus(space.occupancyStatus)}`} size="sm" />
+                  <Badge status={space.operationalStatus} label={vi.screens.operationalSpaces.vanHanh(getLocalizedStatus(space.operationalStatus))} size="sm" />
+                  <Badge status={space.occupancyStatus} label={vi.screens.operationalSpaces.hienTrang(getLocalizedStatus(space.occupancyStatus))} size="sm" />
                   {/* While the post-checkout cleaning task is open the room is not ready, whatever the stored flag says. */}
-                  <Badge status={housekeeping.status} label={`Vệ sinh: ${housekeeping.awaitingTurnover ? vi.spaces.awaitingTurnover : getLocalizedStatus(housekeeping.status)}`} size="sm" />
+                  <Badge status={housekeeping.status} label={vi.screens.operationalSpaces.veSinh(housekeeping.awaitingTurnover ? vi.spaces.awaitingTurnover : getLocalizedStatus(housekeeping.status))} size="sm" />
                 </div>
 
                 {pendingTurnover && (

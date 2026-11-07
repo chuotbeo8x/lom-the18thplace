@@ -55,21 +55,21 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
 
   const destinationCandidates: Destination[] = currentLocationId
     ? [
-        { id: 'loc_spaces', label: vi.nav.spaces, description: `${dirtySpaces.length} không gian cần vệ sinh`, icon: Layers },
+        { id: 'loc_spaces', label: vi.nav.spaces, description: vi.screens.operationalToday.khongGianCanVeSinh(dirtySpaces.length), icon: Layers },
         { id: 'loc_calendar', label: vi.nav.calendar, description: vi.myWork.calendarHint, icon: CalendarDays },
-        { id: 'loc_tasks', label: vi.nav.tasks, description: `${openTasks.length} nhiệm vụ đang mở`, icon: CheckSquare },
-        { id: 'loc_maintenance', label: vi.nav.maintenance, description: `${openIssues.length} sự cố đang mở`, icon: Wrench },
-        { id: 'loc_assets', label: vi.nav.assets, description: 'Tài sản trong phạm vi cơ sở', icon: Box },
-        { id: 'loc_inventory', label: vi.nav.inventory, description: `${inventoryItems.length} mặt hàng được phép xem`, icon: Package },
-        { id: 'loc_people', label: vi.nav.people, description: `${people.length} người trong danh bạ được phép xem`, icon: Users },
+        { id: 'loc_tasks', label: vi.nav.tasks, description: vi.screens.operationalToday.nhiemVuDangMo(openTasks.length), icon: CheckSquare },
+        { id: 'loc_maintenance', label: vi.nav.maintenance, description: vi.screens.operationalToday.suCoDangMo(openIssues.length), icon: Wrench },
+        { id: 'loc_assets', label: vi.nav.assets, description: vi.screens.operationalToday.taiSanTrongPhamVi, icon: Box },
+        { id: 'loc_inventory', label: vi.nav.inventory, description: vi.screens.operationalToday.matHangDuocPhepXem(inventoryItems.length), icon: Package },
+        { id: 'loc_people', label: vi.nav.people, description: vi.screens.operationalToday.nguoiTrongDanhBaDuoc(people.length), icon: Users },
       ]
     : [
         { id: 'calendar', label: vi.nav.calendar, description: vi.myWork.calendarHint, icon: CalendarDays },
-        { id: 'tasks', label: vi.nav.tasks, description: `${openTasks.length} nhiệm vụ đang mở`, icon: CheckSquare },
-        { id: 'maintenance', label: vi.nav.maintenance, description: `${openIssues.length} sự cố đang mở`, icon: Wrench },
-        { id: 'assets', label: vi.nav.assets, description: 'Tài sản trong phạm vi được phân công', icon: Box },
-        { id: 'inventory', label: vi.nav.inventory, description: `${inventoryItems.length} mặt hàng được phép xem`, icon: Package },
-        { id: 'people', label: vi.nav.people, description: `${people.length} người trong danh bạ được phép xem`, icon: Users },
+        { id: 'tasks', label: vi.nav.tasks, description: vi.screens.operationalToday.nhiemVuDangMo(openTasks.length), icon: CheckSquare },
+        { id: 'maintenance', label: vi.nav.maintenance, description: vi.screens.operationalToday.suCoDangMo(openIssues.length), icon: Wrench },
+        { id: 'assets', label: vi.nav.assets, description: vi.screens.operationalToday.taiSanTrongPhamVi2, icon: Box },
+        { id: 'inventory', label: vi.nav.inventory, description: vi.screens.operationalToday.matHangDuocPhepXem(inventoryItems.length), icon: Package },
+        { id: 'people', label: vi.nav.people, description: vi.screens.operationalToday.nguoiTrongDanhBaDuoc(people.length), icon: Users },
       ];
 
   const destinations = destinationCandidates.filter((destination) =>

@@ -34,8 +34,7 @@ export const PeopleDirectoryView: React.FC = () => {
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.people.directoryTitle}</h1>
             <p className="mt-0.5 text-xs text-slate-500">
-              {vi.people.directorySubtitle} ({scopedPeople.length} người)
-            </p>
+              {vi.people.directorySubtitle} ({scopedPeople.length}{vi.screens.peopleDirectory.nguoi}</p>
           </div>
         </div>
       </div>

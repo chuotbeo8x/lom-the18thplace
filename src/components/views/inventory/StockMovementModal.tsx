@@ -105,7 +105,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
 
                   return (
                     <option key={sl.id} value={sl.id}>
-                      {sl.name} (Hiện có: {currentQty})
+                      {sl.name}{vi.screens.stockMovementModal.hienCo}{currentQty})
                     </option>
                   );
                 })}
@@ -138,7 +138,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
           {/* Quantity */}
           <div>
             <label htmlFor="stock-movement-modal-field-5" className="block text-xs font-semibold text-slate-700 mb-1">
-              {vi.inventory.fields.quantity} ({selectedMovementItem?.baseUnit || 'đơn vị'}) <span className="text-rose-600">*</span>
+              {vi.inventory.fields.quantity} ({selectedMovementItem?.baseUnit || vi.screens.stockMovementModal.donVi}) <span className="text-rose-600">*</span>
             </label>
             <input id="stock-movement-modal-field-5"
               type="number"
@@ -154,7 +154,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
             <label htmlFor="stock-movement-modal-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.reason}</label>
             <input id="stock-movement-modal-field-6"
               type="text"
-              placeholder="VD: Cấp phát định kỳ buồng phòng / Hóa đơn GTGT #88210..."
+              placeholder={vi.screens.stockMovementModal.vdCapPhatDinhKy}
               value={movementForm.reason}
               onChange={(e) => setMovementForm((prev) => ({ ...prev, reason: e.target.value }))}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"

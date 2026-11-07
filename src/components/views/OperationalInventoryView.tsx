@@ -91,15 +91,15 @@ export const OperationalInventoryView: React.FC = () => {
     const item = activeItems.find((candidate) => candidate.id === form.inventoryItemId);
     const stockLocation = stockLocations.find((candidate) => candidate.id === form.stockLocationId);
     if (!item || !stockLocation || stockLocation.locationId !== form.locationId) {
-      setConsumptionError('Vui lòng chọn vật tư và kho nguồn hợp lệ.');
+      setConsumptionError(vi.screens.operationalInventory.vuiLongChonVatTu);
       return;
     }
     if (!canRecordStockMovementType(currentUser, form.locationId, 'consumption')) {
-      setConsumptionError('Bạn không có quyền ghi nhận sử dụng vật tư tại cơ sở này.');
+      setConsumptionError(vi.screens.operationalInventory.banKhongCoQuyenGhi);
       return;
     }
     if (!Number.isFinite(form.quantity) || form.quantity <= 0) {
-      setConsumptionError('Số lượng phải lớn hơn 0.');
+      setConsumptionError(vi.screens.operationalInventory.soLuongPhaiLonHon);
       return;
     }
 
@@ -117,7 +117,7 @@ export const OperationalInventoryView: React.FC = () => {
     });
 
     if (!result.success) {
-      setConsumptionError(result.error || 'Không thể ghi nhận sử dụng vật tư.');
+      setConsumptionError(result.error || vi.screens.operationalInventory.khongTheGhiNhanSu);
       return;
     }
     setIsConsumptionOpen(false);
@@ -135,7 +135,7 @@ export const OperationalInventoryView: React.FC = () => {
           <div className="min-w-0">
             <h1 className="break-words text-xl font-bold tracking-tight text-slate-900">{vi.inventory.operationalTitle}</h1>
             <p className="mt-1 break-words text-xs text-slate-500">
-              {vi.inventory.operationalSubtitle}{mayConsume ? '; chỉ thao tác sử dụng vật tư thông thường' : ''}
+              {vi.inventory.operationalSubtitle}{mayConsume ? vi.screens.operationalInventory.chiThaoTacSuDung : ''}
             </p>
           </div>
         </div>
@@ -173,18 +173,18 @@ export const OperationalInventoryView: React.FC = () => {
             <div className="relative w-full sm:w-80">
               <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
               <input
-                aria-label="Tìm vật tư theo tên hoặc mã..."
+                aria-label={vi.screens.operationalInventory.timVatTuTheoTen}
                 type="text"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Tìm vật tư theo tên hoặc mã..."
+                placeholder={vi.screens.operationalInventory.timVatTuTheoTen}
                 className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-3 text-base outline-hidden focus:ring-2 focus:ring-blue-500 sm:text-xs"
               />
             </div>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-            <div tabIndex={0} role="region" aria-label="Bảng tồn kho" className="overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-indigo-500">
+            <div tabIndex={0} role="region" aria-label={vi.screens.operationalInventory.bangTonKho} className="overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-indigo-500">
               <table className="w-full min-w-[720px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -206,7 +206,7 @@ export const OperationalInventoryView: React.FC = () => {
                           <div className="font-semibold text-slate-900">{item.name}</div>
                           <div className="font-mono text-xs text-slate-500">{item.code}</div>
                         </td>
-                        <td className="px-4 py-3 text-slate-600">{category?.name || 'Khác'}</td>
+                        <td className="px-4 py-3 text-slate-600">{category?.name || vi.taskTypes.other}</td>
                         <td className="px-4 py-3 text-center font-mono font-bold text-slate-900">{summary.totalQuantity} {item.baseUnit}</td>
                         <td className="px-4 py-3 text-center font-mono text-slate-600">{summary.minimumStock}</td>
                         <td className="px-4 py-3">
@@ -237,7 +237,7 @@ export const OperationalInventoryView: React.FC = () => {
 
       {activeTab === 'history' && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-          <div tabIndex={0} role="region" aria-label="Lịch sử nhập xuất" className="overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-indigo-500">
+          <div tabIndex={0} role="region" aria-label={vi.screens.operationalInventory.lichSuNhapXuat} className="overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-indigo-500">
             <table className="w-full min-w-[760px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -274,7 +274,7 @@ export const OperationalInventoryView: React.FC = () => {
       )}
 
       {isConsumptionOpen && (
-        <Modal isOpen onClose={() => setIsConsumptionOpen(false)} title={vi.inventory.actions.recordConsumption} subtitle="Ghi nhận vật tư đã dùng tại cơ sở bạn được phân công.">
+        <Modal isOpen onClose={() => setIsConsumptionOpen(false)} title={vi.inventory.actions.recordConsumption} subtitle={vi.screens.operationalInventory.ghiNhanVatTuDa}>
             <form onSubmit={submitConsumption} className="space-y-4">
               {(mutationError || consumptionError) && <p role="alert" className="text-sm text-red-600">{consumptionError || mutationError}</p>}
               <div>
@@ -305,7 +305,7 @@ export const OperationalInventoryView: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label htmlFor="operational-inventory-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.quantity} ({selectedItem?.baseUnit || 'đơn vị'})</label>
+                <label htmlFor="operational-inventory-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.quantity} ({selectedItem?.baseUnit || vi.screens.operationalInventory.donVi})</label>
                 <input id="operational-inventory-view-field-4" type="number" min={1} value={form.quantity} onChange={(event) => setForm((previous) => ({ ...previous, quantity: Number(event.target.value) }))} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-xs" />
               </div>
               <div>

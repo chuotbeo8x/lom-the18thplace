@@ -1,3 +1,5 @@
+import { screens } from './vi.screens';
+
 export const vi = {
   // App Shell & Common Layout
   app: {
@@ -664,6 +666,8 @@ export const vi = {
     retry: 'Thử lại',
     reload: 'Tải lại trang',
   },
+  /** Per-screen text moved out of components (see vi.screens.ts). */
+  screens,
 };
 
 export type TranslationKeys = typeof vi;

@@ -100,11 +100,11 @@ export const TodayView: React.FC<{
     setNotice(null);
     const result = await updateBookingStatus(booking.id, 'checked_in');
     if (!result.success) {
-      setCheckInError(result.error || 'Nhận phòng thất bại');
+      setCheckInError(result.error || vi.screens.today.nhanPhongThatBai);
     } else {
       setNotice(result.warnings && result.warnings.length > 0
-        ? { tone: 'warning', text: `Đã nhận phòng. Lưu ý: ${result.warnings.join('; ')}` }
-        : { tone: 'success', text: `Đã nhận phòng cho ${booking.customer.name}.` });
+        ? { tone: 'warning', text: vi.screens.today.daNhanPhongLuuY(result.warnings.join('; ')) }
+        : { tone: 'success', text: vi.screens.today.daNhanPhongCho(booking.customer.name) });
       setSelectedBookingForCheckIn(null);
     }
   });
@@ -113,11 +113,11 @@ export const TodayView: React.FC<{
     setNotice(null);
     const result = await updateBookingStatus(booking.id, 'checked_out');
     if (!result.success) {
-      setNotice({ tone: 'error', text: result.error || 'Trả phòng thất bại.' });
+      setNotice({ tone: 'error', text: result.error || vi.screens.today.traPhongThatBai });
     } else if (result.warnings && result.warnings.length > 0) {
-      setNotice({ tone: 'warning', text: `Đã trả phòng. Lưu ý: ${result.warnings.join('; ')}` });
+      setNotice({ tone: 'warning', text: vi.screens.today.daTraPhongLuuY(result.warnings.join('; ')) });
     } else {
-      setNotice({ tone: 'success', text: `Đã trả phòng cho ${booking.customer.name}.` });
+      setNotice({ tone: 'success', text: vi.screens.today.daTraPhongCho(booking.customer.name) });
     }
   });
 
@@ -209,15 +209,15 @@ export const TodayView: React.FC<{
         <StatCard
           title={vi.today.uncleanedSpaces}
           value={dirtySpaces.length}
-          subtitle={`Tổng số ${scopeSpaces.length} không gian`}
+          subtitle={vi.screens.today.tongSoKhongGian(scopeSpaces.length)}
           icon={AlertTriangle}
           color="rose"
           onClick={() => onNavigate(currentLocationId ? 'loc_spaces' : 'spaces')}
         />
         <StatCard
-          title="Nhiệm vụ cần làm"
+          title={vi.locationOverview.openTasksTitle}
           value={todayDueTasks.length}
-          subtitle={`${overdueTasks.length} Trễ hạn`}
+          subtitle={vi.screens.today.treHan(overdueTasks.length)}
           icon={Clock}
           color="purple"
           onClick={() => onNavigate(currentLocationId ? 'loc_tasks' : 'tasks')}
@@ -239,7 +239,7 @@ export const TodayView: React.FC<{
           <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
             <div className="flex min-w-0 items-start gap-2">
               <Calendar className="mt-px h-5 w-5 shrink-0 text-indigo-600" />
-              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">Lượt Nhận phòng & Trả phòng hôm nay</h2>
+              <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.screens.today.luotNhanPhongTraPhong}</h2>
             </div>
             <button
               onClick={() => onNavigate(currentLocationId ? 'loc_bookings' : 'bookings')}
@@ -285,10 +285,9 @@ export const TodayView: React.FC<{
                             )}
                           </div>
                           <p className="mt-0.5 break-words text-xs text-slate-500">
-                            {assignedSpaces.map((s) => s.name).join(', ') || 'Chưa gán phòng'} • {loc?.name}
+                            {assignedSpaces.map((s) => s.name).join(', ') || vi.screens.today.chuaGanPhong} • {loc?.name}
                           </p>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Giờ dự kiến: {formatOperationalTime(bk.startDateTime, loc?.timezone)} • {bk.guestCount} {vi.dashboard.guestCount}
+                          <p className="mt-0.5 text-xs text-slate-500">{vi.screens.today.gioDuKien}{formatOperationalTime(bk.startDateTime, loc?.timezone)} • {bk.guestCount} {vi.dashboard.guestCount}
                           </p>
                         </div>
                         <button
@@ -296,7 +295,7 @@ export const TodayView: React.FC<{
                           onClick={() => handleCheckInSubmit(bk)}
                           className="min-h-11 w-full shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 min-[430px]:w-auto"
                         >
-                          {canRequestCheckIn ? vi.today.checkInAction : 'Cần xác nhận'}
+                          {canRequestCheckIn ? vi.today.checkInAction : vi.screens.today.canXacNhan}
                         </button>
                       </div>
                     );
@@ -334,8 +333,7 @@ export const TodayView: React.FC<{
                           <p className="mt-0.5 break-words text-xs text-slate-500">
                             {assignedSpaces.map((s) => s.name).join(', ')}
                           </p>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Hạn trả phòng: {formatOperationalTime(bk.endDateTime, loc?.timezone)}
+                          <p className="mt-0.5 text-xs text-slate-500">{vi.screens.today.hanTraPhong}{formatOperationalTime(bk.endDateTime, loc?.timezone)}
                           </p>
                         </div>
                         <button
@@ -368,7 +366,7 @@ export const TodayView: React.FC<{
             </button>
           </div>
 
-          <div tabIndex={0} role="region" aria-label="Danh sách phòng" className="grid max-h-[380px] rounded-lg focus-visible:outline-2 focus-visible:outline-indigo-500 grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+          <div tabIndex={0} role="region" aria-label={vi.screens.today.danhSachPhong} className="grid max-h-[380px] rounded-lg focus-visible:outline-2 focus-visible:outline-indigo-500 grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
             {scopeSpaces.map((space) => {
               const loc = locations.find((l) => l.id === space.locationId);
               return (
@@ -502,8 +500,7 @@ export const TodayView: React.FC<{
                     </div>
                   </div>
                   <p className="break-words text-xs text-slate-700">{iss.description}</p>
-                  <p className="text-xs text-slate-500">
-                    Báo cáo ngày {formatOperationalDate(iss.reportedAt, timeZoneForLocation(iss.locationId))}
+                  <p className="text-xs text-slate-500">{vi.screens.today.baoCaoNgay}{formatOperationalDate(iss.reportedAt, timeZoneForLocation(iss.locationId))}
                   </p>
                 </div>
               ))
@@ -518,7 +515,7 @@ export const TodayView: React.FC<{
           isOpen={true}
           onClose={() => setSelectedTaskForDetail(null)}
           title={`${vi.tasks.completionModalTitle}: ${selectedTaskForDetail.title}`}
-          subtitle="Nhập ghi chú hoặc kết quả hoàn thành nhiệm vụ"
+          subtitle={vi.screens.today.nhapGhiChuHoacKet}
         >
           <div className="space-y-4">
             <div>
@@ -527,7 +524,7 @@ export const TodayView: React.FC<{
                 rows={3}
                 value={taskCompletionNote}
                 onChange={(e) => setTaskCompletionNote(e.target.value)}
-                placeholder="Ví dụ: Đã kiểm tra không gian, thay ga giường, tất cả thiết bị hoạt động tốt."
+                placeholder={vi.screens.today.viDuDaKiemTra}
                 className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
               />
             </div>

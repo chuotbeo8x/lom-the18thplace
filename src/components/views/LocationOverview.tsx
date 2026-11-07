@@ -137,7 +137,7 @@ export const LocationOverview: React.FC<{
         {/* Spaces Matrix */}
         <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
           <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
-            <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.locationOverview.spacesTitle} tại {activeLocation.name}</h2>
+            <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vi.locationOverview.spacesTitle}{vi.screens.locationOverview.tai}{activeLocation.name}</h2>
             <button
               onClick={() => onNavigate('loc_spaces')}
               className="flex min-h-10 shrink-0 items-center gap-1 self-start text-xs font-semibold text-indigo-600 hover:text-indigo-800 min-[430px]:self-auto"

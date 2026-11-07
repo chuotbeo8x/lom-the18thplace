@@ -1,3 +1,4 @@
+import { vi } from '../../locales/vi';
 import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, X, XCircle } from 'lucide-react';
 
@@ -39,7 +40,7 @@ export const Notice: React.FC<{ notice: NoticeMessage | null; onDismiss: () => v
         <p className="min-w-0 flex-1 break-words">{notice.text}</p>
         <button
           type="button"
-          aria-label="Đóng thông báo"
+          aria-label={vi.screens.notice.dongThongBao}
           onClick={onDismiss}
           className="-m-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5"
         >

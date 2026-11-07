@@ -27,13 +27,13 @@ export const AssetsView: React.FC = () => {
     spaceId: '',
     code: '',
     name: '',
-    category: 'Điện tử & Giải trí',
+    category: vi.screens.assets.dienTuGiaiTri,
     description: '',
     condition: 'good' as AssetCondition,
     purchaseDate: '2025-01-15',
     purchasePrice: 15000000,
     warrantyUntil: '2027-01-15',
-    supplier: 'Công ty Thiết bị Thương mại',
+    supplier: vi.screens.assets.congTyThietBiThuong,
     notes: '',
   });
 
@@ -65,13 +65,13 @@ export const AssetsView: React.FC = () => {
       spaceId: '',
       code: `AST-${Math.floor(100 + Math.random() * 900)}`,
       name: '',
-      category: 'Điện tử & Giải trí',
+      category: vi.screens.assets.dienTuGiaiTri,
       description: '',
       condition: 'good',
       purchaseDate: '2025-01-15',
       purchasePrice: 15000000,
       warrantyUntil: '2027-01-15',
-      supplier: 'Công ty Thiết bị Thương mại',
+      supplier: vi.screens.assets.congTyThietBiThuong,
       notes: '',
     });
     setIsModalOpen(true);
@@ -101,7 +101,7 @@ export const AssetsView: React.FC = () => {
     if (!formData.name || !formData.code) return;
 
     if (editingAsset) {
-      assertEditSnapshotCurrent(editingAsset, assets.find((asset) => asset.id === editingAsset.id), 'Tài sản');
+      assertEditSnapshotCurrent(editingAsset, assets.find((asset) => asset.id === editingAsset.id), vi.screens.assets.taiSan);
       await updateAsset({
         ...editingAsset,
         ...formData,
@@ -140,9 +140,7 @@ export const AssetsView: React.FC = () => {
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.assets.title}</h1>
-            <p className="mt-0.5 break-words text-xs text-slate-500">
-              Theo dõi chi tiết thiết bị, nội thất, đồ điện tử và cơ sở hạ tầng ({filteredAssets.length} tài sản)
-            </p>
+            <p className="mt-0.5 break-words text-xs text-slate-500">{vi.screens.assets.theoDoiChiTietThiet}{filteredAssets.length}{vi.screens.assets.taiSan2}</p>
           </div>
         </div>
         <button
@@ -168,7 +166,7 @@ export const AssetsView: React.FC = () => {
           </div>
 
           <select
-            aria-label="Lọc theo tình trạng"
+            aria-label={vi.screens.assets.locTheoTinhTrang}
             value={filterCondition}
             onChange={(e) => setFilterCondition(e.target.value)}
             className="min-h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:w-auto sm:text-xs"
@@ -205,24 +203,24 @@ export const AssetsView: React.FC = () => {
                   <div className="shrink-0"><Badge status={asset.condition} size="sm" /></div>
                 </div>
 
-                <div className="break-words text-xs font-medium text-slate-500">Danh mục: {asset.category}</div>
+                <div className="break-words text-xs font-medium text-slate-500">{vi.screens.assets.danhMuc}{asset.category}</div>
                 <p className="break-words text-xs text-slate-600 line-clamp-2">{asset.description}</p>
               </div>
 
               <div className="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50 p-2.5 text-xs">
                 <div className="grid min-w-0 grid-cols-1 gap-0.5 text-slate-600 min-[430px]:grid-cols-[auto_minmax(0,1fr)] min-[430px]:gap-2">
-                  <span className="text-slate-500">Địa điểm:</span>
+                  <span className="text-slate-500">{vi.screens.assets.diaDiem}</span>
                   <span className="min-w-0 break-words font-semibold text-slate-900 min-[430px]:text-right">{loc?.name}</span>
                 </div>
                 <div className="grid min-w-0 grid-cols-1 gap-0.5 text-slate-600 min-[430px]:grid-cols-[auto_minmax(0,1fr)] min-[430px]:gap-2">
-                  <span className="text-slate-500">Khu vực / Phòng:</span>
-                  <span className="min-w-0 break-words font-semibold text-slate-900 min-[430px]:text-right">{space?.name || 'Chưa phân bổ'}</span>
+                  <span className="text-slate-500">{vi.screens.assets.khuVucPhong}</span>
+                  <span className="min-w-0 break-words font-semibold text-slate-900 min-[430px]:text-right">{space?.name || vi.screens.assets.chuaPhanBo}</span>
                 </div>
               </div>
 
               <div className="flex min-w-0 flex-col gap-2 border-t border-slate-100 pt-2 text-xs text-slate-500 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
                 <span className="break-words">
-                  {hasFullRead ? `Giá trị: ${formatCurrency(asset.purchasePrice || 0)}` : 'Giá trị: Giới hạn quyền xem'}
+                  {hasFullRead ? vi.screens.assets.giaTri(formatCurrency(asset.purchasePrice || 0)) : vi.screens.assets.giaTriGioiHanQuyen}
                 </span>
                 <button
                   disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageAssets', asset.locationId)}
@@ -240,8 +238,8 @@ export const AssetsView: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingAsset ? 'Chỉnh sửa tài sản' : vi.assets.addAsset}
-        subtitle="Quản lý và cập nhật thông tin thiết bị, tài sản cố định"
+        title={editingAsset ? vi.screens.assets.chinhSuaTaiSan : vi.assets.addAsset}
+        subtitle={vi.screens.assets.quanLyVaCapNhat}
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -269,7 +267,7 @@ export const AssetsView: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, spaceId: e.target.value })}
                 className={fieldClass}
               >
-                <option value="">Chưa phân bổ (Dùng chung)</option>
+                <option value="">{vi.screens.assets.chuaPhanBoDungChung}</option>
                 {availableSpaces.map((s) => (
                   <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
                 ))}
@@ -285,7 +283,7 @@ export const AssetsView: React.FC = () => {
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Ví dụ: Smart TV Samsung 65 inch 4K OLED"
+                placeholder={vi.screens.assets.viDuSmartTvSamsung}
                 className={fieldClass}
               />
             </div>
@@ -309,7 +307,7 @@ export const AssetsView: React.FC = () => {
                 type="text"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                placeholder="Điện tử, Cơ khí, Nội thất..."
+                placeholder={vi.screens.assets.dienTuCoKhiNoi}
                 className={fieldClass}
               />
             </div>
@@ -321,11 +319,11 @@ export const AssetsView: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, condition: e.target.value as AssetCondition })}
                 className={fieldClass}
               >
-                <option value="good">Tốt</option>
-                <option value="needs_attention">Cần chú ý</option>
-                <option value="damaged">Hư hỏng</option>
-                <option value="lost">Thất lạc</option>
-                <option value="disposed">Đã thanh lý</option>
+                <option value="good">{vi.statuses.good}</option>
+                <option value="needs_attention">{vi.statuses.needs_attention}</option>
+                <option value="damaged">{vi.statuses.damaged}</option>
+                <option value="lost">{vi.statuses.lost}</option>
+                <option value="disposed">{vi.statuses.disposed}</option>
               </select>
             </div>
           </div>
@@ -342,7 +340,7 @@ export const AssetsView: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="assets-view-field-8" className="mb-1 block text-xs font-semibold text-slate-700">Nhà cung cấp</label>
+              <label htmlFor="assets-view-field-8" className="mb-1 block text-xs font-semibold text-slate-700">{vi.screens.assets.nhaCungCap}</label>
               <input id="assets-view-field-8"
                 type="text"
                 value={formData.supplier}

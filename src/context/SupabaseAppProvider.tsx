@@ -1,3 +1,4 @@
+import { vi } from '../locales/vi';
 import { changeOwnPassword, staffAccount } from '../services/staffAccountService';
 import { createBootstrapRefresh } from '../services/bootstrapRefresh';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
@@ -102,7 +103,7 @@ function PasswordField({ id, label, value, onChange, autoComplete, minLength }: 
         <input id={id} className={`${fieldClass} pr-12`} type={visible ? 'text' : 'password'} autoComplete={autoComplete}
           minLength={minLength} maxLength={128} value={value} onChange={(event) => onChange(event.target.value)} required />
         <button type="button" onClick={() => setVisible((v) => !v)} aria-pressed={visible}
-          aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+          aria-label={visible ? vi.screens.auth.anMatKhau : vi.screens.auth.hienMatKhau}
           className="absolute right-0 top-1 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:text-slate-800">
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
@@ -129,7 +130,7 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
       await action();
       await onRetry();
     } catch (actionError) {
-      setFormError(actionError instanceof Error ? localizeAuthError(actionError.message) : 'Thao tác thất bại.');
+      setFormError(actionError instanceof Error ? localizeAuthError(actionError.message) : vi.screens.auth.thaoTacThatBai);
     } finally {
       setBusy(false);
     }
@@ -137,9 +138,7 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
 
   if (state === 'loading') {
     return (
-      <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-slate-500">
-        Đang tải dữ liệu vận hành…
-      </div>
+      <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-slate-500">{vi.screens.auth.dangTaiDuLieuVan}</div>
     );
   }
 
@@ -155,15 +154,15 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
         >
           <GateLogo />
           <h1 className="text-center text-lg font-bold text-slate-900">The 18th Place</h1>
-          <p className="mt-1 text-center text-sm text-slate-500">Đăng nhập để truy cập dữ liệu vận hành.</p>
+          <p className="mt-1 text-center text-sm text-slate-500">{vi.screens.auth.dangNhapDeTruyCap}</p>
           <label htmlFor="supabase-app-provider-field-1" className={labelClass}>Email</label>
           <input id="supabase-app-provider-field-1" className={fieldClass} type="email" autoComplete="username" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          <PasswordField id="supabase-app-provider-field-2" label="Mật khẩu" value={password} onChange={setPassword} autoComplete="current-password" />
+          <PasswordField id="supabase-app-provider-field-2" label={vi.screens.auth.matKhau} value={password} onChange={setPassword} autoComplete="current-password" />
           {(formError || error) && <p role="alert" className="mt-3 text-sm text-red-600">{formError || error}</p>}
           <button className="mt-5 min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
-            {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            {busy ? vi.screens.auth.dangDangNhap : vi.screens.auth.dangNhap}
           </button>
-          <p className="mt-4 text-center text-xs text-slate-500">Quên mật khẩu? Liên hệ quản lý cơ sở để được cấp mật khẩu tạm mới.</p>
+          <p className="mt-4 text-center text-xs text-slate-500">{vi.screens.auth.quenMatKhauLienHe}</p>
         </form>
       </div>
     );
@@ -187,22 +186,18 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
           }}
         >
           <GateLogo />
-          <h1 className="text-lg font-bold text-slate-900">Đổi mật khẩu</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Tài khoản của bạn đang dùng mật khẩu tạm do quản lý cấp. Hãy đặt mật khẩu riêng trước khi tiếp tục.
-          </p>
-          <PasswordField id="supabase-app-provider-field-3" label="Mật khẩu mới (ít nhất 12 ký tự)" value={newPassword} onChange={setNewPassword} autoComplete="new-password" minLength={12} />
-          <PasswordField id="supabase-app-provider-field-4" label="Nhập lại mật khẩu mới" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" minLength={12} />
-          {mismatch && <p className="mt-3 text-sm text-red-600">Hai mật khẩu chưa khớp.</p>}
+          <h1 className="text-lg font-bold text-slate-900">{vi.screens.auth.doiMatKhau}</h1>
+          <p className="mt-1 text-sm text-slate-500">{vi.screens.auth.taiKhoanCuaBanDang}</p>
+          <PasswordField id="supabase-app-provider-field-3" label={vi.screens.auth.matKhauMoiItNhat} value={newPassword} onChange={setNewPassword} autoComplete="new-password" minLength={12} />
+          <PasswordField id="supabase-app-provider-field-4" label={vi.screens.auth.nhapLaiMatKhauMoi} value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" minLength={12} />
+          {mismatch && <p className="mt-3 text-sm text-red-600">{vi.screens.auth.haiMatKhauChuaKhop}</p>}
           {(formError || error) && <p role="alert" className="mt-3 text-xs text-red-600">{formError || error}</p>}
           <button className="mt-5 min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             disabled={busy || tooShort || newPassword !== confirmPassword} type="submit">
-            {busy ? 'Đang lưu…' : 'Đổi mật khẩu và tiếp tục'}
+            {busy ? vi.screens.auth.dangLuu : vi.screens.auth.doiMatKhauVaTiep}
           </button>
           <button type="button" className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
-            disabled={busy} onClick={() => void run(signOutSupabase)}>
-            Đăng xuất
-          </button>
+            disabled={busy} onClick={() => void run(signOutSupabase)}>{vi.shell.logout}</button>
         </form>
       </div>
     );
@@ -223,19 +218,19 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
             }));
           }}
         >
-          <h1 className="text-lg font-bold text-slate-900">Khởi tạo tổ chức đầu tiên</h1>
-          <p className="mt-1 text-sm text-slate-500">Tạo dữ liệu gốc cho hệ thống vận hành.</p>
-          <label htmlFor="supabase-app-provider-field-5" className={labelClass}>Tên tổ chức</label>
+          <h1 className="text-lg font-bold text-slate-900">{vi.screens.auth.khoiTaoToChucDau}</h1>
+          <p className="mt-1 text-sm text-slate-500">{vi.screens.auth.taoDuLieuGocCho}</p>
+          <label htmlFor="supabase-app-provider-field-5" className={labelClass}>{vi.screens.auth.tenToChuc}</label>
           <input id="supabase-app-provider-field-5" className={fieldClass} value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required />
-          <label htmlFor="supabase-app-provider-field-6" className={labelClass}>Mã tổ chức</label>
+          <label htmlFor="supabase-app-provider-field-6" className={labelClass}>{vi.screens.auth.maToChuc}</label>
           <input id="supabase-app-provider-field-6" className={fieldClass} value={organizationCode} onChange={(event) => setOrganizationCode(event.target.value)} required />
-          <label htmlFor="supabase-app-provider-field-7" className={labelClass}>Tên của bạn</label>
+          <label htmlFor="supabase-app-provider-field-7" className={labelClass}>{vi.screens.auth.tenCuaBan}</label>
           <input id="supabase-app-provider-field-7" className={fieldClass} value={personName} onChange={(event) => setPersonName(event.target.value)} required />
-          <label htmlFor="supabase-app-provider-field-8" className={labelClass}>Email hồ sơ</label>
+          <label htmlFor="supabase-app-provider-field-8" className={labelClass}>{vi.screens.auth.emailHoSo}</label>
           <input id="supabase-app-provider-field-8" className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
           {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
           <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
-            {busy ? 'Đang khởi tạo…' : 'Khởi tạo'}
+            {busy ? vi.screens.auth.dangKhoiTao : vi.screens.auth.khoiTao}
           </button>
         </form>
       </div>
@@ -246,12 +241,10 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h1 className="text-lg font-bold text-slate-900">Tài khoản chưa có quyền truy cập</h1>
-          <p className="mt-2 text-sm text-slate-500">Tài khoản chưa có membership hợp lệ hoặc lời mời phù hợp.</p>
+          <h1 className="text-lg font-bold text-slate-900">{vi.screens.auth.taiKhoanChuaCoQuyen}</h1>
+          <p className="mt-2 text-sm text-slate-500">{vi.screens.auth.taiKhoanChuaCoMembership}</p>
           {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
-          <button className="mt-5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" disabled={busy} onClick={() => void run(signOutSupabase)}>
-            Đăng xuất
-          </button>
+          <button className="mt-5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" disabled={busy} onClick={() => void run(signOutSupabase)}>{vi.shell.logout}</button>
         </div>
       </div>
     );
@@ -260,11 +253,9 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
   return (
     <div className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
       <div className="max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-bold text-slate-900">Không thể tải dữ liệu</h1>
-        <p className="mt-2 text-sm text-red-600">{error || 'Lỗi không xác định.'}</p>
-        <button className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => void onRetry()}>
-          Thử lại
-        </button>
+        <h1 className="text-lg font-bold text-slate-900">{vi.screens.auth.khongTheTaiDuLieu}</h1>
+        <p className="mt-2 text-sm text-red-600">{error || vi.screens.auth.loiKhongXacDinh}</p>
+        <button className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => void onRetry()}>{vi.errors.retry}</button>
       </div>
     </div>
   );
@@ -352,7 +343,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setData(null);
       setCurrentLocationId(null);
       setGateState('error');
-      setError(failure instanceof Error ? failure.message : 'Không thể tải dữ liệu Supabase.');
+      setError(failure instanceof Error ? failure.message : vi.screens.auth.khongTheTaiDuLieu2);
     });
     refreshRef.current = controller;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -526,7 +517,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const updateSpaceStatuses: AppContextType['updateSpaceStatuses'] = async (spaceId, operational, occupancy, housekeeping) => {
     const target = data.spaces.find((space) => space.id === spaceId);
-    if (!target) throw new Error('Không tìm thấy không gian hiện tại để cập nhật trạng thái.');
+    if (!target) throw new Error(vi.screens.auth.khongTimThayKhongGian);
     await updateSpace({
       ...target,
       operationalStatus: operational ?? target.operationalStatus,
@@ -537,13 +528,13 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const createBooking: AppContextType['createBooking'] = async (bookingData) => {
     if (!hasCapabilityWithLocation(currentUser, 'manageBookings', bookingData.locationId)) {
-      return { success: false, error: 'Tài khoản hiện tại không có quyền tạo đơn đặt phòng tại cơ sở này.' };
+      return { success: false, error: vi.screens.auth.taiKhoanHienTaiKhong };
     }
-    if (!bookingData.customer.name.trim()) return { success: false, error: 'Họ và tên khách hàng là bắt buộc.' };
-    if (!bookingData.spaceIds.length) return { success: false, error: 'Vui lòng chọn ít nhất một không gian hoặc phòng.' };
-    if (bookingData.guestCount <= 0) return { success: false, error: 'Số lượng khách phải lớn hơn 0.' };
+    if (!bookingData.customer.name.trim()) return { success: false, error: vi.screens.auth.hoVaTenKhachHang };
+    if (!bookingData.spaceIds.length) return { success: false, error: vi.screens.auth.vuiLongChonItNhat };
+    if (bookingData.guestCount <= 0) return { success: false, error: vi.screens.auth.soLuongKhachPhaiLon };
     if (new Date(bookingData.startDateTime).getTime() >= new Date(bookingData.endDateTime).getTime()) {
-      return { success: false, error: 'Thời gian nhận phòng phải trước thời gian trả phòng.' };
+      return { success: false, error: vi.screens.auth.thoiGianNhanPhongPhai };
     }
 
     const advisoryConflict = validateBookingConflict(bookingData, data.bookings, data.maintenanceIssues);
@@ -556,11 +547,11 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const updateBooking: AppContextType['updateBooking'] = async (booking) => {
     if (!hasCapabilityWithLocation(currentUser, 'manageBookings', booking.locationId)) {
-      return { success: false, error: 'Tài khoản hiện tại không có quyền cập nhật đơn đặt phòng tại cơ sở này.' };
+      return { success: false, error: vi.screens.auth.taiKhoanHienTaiKhong2 };
     }
-    if (booking.guestCount <= 0) return { success: false, error: 'Số lượng khách phải lớn hơn 0.' };
+    if (booking.guestCount <= 0) return { success: false, error: vi.screens.auth.soLuongKhachPhaiLon };
     if (new Date(booking.startDateTime).getTime() >= new Date(booking.endDateTime).getTime()) {
-      return { success: false, error: 'Thời gian nhận phòng phải trước thời gian trả phòng.' };
+      return { success: false, error: vi.screens.auth.thoiGianNhanPhongPhai };
     }
 
     const advisoryConflict = validateBookingConflict(booking, data.bookings, data.maintenanceIssues);
@@ -575,9 +566,9 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const updateBookingStatus: AppContextType['updateBookingStatus'] = async (bookingId, newStatus) => {
     const booking = data.bookings.find((candidate) => candidate.id === bookingId);
-    if (!booking) return { success: false, error: 'Không tìm thấy đơn đặt phòng.' };
+    if (!booking) return { success: false, error: vi.screens.auth.khongTimThayDonDat };
     if (!hasCapabilityWithLocation(currentUser, 'manageBookings', booking.locationId)) {
-      return { success: false, error: 'Tài khoản hiện tại không có quyền thực hiện thao tác này.' };
+      return { success: false, error: vi.screens.auth.taiKhoanHienTaiKhong3 };
     }
 
     // Booking lifecycle and check-in readiness are authoritative in the trusted RPC.
@@ -608,7 +599,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const completeTask: AppContextType['completeTask'] = async (taskId, note) => {
     const result = await completeTaskWithOperations(taskId, note);
-    if (!result.success) throw new Error(result.error || 'Không thể hoàn thành công việc.');
+    if (!result.success) throw new Error(result.error || vi.screens.auth.khongTheHoanThanhCong);
     await refresh();
   };
 
@@ -624,13 +615,13 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const addAsset: AppContextType['addAsset'] = async (asset) => {
     const id = await createAsset({ ...asset, organizationId: data.organization.id });
-    await logActivity('asset', id, 'ASSET_CREATED', `Đăng ký tài sản ${asset.name} (${asset.code})`, asset.locationId);
+    await logActivity('asset', id, 'ASSET_CREATED', vi.screens.auth.dangKyTaiSan(asset.name, asset.code), asset.locationId);
     await refresh();
   };
 
   const updateAssetAction: AppContextType['updateAsset'] = async (asset) => {
     await updateAsset(asset);
-    await logActivity('asset', asset.id, 'ASSET_UPDATED', `Cập nhật tài sản ${asset.name}`, asset.locationId);
+    await logActivity('asset', asset.id, 'ASSET_UPDATED', vi.screens.auth.capNhatTaiSan(asset.name), asset.locationId);
     await refresh();
   };
 
@@ -646,31 +637,31 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const addInventoryCategory: AppContextType['addInventoryCategory'] = async (category) => {
     const id = await createInventoryCategory({ ...category, organizationId: data.organization.id });
-    await logActivity('inventory', id, 'INVENTORY_CATEGORY_CREATED', `Tạo danh mục vật tư "${category.name}"`);
+    await logActivity('inventory', id, 'INVENTORY_CATEGORY_CREATED', vi.screens.auth.taoDanhMucVatTu(category.name));
     await refresh();
   };
 
   const addInventoryItem: AppContextType['addInventoryItem'] = async (item) => {
     const id = await createInventoryItem({ ...item, organizationId: data.organization.id });
-    await logActivity('inventory', id, 'INVENTORY_ITEM_CREATED', `Tạo vật tư tiêu hao "${item.name}" (${item.code})`);
+    await logActivity('inventory', id, 'INVENTORY_ITEM_CREATED', vi.screens.auth.taoVatTuTieuHao(item.name, item.code));
     await refresh();
   };
 
   const updateInventoryItemAction: AppContextType['updateInventoryItem'] = async (item) => {
     await updateInventoryItem(item);
-    await logActivity('inventory', item.id, 'INVENTORY_ITEM_UPDATED', `Cập nhật thông tin vật tư "${item.name}"`);
+    await logActivity('inventory', item.id, 'INVENTORY_ITEM_UPDATED', vi.screens.auth.capNhatThongTinVat(item.name));
     await refresh();
   };
 
   const addStockLocation: AppContextType['addStockLocation'] = async (location) => {
     const id = await createStockLocation({ ...location, organizationId: data.organization.id });
-    await logActivity('inventory', id, 'STOCK_LOCATION_CREATED', `Tạo kho/vị trí lưu trữ "${location.name}"`, location.locationId);
+    await logActivity('inventory', id, 'STOCK_LOCATION_CREATED', vi.screens.auth.taoKhoViTriLuu(location.name), location.locationId);
     await refresh();
   };
 
   const updateStockLocationAction: AppContextType['updateStockLocation'] = async (location) => {
     await updateStockLocation(location);
-    await logActivity('inventory', location.id, 'STOCK_LOCATION_UPDATED', `Cập nhật kho/vị trí "${location.name}"`, location.locationId);
+    await logActivity('inventory', location.id, 'STOCK_LOCATION_UPDATED', vi.screens.auth.capNhatKhoViTri(location.name), location.locationId);
     await refresh();
   };
 
@@ -694,7 +685,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       'inventory',
       setting.inventoryItemId,
       'INVENTORY_SETTING_UPDATED',
-      'Cập nhật cấu hình định mức tồn kho cho địa điểm',
+      vi.screens.auth.capNhatCauHinhDinh,
       setting.locationId
     );
     await refresh();
