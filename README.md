@@ -28,11 +28,16 @@ bun test        # Bun test runner
 bun run test    # Vitest (incl. PGlite database tests on the real migrations)
 bun audit
 bun run build
+bun run ui:walkthrough   # role task walkthroughs on the audit harness (Playwright)
+bun run ui:audit         # axe WCAG 2.2 AA, overflow, touch targets: 354 screens, ~7 min
 ```
 
+The two `ui:` checks need Chromium once: `bunx playwright install chromium`. Reports
+and screenshots go to `ui-audit-output/`.
+
 CI (`.github/workflows/ci.yml`) runs these on every pull request and on pushes to
-`main`, plus a concurrency audit that applies every migration to a native
-PostgreSQL 17.
+`main` (the `ui:` checks in a separate `ui` job), plus a concurrency audit that
+applies every migration to a native PostgreSQL 17.
 
 ## Repository layout
 

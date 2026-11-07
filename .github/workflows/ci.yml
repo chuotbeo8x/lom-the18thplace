@@ -60,3 +60,43 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://nuqvsubteppsopuubgza.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_WxYS0sV5kb-W3JVzg_5Ekg_9mRYcWbW
+
+  ui:
+    # UI regression gate on the audit harness (audit/): axe-core WCAG 2.2 AA, runtime
+    # errors, overflow and touch targets on every role x screen x viewport, plus the
+    # role task walkthroughs. Runs beside `validate`; no backend or secrets needed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        run: node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Role task walkthroughs
+        run: node scripts/ui-walkthrough.mjs ui-audit-output/walkthroughs --check
+
+      - name: Accessibility and layout audit
+        run: node scripts/ui-audit.mjs ui-audit-output --check
+
+      - name: Upload audit report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-audit-report
+          path: |
+            ui-audit-output/summary.md
+            ui-audit-output/results.json
+            ui-audit-output/walkthroughs/notes.txt
+          retention-days: 14

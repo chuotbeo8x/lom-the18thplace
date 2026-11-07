@@ -298,7 +298,7 @@ export const SpacesView: React.FC = () => {
       </div>
 
       {selectedSpaceForStatus && (
-        <Modal isOpen={isStatusModalOpen} onClose={() => setIsStatusModalOpen(false)} title={`${vi.spaces.modal.updateStatusTitle}: ${selectedSpaceForStatus.name}`} subtitle="Chỉ các trạng thái thuộc trách nhiệm hiện tại mới có thể thay đổi">
+        <Modal isOpen={isStatusModalOpen} onClose={() => setIsStatusModalOpen(false)} error={mutationError} title={`${vi.spaces.modal.updateStatusTitle}: ${selectedSpaceForStatus.name}`} subtitle="Chỉ các trạng thái thuộc trách nhiệm hiện tại mới có thể thay đổi">
           <div className="space-y-4">
             {canSetSpaceOperationalStatus(currentUser, selectedSpaceForStatus.locationId) && <div>
               <label htmlFor="spaces-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.operationalStatus}</label>
