@@ -366,7 +366,7 @@ export const TodayView: React.FC<{
             </button>
           </div>
 
-          <div className="grid max-h-[380px] grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+          <div tabIndex={0} role="region" aria-label="Danh sách phòng" className="grid max-h-[380px] rounded-lg focus-visible:outline-2 focus-visible:outline-indigo-500 grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
             {scopeSpaces.map((space) => {
               const loc = locations.find((l) => l.id === space.locationId);
               return (
@@ -520,8 +520,8 @@ export const TodayView: React.FC<{
         >
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.tasks.completionNote}</label>
-              <textarea
+              <label htmlFor="today-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.tasks.completionNote}</label>
+              <textarea id="today-view-field-1"
                 rows={3}
                 value={taskCompletionNote}
                 onChange={(e) => setTaskCompletionNote(e.target.value)}

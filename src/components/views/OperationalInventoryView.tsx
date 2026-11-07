@@ -172,6 +172,7 @@ export const OperationalInventoryView: React.FC = () => {
             <div className="relative w-full sm:w-80">
               <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
               <input
+                aria-label="Tìm vật tư theo tên hoặc mã..."
                 type="text"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
@@ -182,7 +183,7 @@ export const OperationalInventoryView: React.FC = () => {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-            <div className="overflow-x-auto overscroll-x-contain">
+            <div tabIndex={0} role="region" aria-label="Bảng tồn kho" className="overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-indigo-500">
               <table className="w-full min-w-[720px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -235,7 +236,7 @@ export const OperationalInventoryView: React.FC = () => {
 
       {activeTab === 'history' && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-          <div className="overflow-x-auto overscroll-x-contain">
+          <div tabIndex={0} role="region" aria-label="Lịch sử nhập xuất" className="overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-indigo-500">
             <table className="w-full min-w-[760px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -283,8 +284,8 @@ export const OperationalInventoryView: React.FC = () => {
             <form onSubmit={submitConsumption} className="mt-5 space-y-4">
               {(mutationError || consumptionError) && <p role="alert" className="text-sm text-red-600">{consumptionError || mutationError}</p>}
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.shell.locationLabel}</label>
-                <select
+                <label htmlFor="operational-inventory-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.shell.locationLabel}</label>
+                <select id="operational-inventory-view-field-1"
                   value={form.locationId}
                   disabled={Boolean(currentLocationId)}
                   onChange={(event) => {
@@ -298,24 +299,24 @@ export const OperationalInventoryView: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.name}</label>
-                <select value={form.inventoryItemId} onChange={(event) => setForm((previous) => ({ ...previous, inventoryItemId: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs">
+                <label htmlFor="operational-inventory-view-field-2" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.name}</label>
+                <select id="operational-inventory-view-field-2" value={form.inventoryItemId} onChange={(event) => setForm((previous) => ({ ...previous, inventoryItemId: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs">
                   {activeItems.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.code})</option>)}
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.sourceLocation}</label>
-                <select value={form.stockLocationId} onChange={(event) => setForm((previous) => ({ ...previous, stockLocationId: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs">
+                <label htmlFor="operational-inventory-view-field-3" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.sourceLocation}</label>
+                <select id="operational-inventory-view-field-3" value={form.stockLocationId} onChange={(event) => setForm((previous) => ({ ...previous, stockLocationId: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs">
                   {formLocationStockLocations.map((stockLocation) => <option key={stockLocation.id} value={stockLocation.id}>{stockLocation.name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.quantity} ({selectedItem?.baseUnit || 'đơn vị'})</label>
-                <input type="number" min={1} value={form.quantity} onChange={(event) => setForm((previous) => ({ ...previous, quantity: Number(event.target.value) }))} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-xs" />
+                <label htmlFor="operational-inventory-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.quantity} ({selectedItem?.baseUnit || 'đơn vị'})</label>
+                <input id="operational-inventory-view-field-4" type="number" min={1} value={form.quantity} onChange={(event) => setForm((previous) => ({ ...previous, quantity: Number(event.target.value) }))} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-xs" />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.reason}</label>
-                <input type="text" value={form.reason} onChange={(event) => setForm((previous) => ({ ...previous, reason: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-xs" />
+                <label htmlFor="operational-inventory-view-field-5" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.reason}</label>
+                <input id="operational-inventory-view-field-5" type="text" value={form.reason} onChange={(event) => setForm((previous) => ({ ...previous, reason: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-xs" />
               </div>
               <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-3 min-[430px]:flex-row min-[430px]:justify-end">
                 <button type="button" onClick={() => setIsConsumptionOpen(false)} className="min-h-11 rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600">{vi.common.cancel}</button>

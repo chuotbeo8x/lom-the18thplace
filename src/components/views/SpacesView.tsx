@@ -204,7 +204,7 @@ export const SpacesView: React.FC = () => {
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative w-full md:w-72">
             <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
-            <input
+            <input aria-label={vi.spaces.searchPlaceholder}
               type="text"
               placeholder={vi.spaces.searchPlaceholder}
               value={searchQuery}
@@ -214,7 +214,7 @@ export const SpacesView: React.FC = () => {
           </div>
 
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:grid-cols-4 md:w-auto">
-            <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
+            <select aria-label="Lọc theo loại" value={filterType} onChange={(e) => setFilterType(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
               <option value="all">{vi.filters.allCategories}</option>
               <option value="bedroom">{vi.spaceTypes.bedroom}</option>
               <option value="living_room">{vi.spaceTypes.living_room}</option>
@@ -224,19 +224,19 @@ export const SpacesView: React.FC = () => {
               <option value="event_area">{vi.spaceTypes.event_area}</option>
               <option value="other">{vi.spaceTypes.other}</option>
             </select>
-            <select value={filterOperational} onChange={(e) => setFilterOperational(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
+            <select aria-label="Lọc theo vận hành" value={filterOperational} onChange={(e) => setFilterOperational(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
               <option value="all">Vận hành: {vi.filters.all}</option>
               <option value="active">{vi.statuses.active}</option>
               <option value="maintenance">{vi.statuses.maintenance}</option>
               <option value="unavailable">{vi.statuses.unavailable}</option>
             </select>
-            <select value={filterOccupancy} onChange={(e) => setFilterOccupancy(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
+            <select aria-label="Lọc theo hiện trạng" value={filterOccupancy} onChange={(e) => setFilterOccupancy(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
               <option value="all">Hiện trạng: {vi.filters.all}</option>
               <option value="vacant">{vi.statuses.vacant}</option>
               <option value="reserved">{vi.statuses.reserved}</option>
               <option value="occupied">{vi.statuses.occupied}</option>
             </select>
-            <select value={filterHousekeeping} onChange={(e) => setFilterHousekeeping(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
+            <select aria-label="Lọc theo vệ sinh" value={filterHousekeeping} onChange={(e) => setFilterHousekeeping(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
               <option value="all">Vệ sinh: {vi.filters.all}</option>
               <option value="clean">{vi.statuses.clean}</option>
               <option value="dirty">{vi.statuses.dirty}</option>
@@ -301,8 +301,8 @@ export const SpacesView: React.FC = () => {
         <Modal isOpen={isStatusModalOpen} onClose={() => setIsStatusModalOpen(false)} title={`${vi.spaces.modal.updateStatusTitle}: ${selectedSpaceForStatus.name}`} subtitle="Chỉ các trạng thái thuộc trách nhiệm hiện tại mới có thể thay đổi">
           <div className="space-y-4">
             {canSetSpaceOperationalStatus(currentUser, selectedSpaceForStatus.locationId) && <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.operationalStatus}</label>
-              <select value={statusForm.operational} onChange={(e) => setStatusForm({ ...statusForm, operational: e.target.value as SpaceOperationalStatus })} className={fieldClass}>
+              <label htmlFor="spaces-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.operationalStatus}</label>
+              <select id="spaces-view-field-1" value={statusForm.operational} onChange={(e) => setStatusForm({ ...statusForm, operational: e.target.value as SpaceOperationalStatus })} className={fieldClass}>
                 <option value="active">{vi.statuses.active}</option>
                 <option value="maintenance">{vi.statuses.maintenance}</option>
                 <option value="unavailable">{vi.statuses.unavailable}</option>
@@ -315,8 +315,8 @@ export const SpacesView: React.FC = () => {
             </div>
 
             {canSetSpaceHousekeepingStatus(currentUser, selectedSpaceForStatus.locationId) && <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.housekeepingStatus}</label>
-              <select value={statusForm.housekeeping} onChange={(e) => setStatusForm({ ...statusForm, housekeeping: e.target.value as SpaceHousekeepingStatus })} className={fieldClass}>
+              <label htmlFor="spaces-view-field-2" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.housekeepingStatus}</label>
+              <select id="spaces-view-field-2" value={statusForm.housekeeping} onChange={(e) => setStatusForm({ ...statusForm, housekeeping: e.target.value as SpaceHousekeepingStatus })} className={fieldClass}>
                 <option value="clean">{vi.statuses.clean}</option>
                 <option value="dirty">{vi.statuses.dirty}</option>
                 <option value="inspecting">{vi.statuses.inspecting}</option>
@@ -335,19 +335,19 @@ export const SpacesView: React.FC = () => {
         <form onSubmit={handleSpaceSubmit} className="space-y-4">
           {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div><label className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.title} *</label><select required disabled={Boolean(editingSpace || currentLocationId)} value={spaceFormData.locationId} onChange={(e) => setSpaceFormData({ ...spaceFormData, locationId: e.target.value })} className={fieldClass}>{availableLocations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name} ({loc.code})</option>)}</select></div>
-            <div><label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.spaceType} *</label><select required value={spaceFormData.type} onChange={(e) => setSpaceFormData({ ...spaceFormData, type: e.target.value as SpaceType })} className={fieldClass}><option value="bedroom">{vi.spaceTypes.bedroom}</option><option value="living_room">{vi.spaceTypes.living_room}</option><option value="kitchen">{vi.spaceTypes.kitchen}</option><option value="garden">{vi.spaceTypes.garden}</option><option value="swimming_pool">{vi.spaceTypes.swimming_pool}</option><option value="meeting_room">{vi.spaceTypes.meeting_room}</option><option value="event_area">{vi.spaceTypes.event_area}</option><option value="bbq_area">{vi.spaceTypes.bbq_area}</option><option value="warehouse">{vi.spaceTypes.warehouse}</option><option value="parking">{vi.spaceTypes.parking}</option><option value="other">{vi.spaceTypes.other}</option></select></div>
+            <div><label htmlFor="spaces-view-field-3" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.title} *</label><select id="spaces-view-field-3" required disabled={Boolean(editingSpace || currentLocationId)} value={spaceFormData.locationId} onChange={(e) => setSpaceFormData({ ...spaceFormData, locationId: e.target.value })} className={fieldClass}>{availableLocations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name} ({loc.code})</option>)}</select></div>
+            <div><label htmlFor="spaces-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.spaceType} *</label><select id="spaces-view-field-4" required value={spaceFormData.type} onChange={(e) => setSpaceFormData({ ...spaceFormData, type: e.target.value as SpaceType })} className={fieldClass}><option value="bedroom">{vi.spaceTypes.bedroom}</option><option value="living_room">{vi.spaceTypes.living_room}</option><option value="kitchen">{vi.spaceTypes.kitchen}</option><option value="garden">{vi.spaceTypes.garden}</option><option value="swimming_pool">{vi.spaceTypes.swimming_pool}</option><option value="meeting_room">{vi.spaceTypes.meeting_room}</option><option value="event_area">{vi.spaceTypes.event_area}</option><option value="bbq_area">{vi.spaceTypes.bbq_area}</option><option value="warehouse">{vi.spaceTypes.warehouse}</option><option value="parking">{vi.spaceTypes.parking}</option><option value="other">{vi.spaceTypes.other}</option></select></div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2"><label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.spaceName}</label><input type="text" required value={spaceFormData.name} onChange={(e) => setSpaceFormData({ ...spaceFormData, name: e.target.value })} placeholder="Ví dụ: Phòng VIP 101 hoặc Phòng họp A" className={fieldClass} /></div>
-            <div><label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.code}</label><input type="text" required value={spaceFormData.code} onChange={(e) => setSpaceFormData({ ...spaceFormData, code: e.target.value })} placeholder="Ví dụ: PS-101" className={`${fieldClass} font-mono uppercase`} /></div>
+            <div className="sm:col-span-2"><label htmlFor="spaces-view-field-5" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.spaceName}</label><input id="spaces-view-field-5" type="text" required value={spaceFormData.name} onChange={(e) => setSpaceFormData({ ...spaceFormData, name: e.target.value })} placeholder="Ví dụ: Phòng VIP 101 hoặc Phòng họp A" className={fieldClass} /></div>
+            <div><label htmlFor="spaces-view-field-6" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.code}</label><input id="spaces-view-field-6" type="text" required value={spaceFormData.code} onChange={(e) => setSpaceFormData({ ...spaceFormData, code: e.target.value })} placeholder="Ví dụ: PS-101" className={`${fieldClass} font-mono uppercase`} /></div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div><label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.capacity}</label><input type="number" min={1} value={spaceFormData.capacity} onChange={(e) => setSpaceFormData({ ...spaceFormData, capacity: Number(e.target.value) })} className={fieldClass} /></div>
-            <div><label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.floorZone}</label><input type="text" value={spaceFormData.floorZone} onChange={(e) => setSpaceFormData({ ...spaceFormData, floorZone: e.target.value })} placeholder="Ví dụ: Tầng 2 Khu Đông" className={fieldClass} /></div>
+            <div><label htmlFor="spaces-view-field-7" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.capacity}</label><input id="spaces-view-field-7" type="number" min={1} value={spaceFormData.capacity} onChange={(e) => setSpaceFormData({ ...spaceFormData, capacity: Number(e.target.value) })} className={fieldClass} /></div>
+            <div><label htmlFor="spaces-view-field-8" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.floorZone}</label><input id="spaces-view-field-8" type="text" value={spaceFormData.floorZone} onChange={(e) => setSpaceFormData({ ...spaceFormData, floorZone: e.target.value })} placeholder="Ví dụ: Tầng 2 Khu Đông" className={fieldClass} /></div>
           </div>
-          <div><label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.description}</label><textarea rows={2} value={spaceFormData.description} onChange={(e) => setSpaceFormData({ ...spaceFormData, description: e.target.value })} placeholder="Đặc điểm, tầm nhìn hoặc quy định sử dụng..." className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs" /></div>
-          <div><label className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.amenities}</label><input type="text" value={spaceFormData.amenitiesStr} onChange={(e) => setSpaceFormData({ ...spaceFormData, amenitiesStr: e.target.value })} placeholder="Giường King, Điều hòa, TV, Tủ lạnh nhỏ" className={fieldClass} /></div>
+          <div><label htmlFor="spaces-view-field-9" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.description}</label><textarea id="spaces-view-field-9" rows={2} value={spaceFormData.description} onChange={(e) => setSpaceFormData({ ...spaceFormData, description: e.target.value })} placeholder="Đặc điểm, tầm nhìn hoặc quy định sử dụng..." className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs" /></div>
+          <div><label htmlFor="spaces-view-field-10" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.amenities}</label><input id="spaces-view-field-10" type="text" value={spaceFormData.amenitiesStr} onChange={(e) => setSpaceFormData({ ...spaceFormData, amenitiesStr: e.target.value })} placeholder="Giường King, Điều hòa, TV, Tủ lạnh nhỏ" className={fieldClass} /></div>
           <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm sm:static sm:mx-0 sm:flex-row sm:justify-end sm:bg-white sm:p-0 sm:pt-4 sm:backdrop-blur-none">
             <button type="button" onClick={() => setIsSpaceModalOpen(false)} className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:w-auto">{vi.common.cancel}</button>
             <button disabled={mutationPending} type="submit" className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 sm:w-auto">{editingSpace ? vi.common.save : vi.spaces.addSpace}</button>

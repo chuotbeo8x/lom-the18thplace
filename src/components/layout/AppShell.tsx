@@ -148,6 +148,12 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col font-sans overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-indigo-700 focus:shadow-lg focus:ring-2 focus:ring-indigo-500"
+      >
+        Bỏ qua tới nội dung
+      </a>
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
         <div className="w-full flex min-h-16 items-center gap-2 px-3 py-2 sm:px-6 sm:py-0 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
@@ -157,6 +163,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 setCurrentLocationId(null);
                 selectTab('today');
               }}
+              aria-label="Về Tổng quan hôm nay"
               className="flex shrink-0 items-center gap-2.5 rounded-lg text-left group"
             >
               <img
@@ -439,7 +446,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         </div>
       )}
 
-      <main className="flex-1 min-w-0 w-full px-3 py-4 sm:px-6 sm:py-6 lg:px-8">{children}</main>
+      <main id="main-content" tabIndex={-1} className="focus:outline-hidden flex-1 min-w-0 w-full px-3 py-4 sm:px-6 sm:py-6 lg:px-8">{children}</main>
 
       <footer className="bg-white border-t border-slate-200 py-4 mt-12 text-xs text-slate-500">
         <div className="w-full px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">

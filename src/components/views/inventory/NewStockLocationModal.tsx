@@ -32,8 +32,8 @@ export function NewStockLocationModal({ setIsNewStockLocationModalOpen, handleCr
         <form onSubmit={handleCreateStockLocation} className="space-y-4">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.common.location} <span className="text-rose-500">*</span></label>
-            <select
+            <label htmlFor="new-stock-location-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.common.location} <span className="text-rose-500">*</span></label>
+            <select id="new-stock-location-modal-field-1"
               value={newStockLocData.locationId}
               disabled={Boolean(currentLocationId)}
               onChange={(e) => setNewStockLocData((prev) => ({ ...prev, locationId: e.target.value }))}
@@ -48,8 +48,8 @@ export function NewStockLocationModal({ setIsNewStockLocationModalOpen, handleCr
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
-            <input
+            <label htmlFor="new-stock-location-modal-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
+            <input id="new-stock-location-modal-field-2"
               type="text"
               required
               placeholder="VD: Tủ buồng phòng Tầng 3 / Tủ lễ tân"
@@ -60,8 +60,8 @@ export function NewStockLocationModal({ setIsNewStockLocationModalOpen, handleCr
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.code} <span className="text-rose-500">*</span></label>
-            <input
+            <label htmlFor="new-stock-location-modal-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.code} <span className="text-rose-500">*</span></label>
+            <input id="new-stock-location-modal-field-3"
               type="text"
               required
               placeholder="VD: SGN-WH-HK3"
@@ -72,8 +72,8 @@ export function NewStockLocationModal({ setIsNewStockLocationModalOpen, handleCr
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.description}</label>
-            <input
+            <label htmlFor="new-stock-location-modal-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.description}</label>
+            <input id="new-stock-location-modal-field-4"
               type="text"
               placeholder="Mô tả vị trí đặt tủ/kho để nhân sự dễ nhận biết..."
               value={newStockLocData.description}

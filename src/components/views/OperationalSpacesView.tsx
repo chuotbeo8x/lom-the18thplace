@@ -55,6 +55,7 @@ export const OperationalSpacesView: React.FC = () => {
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
           <input
+            aria-label={vi.spaces.searchPlaceholder}
             type="text"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
@@ -100,10 +101,10 @@ export const OperationalSpacesView: React.FC = () => {
 
                 {mayUpdateHousekeeping && (
                   <div className="border-t border-slate-100 pt-3">
-                    <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                    <label htmlFor="operational-spaces-view-field-1" className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
                       <SlidersHorizontal className="h-3.5 w-3.5" /> {vi.spaces.housekeepingStatus}
                     </label>
-                    <select
+                    <select id="operational-spaces-view-field-1"
                       disabled={mutationPending}
                       value={space.housekeepingStatus}
                       onChange={(event) => void updateHousekeeping(space.id, event.target.value as SpaceHousekeepingStatus)}
