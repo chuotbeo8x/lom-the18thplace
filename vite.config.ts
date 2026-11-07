@@ -20,6 +20,8 @@ export default defineConfig(() => {
             if (!id.includes('node_modules')) return undefined;
             if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
             if (id.includes('node_modules/@supabase/')) return 'vendor-supabase';
+            // Only loaded when VITE_SENTRY_DSN is set (dynamic import in errorReporting.ts).
+            if (id.includes('node_modules/@sentry')) return 'vendor-sentry';
             return 'vendor';
           },
         },

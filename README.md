@@ -66,6 +66,13 @@ is applied, so the order above is recommended but not required.
 
 ## Operations
 
+- **Error monitoring (optional):** set `VITE_SENTRY_DSN` (and optionally
+  `VITE_SENTRY_ENVIRONMENT`) in Vercel to report crashes and unhandled errors to
+  Sentry. Without it nothing is loaded or sent. Reports carry no personal data: no
+  user info, cookies, headers, bodies or query strings; e-mail addresses and phone
+  numbers are masked; people are identified by internal id and roles only
+  (`src/services/errorReporting.ts`). If the site sets a Content-Security-Policy,
+  allow the DSN's ingest host in `connect-src`.
 - **Backups:** nightly encrypted backup via GitHub Actions — setup and restore in
   `docs/DATABASE_BACKUP.md`.
 - **Pilot readiness:** `docs/PRODUCTION_READINESS_REAL_STAFF_PILOT.md`.
