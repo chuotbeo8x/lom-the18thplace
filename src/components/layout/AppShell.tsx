@@ -61,6 +61,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     { id: 'loc_overview', label: vi.nav.locationOverview, icon: LayoutDashboard },
     { id: 'loc_spaces', label: vi.nav.spaces, icon: Layers },
     { id: 'loc_bookings', label: vi.nav.bookings, icon: BookOpen },
+    { id: 'loc_calendar', label: vi.nav.calendar, icon: Calendar },
     { id: 'loc_tasks', label: vi.nav.tasks, icon: CheckSquare },
     { id: 'loc_maintenance', label: vi.nav.maintenance, icon: Wrench },
     { id: 'loc_assets', label: vi.nav.assets, icon: Box },

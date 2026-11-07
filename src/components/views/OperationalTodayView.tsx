@@ -56,6 +56,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
   const destinationCandidates: Destination[] = currentLocationId
     ? [
         { id: 'loc_spaces', label: vi.nav.spaces, description: `${dirtySpaces.length} không gian cần vệ sinh`, icon: Layers },
+        { id: 'loc_calendar', label: vi.nav.calendar, description: vi.myWork.calendarHint, icon: CalendarDays },
         { id: 'loc_tasks', label: vi.nav.tasks, description: `${openTasks.length} nhiệm vụ đang mở`, icon: CheckSquare },
         { id: 'loc_maintenance', label: vi.nav.maintenance, description: `${openIssues.length} sự cố đang mở`, icon: Wrench },
         { id: 'loc_assets', label: vi.nav.assets, description: 'Tài sản trong phạm vi cơ sở', icon: Box },

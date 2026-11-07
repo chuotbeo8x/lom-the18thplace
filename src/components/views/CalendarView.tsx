@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
 import { shortCode } from '../../services/displayCodes';
-import { vi, formatCurrency } from '../../locales/vi';
+import { vi, formatCurrency, getLocalizedStatus } from '../../locales/vi';
 import {
   formatOperationalDateTime,
   getCalendarBookingsForSpaceDate,
@@ -128,6 +128,14 @@ export const CalendarView: React.FC = () => {
         </div>
       </div>
 
+      {/* Colour legend: what each cell colour means. */}
+      <ul aria-label="Chú giải màu" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700 shadow-2xs">
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-amber-300 bg-amber-100" />Đã đặt, chưa nhận phòng</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm bg-indigo-600" />Khách đang ở</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-rose-300 bg-rose-100" />Khóa bảo trì</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border border-slate-200 bg-white" />Trống</li>
+      </ul>
+
       {/* Calendar Matrix Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
         <div className="overflow-x-auto overscroll-x-contain">
@@ -199,6 +207,7 @@ export const CalendarView: React.FC = () => {
                                 <button
                                   key={activeBooking.id}
                                   type="button"
+                                  title={`${activeBooking.customer.name} · ${getLocalizedStatus(activeBooking.bookingStatus)}`}
                                   onClick={() => setSelectedBookingId(activeBooking.id)}
                                   className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-[11px] font-semibold shadow-2xs transition-all ${
                                     activeBooking.bookingStatus === 'checked_in'
@@ -206,7 +215,7 @@ export const CalendarView: React.FC = () => {
                                       : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300'
                                   }`}
                                 >
-                                  <span className="block break-words leading-tight">
+                                  <span className="line-clamp-2 break-words leading-tight">
                                     {activeBooking.customer.name}
                                   </span>
                                   <span className="block truncate text-[9px] opacity-80 uppercase font-mono">
@@ -223,9 +232,7 @@ export const CalendarView: React.FC = () => {
                               <span className="block break-words opacity-80">{activeIssue.description}</span>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-slate-300 font-mono select-none hover:text-slate-500">
-                              Trống
-                            </span>
+                            <span className="sr-only">Trống</span>
                           )}
                         </td>
                       );

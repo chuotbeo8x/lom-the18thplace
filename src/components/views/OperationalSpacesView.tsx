@@ -65,23 +65,26 @@ export const OperationalSpacesView: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filteredSpaces.map((space) => {
           const location = locations.find((candidate) => candidate.id === space.locationId);
           const mayUpdateHousekeeping = canSetSpaceHousekeepingStatus(currentUser, space.locationId);
           const pendingTurnover = getPendingBookingTurnoverForSpace(space.id, bookings, tasks, closedTasksSince);
           return (
             <article key={space.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-              <div className="relative h-32 bg-slate-100">
-                {space.images[0] && <img src={space.images[0]} alt="" className="h-full w-full object-cover" />}
-                <span className="absolute left-3 top-3 rounded bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] text-white">
-                  {space.code}
-                </span>
-              </div>
+              {/* Only rooms with a photo get the image strip; an empty grey block wasted ~120px per card on phones. */}
+              {space.images[0] && (
+                <div className="h-24 bg-slate-100 sm:h-32">
+                  <img src={space.images[0]} alt="" className="h-full w-full object-cover" />
+                </div>
+              )}
 
-              <div className="space-y-3 p-4">
+              <div className="space-y-3 p-3 sm:p-4">
                 <div>
-                  <h2 className="break-words text-sm font-bold text-slate-900">{space.name}</h2>
+                  <h2 className="flex flex-wrap items-baseline gap-x-2 break-words text-sm font-bold text-slate-900">
+                    {space.name}
+                    <span className="font-mono text-xs font-medium text-slate-500">{space.code}</span>
+                  </h2>
                   <p className="mt-0.5 break-words text-[11px] text-slate-500">
                     {location?.name} {space.floorZone ? `• ${space.floorZone}` : ''}
                   </p>
@@ -90,7 +93,10 @@ export const OperationalSpacesView: React.FC = () => {
                 <div className="flex flex-wrap gap-1.5">
                   <Badge status={space.operationalStatus} label={`Vận hành: ${getLocalizedStatus(space.operationalStatus)}`} size="sm" />
                   <Badge status={space.occupancyStatus} label={`Hiện trạng: ${getLocalizedStatus(space.occupancyStatus)}`} size="sm" />
-                  <Badge status={space.housekeepingStatus} label={`Vệ sinh: ${getLocalizedStatus(space.housekeepingStatus)}`} size="sm" />
+                  {/* While the post-checkout cleaning task is open the room is not ready, whatever the stored flag says. */}
+                  {pendingTurnover && space.housekeepingStatus === 'clean'
+                    ? <Badge status="dirty" label={`Vệ sinh: ${vi.spaces.awaitingTurnover}`} size="sm" />
+                    : <Badge status={space.housekeepingStatus} label={`Vệ sinh: ${getLocalizedStatus(space.housekeepingStatus)}`} size="sm" />}
                 </div>
 
                 {pendingTurnover && (

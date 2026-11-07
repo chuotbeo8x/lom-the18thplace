@@ -157,6 +157,7 @@ export type AppViewId =
   | 'loc_overview'
   | 'loc_spaces'
   | 'loc_bookings'
+  | 'loc_calendar'
   | 'loc_tasks'
   | 'loc_maintenance'
   | 'loc_assets'
@@ -181,6 +182,7 @@ export const LOCATION_NAVIGATION_VIEW_IDS: readonly AppViewId[] = [
   'loc_overview',
   'loc_spaces',
   'loc_bookings',
+  'loc_calendar',
   'loc_tasks',
   'loc_maintenance',
   'loc_assets',
@@ -210,6 +212,7 @@ const APP_VIEW_ROLES: Record<AppViewId, readonly PersonRole[]> = {
   loc_overview: ALL_ROLES,
   loc_spaces: OPERATIONAL_BOOKING_CONTEXT_ROLES,
   loc_bookings: BOOKING_WORKSPACE_ROLES,
+  loc_calendar: OPERATIONAL_BOOKING_CONTEXT_ROLES,
   loc_tasks: TASK_SCREEN_ROLES,
   loc_maintenance: MAINTENANCE_REPORTER_ROLES,
   loc_assets: ASSET_SCREEN_ROLES,

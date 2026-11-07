@@ -176,6 +176,41 @@ export const BookingsView: React.FC = () => {
     }
   });
 
+  const bookingActions = (bk: Booking) => {
+    const blocked = mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId);
+    return (
+      <>
+        {bk.bookingStatus === 'pending' && (
+          <button disabled={blocked} onClick={() => handleStatusChange(bk.id, 'confirmed')} className="min-h-10 rounded-md px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Xác nhận</button>
+        )}
+        {bk.bookingStatus === 'confirmed' && (
+          <button
+            disabled={blocked} onClick={() => handleStatusChange(bk.id, 'checked_in')}
+            className="min-h-10 rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700"
+          >
+            {vi.today.checkInAction}
+          </button>
+        )}
+        {bk.bookingStatus === 'checked_in' && (
+          <button
+            disabled={blocked} onClick={() => handleStatusChange(bk.id, 'checked_out')}
+            className="min-h-10 rounded-md bg-amber-600 px-3 text-[11px] font-semibold text-white hover:bg-amber-700"
+          >
+            {vi.today.checkOutAction}
+          </button>
+        )}
+        {['draft','inquiry','pending','confirmed'].includes(bk.bookingStatus) && (
+          <button
+            disabled={blocked} onClick={() => handleStatusChange(bk.id, 'cancelled')}
+            className="min-h-10 rounded-md bg-slate-100 px-3 text-[11px] text-rose-700 hover:bg-rose-100"
+          >
+            Hủy
+          </button>
+        )}
+            </>
+    );
+  };
+
   const fieldClass = 'min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500';
 
   return (
@@ -227,7 +262,7 @@ export const BookingsView: React.FC = () => {
               <option value="confirmed">{vi.statuses.confirmed}</option>
               <option value="checked_in">{vi.statuses.checked_in}</option>
               <option value="checked_out">{vi.statuses.checked_out}</option>
-              <option value="pending">{vi.statuses.draft}</option>
+              <option value="pending">{vi.statuses.pending}</option>
               <option value="cancelled">{vi.statuses.cancelled}</option>
             </select>
 
@@ -250,7 +285,41 @@ export const BookingsView: React.FC = () => {
 
       {/* Booking List Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-        <div className="overflow-x-auto overscroll-x-contain">
+        {/* Phones: one card per booking, so status, payment and the main action stay on screen. */}
+        <ul className="divide-y divide-slate-100 md:hidden" aria-label={vi.bookings.title}>
+          {filteredBookings.length === 0 ? (
+            <li className="py-8 text-center text-xs text-slate-500">{vi.empty.noBookings}</li>
+          ) : filteredBookings.map((bk) => {
+            const loc = locations.find((l) => l.id === bk.locationId);
+            const spaceNames = spaces.filter((s) => bk.spaceIds.includes(s.id)).map((s) => s.name).join(', ') || 'Chưa gán không gian';
+            const hasFullRead = ((bk as ReadScopedBooking).readAccess ?? 'full') === 'full';
+            return (
+              <li key={bk.id} className="space-y-2 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="break-words text-sm font-semibold text-slate-900">{bk.customer.name}</div>
+                    <div className="break-words text-xs text-slate-600">{spaceNames} · {bk.guestCount} {vi.today.guests}</div>
+                  </div>
+                  <Badge status={bk.bookingStatus} />
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                  <span className="font-medium text-slate-900">
+                    {formatOperationalDate(bk.startDateTime, loc?.timezone)} – {formatOperationalDate(bk.endDateTime, loc?.timezone)}
+                  </span>
+                  <span className="font-mono" title={bk.id}>#{shortCode(bk.id)}</span>
+                  {hasFullRead && (
+                    <span className="flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-900">{formatCurrency(bk.pricing.totalAmount, bk.pricing.currency)}</span>
+                      <Badge status={bk.paymentStatus} size="sm" />
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">{bookingActions(bk)}</div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto overscroll-x-contain md:block">
           <table className="min-w-[980px] w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
@@ -315,35 +384,7 @@ export const BookingsView: React.FC = () => {
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                          {bk.bookingStatus === 'pending' && (
-                            <button disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'confirmed')} className="min-h-10 rounded-md px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Xác nhận</button>
-                          )}
-                          {bk.bookingStatus === 'confirmed' && (
-                            <button
-                              disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'checked_in')}
-                              className="min-h-10 rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700"
-                            >
-                              {vi.today.checkInAction}
-                            </button>
-                          )}
-                          {bk.bookingStatus === 'checked_in' && (
-                            <button
-                              disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'checked_out')}
-                              className="min-h-10 rounded-md bg-amber-600 px-3 text-[11px] font-semibold text-white hover:bg-amber-700"
-                            >
-                              {vi.today.checkOutAction}
-                            </button>
-                          )}
-                          {['draft','inquiry','pending','confirmed'].includes(bk.bookingStatus) && (
-                            <button
-                              disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleStatusChange(bk.id, 'cancelled')}
-                              className="min-h-10 rounded-md bg-slate-100 px-3 text-[11px] text-rose-700 hover:bg-rose-100"
-                            >
-                              Hủy
-                            </button>
-                          )}
-                        </div>
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">{bookingActions(bk)}</div>
                       </td>
                     </tr>
                   );

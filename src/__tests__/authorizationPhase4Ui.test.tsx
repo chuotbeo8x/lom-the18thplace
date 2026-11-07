@@ -105,13 +105,13 @@ describe('Authorization Phase 4 role-aware UI projection', () => {
   });
 
   it.each([
-    ['owner', ['loc_overview','loc_spaces','loc_bookings','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
-    ['admin', ['loc_overview','loc_spaces','loc_bookings','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
-    ['location_manager', ['loc_overview','loc_spaces','loc_bookings','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
-    ['reception', ['loc_overview','loc_spaces','loc_bookings','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
-    ['housekeeping', ['loc_overview','loc_spaces','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
-    ['maintenance', ['loc_overview','loc_spaces','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people']],
-    ['security', ['loc_overview','loc_spaces','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
+    ['owner', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
+    ['admin', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
+    ['location_manager', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
+    ['reception', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
+    ['housekeeping', ['loc_overview','loc_spaces','loc_calendar','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
+    ['maintenance', ['loc_overview','loc_spaces','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people']],
+    ['security', ['loc_overview','loc_spaces','loc_calendar','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
     ['accountant', ['loc_overview','loc_inventory','loc_people']],
     ['collaborator', ['loc_overview','loc_tasks','loc_inventory','loc_people']],
   ] as Array<[PersonRole, string[]]>)('projects the assigned-Location navigation for %s', (role, expected) => {
@@ -190,6 +190,7 @@ describe('Authorization Phase 4 role-aware UI projection', () => {
     expect(navigationLabels(tree, 'Điều hướng chính')).toEqual([
       vi.nav.locationOverview,
       vi.nav.spaces,
+      vi.nav.calendar,
       vi.nav.tasks,
       vi.nav.maintenance,
       vi.nav.inventory,
