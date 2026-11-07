@@ -1,0 +1,145 @@
+// UI/UX audit runner: screenshots + axe-core (WCAG 2.2 AA) + touch-target checks for
+// every role × screen × viewport of the audit harness (audit/), with a frozen clock.
+//
+// Usage: node scripts/ui-audit.mjs [outputDir]   (default: ui-audit-output/)
+// Needs Playwright with Chromium available (e.g. `npx playwright install chromium`).
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+
+const out = resolve(process.argv[2] ?? 'ui-audit-output');
+const PORT = 4317;
+const BASE = `http://127.0.0.1:${PORT}/audit/index.html`;
+const FIXED_NOW = new Date('2026-11-06T09:30:00+07:00');
+
+const VIEWPORTS = {
+  phone: { width: 390, height: 844, isMobile: true, hasTouch: true },
+  tablet: { width: 768, height: 1024, isMobile: true, hasTouch: true },
+  desktop: { width: 1280, height: 800 },
+};
+const ROLES = ['owner', 'location_manager', 'reception', 'housekeeping', 'maintenance', 'accountant'];
+const GLOBAL_TABS = ['today', 'locations', 'calendar', 'bookings', 'tasks', 'maintenance', 'assets', 'inventory', 'people', 'activity'];
+const LOCATION_TABS = ['loc_overview', 'loc_spaces', 'loc_bookings', 'loc_tasks', 'loc_maintenance', 'loc_assets', 'loc_inventory', 'loc_people', 'loc_activity'];
+const GATES = ['signed_out', 'password_change_required', 'no_access', 'error'];
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+async function startServer() {
+  const server = spawn(resolve('node_modules/.bin/vite'), ['--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+    env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' }, stdio: 'pipe',
+  });
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(BASE)).ok) return server; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  server.kill();
+  throw new Error('audit harness did not start');
+}
+
+async function inspect(page, viewportName) {
+  await page.addScriptTag({ content: axeSource });
+  const axe = await page.evaluate(async (tags) => {
+    const result = await window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
+    return result.violations.map((v) => ({
+      id: v.id, impact: v.impact, help: v.help, helpUrl: v.helpUrl, nodes: v.nodes.length,
+      samples: v.nodes.slice(0, 3).map((n) => ({ target: n.target.join(' '), summary: n.failureSummary?.split('\n').slice(0, 3).join(' ') })),
+    }));
+  }, AXE_TAGS);
+  // WCAG 2.5.8 (AA) needs >= 24x24 CSS px; 44x44 is the practical goal for touch use.
+  const targets = await page.evaluate(() => {
+    const selector = 'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [tabindex]:not([tabindex="-1"])';
+    const small = []; let under44 = 0; let total = 0;
+    for (const el of document.querySelectorAll(selector)) {
+      const r = el.getBoundingClientRect(); const style = getComputedStyle(el);
+      if (!r.width || !r.height || style.visibility === 'hidden' || style.display === 'none') continue;
+      total++;
+      if (r.width < 44 || r.height < 44) under44++;
+      if (r.width < 24 || r.height < 24) {
+        small.push({ tag: el.tagName.toLowerCase(), size: `${Math.round(r.width)}x${Math.round(r.height)}`,
+          label: (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || el.getAttribute('placeholder') || '').trim().slice(0, 40) });
+      }
+    }
+    return { total, under44, under24: small.length, small: small.slice(0, 8) };
+  });
+  const heading = await page.evaluate(() => document.querySelector('main h1, h1')?.textContent?.trim() ?? '');
+  const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  return { axe, targets: viewportName === 'desktop' ? { ...targets, under44: null } : targets, heading, overflowX };
+}
+
+async function main() {
+  mkdirSync(out, { recursive: true });
+  const server = await startServer();
+  const browser = await chromium.launch();
+  const results = [];
+  try {
+    for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+      const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.isMobile, hasTouch: viewport.hasTouch, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+      const page = await context.newPage();
+      await page.clock.setFixedTime(FIXED_NOW);
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      const visit = async (key, query) => {
+        errors.length = 0;
+        await page.goto(`${BASE}?${new URLSearchParams(query)}`);
+        await page.waitForFunction(() => document.documentElement.dataset.auditReady === 'true');
+        await page.waitForTimeout(150);
+        const file = join('screens', viewportName, `${key}.png`);
+        mkdirSync(join(out, 'screens', viewportName), { recursive: true });
+        await page.screenshot({ path: join(out, file), fullPage: true });
+        const found = await inspect(page, viewportName);
+        results.push({ viewport: viewportName, key, query, screenshot: file, errors: [...errors], ...found });
+        process.stdout.write('.');
+      };
+      for (const gate of GATES) await visit(`gate-${gate}`, { gate });
+      for (const role of ROLES) {
+        const seen = new Set();
+        for (const tab of GLOBAL_TABS) {
+          await visit(`${role}-${tab}`, { role, tab });
+          const last = results.at(-1);
+          if (seen.has(last.heading)) { last.duplicateOf = last.heading; } else seen.add(last.heading);
+        }
+        for (const tab of LOCATION_TABS) await visit(`${role}-l1-${tab}`, { role, tab, location: 'l1' });
+      }
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    server.kill();
+  }
+  writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
+  writeFileSync(join(out, 'summary.md'), summarize(results));
+  process.stdout.write(`\n${results.length} screens → ${out}\n`);
+}
+
+function summarize(results) {
+  const rules = new Map();
+  for (const r of results) for (const v of r.axe) {
+    const entry = rules.get(v.id) ?? { ...v, screens: 0, nodes: 0, examples: [] };
+    entry.screens++; entry.nodes += v.nodes;
+    if (entry.examples.length < 4) entry.examples.push(`${r.viewport}/${r.key}: ${v.samples[0]?.target}`);
+    rules.set(v.id, entry);
+  }
+  const order = { critical: 0, serious: 1, moderate: 2, minor: 3 };
+  const lines = ['# UI audit — automated results', '', `Screens: ${results.length}`, '',
+    '## axe-core (WCAG 2.2 AA)', '', '| Rule | Impact | Screens | Nodes | Help |', '|---|---|---|---|---|'];
+  for (const v of [...rules.values()].sort((a, b) => order[a.impact] - order[b.impact] || b.screens - a.screens)) {
+    lines.push(`| \`${v.id}\` | ${v.impact} | ${v.screens} | ${v.nodes} | ${v.help} |`);
+  }
+  lines.push('', '### Examples');
+  for (const v of rules.values()) lines.push(`- \`${v.id}\`: ${v.examples.join('; ')}`);
+  lines.push('', '## Touch targets (phone/tablet)', '', '| Screen | <24px (AA fail) | <44px | Interactive | Samples |', '|---|---|---|---|---|');
+  for (const r of results.filter((x) => x.viewport !== 'desktop' && x.targets.under24)) {
+    lines.push(`| ${r.viewport}/${r.key} | ${r.targets.under24} | ${r.targets.under44} | ${r.targets.total} | ${r.targets.small.map((s) => `${s.tag} ${s.size} "${s.label}"`).join('; ')} |`);
+  }
+  lines.push('', '## Horizontal overflow', '');
+  for (const r of results.filter((x) => x.overflowX)) lines.push(`- ${r.viewport}/${r.key}`);
+  lines.push('', '## Runtime errors', '');
+  for (const r of results.filter((x) => x.errors.length)) lines.push(`- ${r.viewport}/${r.key}: ${r.errors.join(' | ')}`);
+  return lines.join('\n') + '\n';
+}
+
+main().catch((error) => { console.error(error); process.exit(1); });

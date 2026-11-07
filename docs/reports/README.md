@@ -39,6 +39,9 @@ Reports reference each other by file name; they all live in this folder.
 3. `RESPONSIVE_UI_UX_PHASE3_REPORT.md`
 - `RESPONSIVE_UI_UX_FINAL_REPORT.md` — final report
 
+## UI/UX audit (rendered, 2026-11)
+- `UI_UX_AUDIT_2026-11.md` — browser-rendered audit (axe WCAG 2.2 AA, role walkthroughs), findings U1–U23, fix plan and pilot usability script; evidence in `ui-audit-2026-11/`
+
 ## Current planning documents (in `docs/`)
 - `docs/PRODUCTION_READINESS_REAL_STAFF_PILOT.md` — production readiness and real-staff pilot gate
 - `docs/PWA_PLAN.md` — PWA plan

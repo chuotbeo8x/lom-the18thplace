@@ -64,6 +64,11 @@ is applied, so the order above is recommended but not required.
 - **Backups:** nightly encrypted backup via GitHub Actions — setup and restore in
   `docs/DATABASE_BACKUP.md`.
 - **Pilot readiness:** `docs/PRODUCTION_READINESS_REAL_STAFF_PILOT.md`.
+- **UI/UX audit:** `audit/` is a development-only harness that renders every screen
+  per role with realistic fixtures (`bun run dev`, then `/audit/index.html?role=reception&tab=bookings`).
+  `node scripts/ui-audit.mjs` (screenshots + axe-core WCAG 2.2 AA) and
+  `node scripts/ui-walkthrough.mjs` (role task walkthroughs) write to `ui-audit-output/`.
+  Latest report: `docs/reports/UI_UX_AUDIT_2026-11.md`.
 - **Hosted acceptance (manual, writes test data to the target project):**
   `scripts/full-product-hosted-uat.mjs`, `scripts/full-product-browser-uat.mjs` and
   `scripts/staff-account-hosted-test.mjs`. Each script states its required environment
