@@ -28,7 +28,7 @@ export function MinimumStockSettingsTab({ activeInventoryItems, activeLocationsL
           return (
             <div key={item.id} className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <span className="text-xs font-mono text-slate-400">{item.code}</span>
+                <span className="text-xs font-mono text-slate-500">{item.code}</span>
                 <h3 className="font-bold text-slate-900 text-sm">{item.name}</h3>
                 <p className="text-xs text-slate-500 mt-0.5">Mặc định hệ thống: {item.minimumStock} {item.baseUnit}</p>
               </div>
@@ -66,7 +66,7 @@ export function MinimumStockSettingsTab({ activeInventoryItems, activeLocationsL
                         }}
                         className="w-16 px-2 py-0.5 text-center font-mono text-xs font-bold border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
                       />
-                      <span className="text-xs text-slate-400">{item.baseUnit}</span>
+                      <span className="text-xs text-slate-500">{item.baseUnit}</span>
                     </div>
                   );
                 })}

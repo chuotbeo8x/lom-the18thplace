@@ -90,7 +90,7 @@ export const CalendarView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center shrink-0 font-bold">
+          <div className="w-12 h-12 rounded-xl bg-sky-500/10 text-sky-700 flex items-center justify-center shrink-0 font-bold">
             <Calendar className="w-6 h-6" />
           </div>
           <div className="min-w-0">
@@ -150,7 +150,7 @@ export const CalendarView: React.FC = () => {
                   return (
                     <th
                       key={idx}
-                      className={`min-w-[80px] border-r border-slate-100 px-1.5 py-3 text-center text-[11px] sm:min-w-[100px] sm:px-2 ${
+                      className={`min-w-[80px] border-r border-slate-100 px-1.5 py-3 text-center text-xs sm:min-w-[100px] sm:px-2 ${
                         isToday ? 'bg-indigo-50/80 text-indigo-900 font-bold' : ''
                       }`}
                     >
@@ -172,7 +172,7 @@ export const CalendarView: React.FC = () => {
                     {/* Space Info Sticky Column */}
                     <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-3 py-3 sm:px-4">
                       <div className="break-words font-bold text-xs text-slate-900">{space.name}</div>
-                      <div className="mt-0.5 break-words text-[10px] text-slate-400">{loc?.name}</div>
+                      <div className="mt-0.5 break-words text-xs text-slate-500">{loc?.name}</div>
                       <div className="flex flex-wrap items-center gap-1 mt-1">
                         <Badge status={space.operationalStatus} size="sm" />
                       </div>
@@ -209,7 +209,7 @@ export const CalendarView: React.FC = () => {
                                   type="button"
                                   title={`${activeBooking.customer.name} · ${getLocalizedStatus(activeBooking.bookingStatus)}`}
                                   onClick={() => setSelectedBookingId(activeBooking.id)}
-                                  className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-[11px] font-semibold shadow-2xs transition-all ${
+                                  className={`min-h-11 w-full min-w-0 rounded p-1.5 text-left text-xs font-semibold shadow-2xs transition-all ${
                                     activeBooking.bookingStatus === 'checked_in'
                                       ? 'bg-indigo-600 text-white hover:bg-indigo-700'
                                       : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300'
@@ -218,14 +218,14 @@ export const CalendarView: React.FC = () => {
                                   <span className="line-clamp-2 break-words leading-tight">
                                     {activeBooking.customer.name}
                                   </span>
-                                  <span className="block truncate text-[9px] opacity-80 uppercase font-mono">
+                                  <span className="block truncate text-xs uppercase font-mono">
                                     #{shortCode(activeBooking.id)}
                                   </span>
                                 </button>
                               ))}
                             </div>
                           ) : activeIssue && space.operationalStatus === 'maintenance' ? (
-                            <div className="min-h-11 rounded bg-rose-100 border border-rose-300 p-1 text-left text-[10px] font-semibold text-rose-900">
+                            <div className="min-h-11 rounded bg-rose-100 border border-rose-300 p-1 text-left text-xs font-semibold text-rose-900">
                               <span className="flex items-center gap-1 font-bold">
                                 <Wrench className="w-3 h-3 text-rose-700 shrink-0" /> Khóa bảo trì
                               </span>

@@ -40,7 +40,7 @@ export const ActivityView: React.FC = () => {
       {/* Filter Bar */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
           <input aria-label={vi.activity.searchPlaceholder}
             type="text"
             placeholder={vi.activity.searchPlaceholder}
@@ -64,23 +64,23 @@ export const ActivityView: React.FC = () => {
 
                 <div className="min-w-0 space-y-2 rounded-lg border border-slate-200/80 bg-slate-50/80 p-3">
                   <div className="flex min-w-0 flex-col gap-1 text-xs min-[430px]:flex-row min-[430px]:items-start min-[430px]:justify-between">
-                    <span className="min-w-0 break-all font-mono text-[11px] font-bold text-indigo-700">
+                    <span className="min-w-0 break-all font-mono text-xs font-bold text-indigo-700">
                       {log.action}
                     </span>
-                    <span className="shrink-0 text-[11px] text-slate-400">
+                    <span className="shrink-0 text-xs text-slate-500">
                       {formatDateTime(log.createdAt)}
                     </span>
                   </div>
 
                   <p className="break-words text-xs font-medium leading-relaxed text-slate-800">{log.description}</p>
 
-                  <div className="flex min-w-0 flex-col gap-1.5 pt-1 text-[11px] text-slate-500 min-[430px]:flex-row min-[430px]:flex-wrap min-[430px]:items-center min-[430px]:gap-3">
+                  <div className="flex min-w-0 flex-col gap-1.5 pt-1 text-xs text-slate-500 min-[430px]:flex-row min-[430px]:flex-wrap min-[430px]:items-center min-[430px]:gap-3">
                     <span className="flex min-w-0 items-start gap-1 font-semibold text-slate-700">
-                      <User className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
+                      <User className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
                       <span className="break-words">{log.actorName}</span>
                     </span>
                     {loc && (
-                      <span className="min-w-0 break-words text-slate-400">
+                      <span className="min-w-0 break-words text-slate-500">
                         <span className="hidden min-[430px]:inline">• </span>Địa điểm: {loc.name}
                       </span>
                     )}

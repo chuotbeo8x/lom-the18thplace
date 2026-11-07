@@ -53,7 +53,7 @@ export const OperationalSpacesView: React.FC = () => {
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
           <input
             aria-label={vi.spaces.searchPlaceholder}
             type="text"
@@ -85,7 +85,7 @@ export const OperationalSpacesView: React.FC = () => {
                     {space.name}
                     <span className="font-mono text-xs font-medium text-slate-500">{space.code}</span>
                   </h2>
-                  <p className="mt-0.5 break-words text-[11px] text-slate-500">
+                  <p className="mt-0.5 break-words text-xs text-slate-500">
                     {location?.name} {space.floorZone ? `• ${space.floorZone}` : ''}
                   </p>
                 </div>
@@ -100,14 +100,14 @@ export const OperationalSpacesView: React.FC = () => {
                 </div>
 
                 {pendingTurnover && (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
                     {vi.spaces.turnoverNotice}
                   </p>
                 )}
 
                 {mayUpdateHousekeeping && (
                   <div className="border-t border-slate-100 pt-3">
-                    <label htmlFor={`housekeeping-status-${space.id}`} className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                    <label htmlFor={`housekeeping-status-${space.id}`} className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
                       <SlidersHorizontal className="h-3.5 w-3.5" /> {vi.spaces.housekeepingStatus}
                     </label>
                     <select id={`housekeeping-status-${space.id}`}

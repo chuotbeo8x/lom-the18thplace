@@ -19,7 +19,7 @@ export function InventoryHeader({ currentLocationId, locations, canRecordMovemen
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs">
       <div className="flex items-center gap-3.5">
-        <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
+        <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-700 flex items-center justify-center font-bold">
           <Package className="w-6 h-6" />
         </div>
         <div>

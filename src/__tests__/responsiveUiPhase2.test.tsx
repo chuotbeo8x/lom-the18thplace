@@ -117,7 +117,7 @@ describe('responsive UI Phase 2 core operations', () => {
     expect(withClass(tree, 'w-36 min-w-36').length).toBe(1);
 
     const bookingButton = tree.root.findAllByType('button').find(button =>
-      typeof button.props.className === 'string' && button.props.className.includes('text-[11px]') && button.props.className.includes('shadow-2xs'),
+      typeof button.props.className === 'string' && button.props.className.includes('text-xs') && button.props.className.includes('shadow-2xs'),
     );
     expect(bookingButton).toBeDefined();
     expect(bookingButton!.props.className).toContain('min-h-11');

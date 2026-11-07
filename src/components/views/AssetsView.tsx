@@ -157,7 +157,7 @@ export const AssetsView: React.FC = () => {
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
             <input aria-label={vi.assets.searchPlaceholder}
               type="text"
               placeholder={vi.assets.searchPlaceholder}
@@ -197,7 +197,7 @@ export const AssetsView: React.FC = () => {
               <div className="min-w-0 space-y-2">
                 <div className="flex min-w-0 items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="inline-block max-w-full break-all rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-600">
+                    <span className="inline-block max-w-full break-all rounded bg-indigo-50 px-2 py-0.5 font-mono text-xs font-bold text-indigo-600">
                       {asset.code}
                     </span>
                     <h3 className="mt-1 break-words text-sm font-bold text-slate-900">{asset.name}</h3>
@@ -205,22 +205,22 @@ export const AssetsView: React.FC = () => {
                   <div className="shrink-0"><Badge status={asset.condition} size="sm" /></div>
                 </div>
 
-                <div className="break-words text-[11px] font-medium text-slate-500">Danh mục: {asset.category}</div>
+                <div className="break-words text-xs font-medium text-slate-500">Danh mục: {asset.category}</div>
                 <p className="break-words text-xs text-slate-600 line-clamp-2">{asset.description}</p>
               </div>
 
               <div className="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50 p-2.5 text-xs">
                 <div className="grid min-w-0 grid-cols-1 gap-0.5 text-slate-600 min-[430px]:grid-cols-[auto_minmax(0,1fr)] min-[430px]:gap-2">
-                  <span className="text-slate-400">Địa điểm:</span>
+                  <span className="text-slate-500">Địa điểm:</span>
                   <span className="min-w-0 break-words font-semibold text-slate-900 min-[430px]:text-right">{loc?.name}</span>
                 </div>
                 <div className="grid min-w-0 grid-cols-1 gap-0.5 text-slate-600 min-[430px]:grid-cols-[auto_minmax(0,1fr)] min-[430px]:gap-2">
-                  <span className="text-slate-400">Khu vực / Phòng:</span>
+                  <span className="text-slate-500">Khu vực / Phòng:</span>
                   <span className="min-w-0 break-words font-semibold text-slate-900 min-[430px]:text-right">{space?.name || 'Chưa phân bổ'}</span>
                 </div>
               </div>
 
-              <div className="flex min-w-0 flex-col gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
+              <div className="flex min-w-0 flex-col gap-2 border-t border-slate-100 pt-2 text-xs text-slate-500 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
                 <span className="break-words">
                   {hasFullRead ? `Giá trị: ${formatCurrency(asset.purchasePrice || 0)}` : 'Giá trị: Giới hạn quyền xem'}
                 </span>

@@ -214,10 +214,10 @@ export const TasksView: React.FC = () => {
       </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-        {closedTaskDays && <p className="text-[11px] text-slate-500">{vi.history.closedTaskNote(closedTaskDays)}</p>}
+        {closedTaskDays && <p className="text-xs text-slate-500">{vi.history.closedTaskNote(closedTaskDays)}</p>}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-500" />
             <input aria-label={vi.tasks.searchPlaceholder} type="text" placeholder={vi.tasks.searchPlaceholder} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
@@ -244,7 +244,7 @@ export const TasksView: React.FC = () => {
               <div key={col.id} className="flex min-h-0 min-w-0 flex-col rounded-xl border border-slate-200/80 bg-slate-100/70 p-3 md:min-h-[500px]">
                 <div className="flex items-center justify-between mb-3 px-1 gap-2">
                   <span className="min-w-0 break-words font-bold text-xs uppercase tracking-wider text-slate-600">{col.label}</span>
-                  <span className="shrink-0 bg-slate-200 text-slate-700 px-2 py-0.5 rounded text-[10px] font-mono font-bold">{colTasks.length}</span>
+                  <span className="shrink-0 bg-slate-200 text-slate-700 px-2 py-0.5 rounded text-xs font-mono font-bold">{colTasks.length}</span>
                 </div>
                 <div className="space-y-3 flex-1 min-w-0">
                   {colTasks.map((task) => {
@@ -256,13 +256,13 @@ export const TasksView: React.FC = () => {
                       <div key={task.id} className={`min-w-0 p-3 bg-white rounded-lg border shadow-2xs space-y-2 hover:border-slate-300 transition-all ${overdue ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'}`}>
                         <div className="flex items-start justify-between gap-2"><h4 className="min-w-0 break-words font-bold text-xs text-slate-900 leading-snug">{task.title}</h4><div className="shrink-0"><Badge status={task.priority} size="sm" /></div></div>
                         <p className="text-xs text-slate-500 line-clamp-2 break-words">{task.description}</p>
-                        {space && <div className="text-[10px] font-medium text-slate-500 flex items-start gap-1 min-w-0"><Layers className="w-3 h-3 text-indigo-500 shrink-0 mt-0.5" /> <span className="break-words">{space.name}</span></div>}
+                        {space && <div className="text-xs font-medium text-slate-500 flex items-start gap-1 min-w-0"><Layers className="w-3 h-3 text-indigo-600 shrink-0 mt-0.5" /> <span className="break-words">{space.name}</span></div>}
                         {task.checklist && task.checklist.length > 0 && (
                           <div className="pt-2 border-t border-slate-100 space-y-1">
                             {task.checklist.map((chk) => (
-                              <label key={chk.id} className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded px-1 text-[11px] text-slate-600 hover:bg-slate-50">
-                                <input type="checkbox" checked={chk.completed} disabled={mutationPending || task.status === 'completed' || task.status === 'cancelled' || !canWork} onChange={() => void runMutation(() => toggleChecklistItem(task.id, chk.id))} className="h-4 w-4 shrink-0 rounded text-indigo-600 focus:ring-indigo-500" />
-                                <span className={`min-w-0 break-words ${chk.completed ? 'line-through text-slate-400' : ''}`}>{chk.text}</span>
+                              <label key={chk.id} className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded px-1 text-xs text-slate-600 hover:bg-slate-50">
+                                <input type="checkbox" checked={chk.completed} disabled={mutationPending || task.status === 'completed' || task.status === 'cancelled' || !canWork} onChange={() => void runMutation(() => toggleChecklistItem(task.id, chk.id))} className="h-6 w-6 shrink-0 rounded text-indigo-600 focus:ring-indigo-500" />
+                                <span className={`min-w-0 break-words ${chk.completed ? 'line-through text-slate-500' : ''}`}>{chk.text}</span>
                               </label>
                             ))}
                           </div>
@@ -270,12 +270,12 @@ export const TasksView: React.FC = () => {
                         {canWork && task.status !== 'completed' && task.status !== 'cancelled' && taskCompletionBlocker(task, bookings) && (
                           <p className="text-xs text-amber-800">{taskCompletionBlocker(task, bookings)}</p>
                         )}
-                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400">
-                          <div className="flex min-w-0 items-center gap-1">{assignee?.avatar ? <img src={assignee.avatar} className="w-4 h-4 rounded-full object-cover shrink-0" /> : <User className="w-3 h-3 text-slate-400 shrink-0" />}{renderTaskAssignee(task)}</div>
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs text-slate-500">
+                          <div className="flex min-w-0 items-center gap-1">{assignee?.avatar ? <img src={assignee.avatar} className="w-4 h-4 rounded-full object-cover shrink-0" /> : <User className="w-3 h-3 text-slate-500 shrink-0" />}{renderTaskAssignee(task)}</div>
                           {task.status !== 'completed' && canWork ? (
                             <button type="button" disabled={mutationPending || !canCompleteTask(task, bookings)} title={taskCompletionBlocker(task, bookings) ?? undefined} onClick={() => setCompletingTask(task)} className="min-h-10 shrink-0 rounded-md px-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:text-slate-400">{vi.tasks.complete}</button>
                           ) : task.status === 'completed' ? (
-                            <span className="text-emerald-600 font-bold flex items-center gap-0.5"><CheckCircle2 className="w-3 h-3" /> Hoàn thành</span>
+                            <span className="text-emerald-700 font-bold flex items-center gap-0.5"><CheckCircle2 className="w-3 h-3" /> Hoàn thành</span>
                           ) : null}
                         </div>
                       </div>
@@ -292,16 +292,16 @@ export const TasksView: React.FC = () => {
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
           <div className="overflow-x-auto overscroll-x-contain">
             <table className="min-w-[900px] w-full text-left text-xs border-collapse">
-              <thead><tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px]"><th className="py-3 px-4">{vi.tasks.modal.taskTitle}</th><th className="py-3 px-4">{vi.tasks.modal.taskType}</th><th className="py-3 px-4">{vi.tasks.modal.priority}</th><th className="py-3 px-4">Trạng thái</th><th className="py-3 px-4">{vi.tasks.modal.assignee}</th><th className="py-3 px-4">{vi.tasks.modal.dueDate}</th><th className="py-3 px-4 text-right">Thao tác</th></tr></thead>
+              <thead><tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs"><th className="py-3 px-4">{vi.tasks.modal.taskTitle}</th><th className="py-3 px-4">{vi.tasks.modal.taskType}</th><th className="py-3 px-4">{vi.tasks.modal.priority}</th><th className="py-3 px-4">Trạng thái</th><th className="py-3 px-4">{vi.tasks.modal.assignee}</th><th className="py-3 px-4">{vi.tasks.modal.dueDate}</th><th className="py-3 px-4 text-right">Thao tác</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredTasks.map((t) => {
                   const location = locations.find((loc) => loc.id === t.locationId);
                   const canWork = canWorkOnTask(currentUser, t);
                   return (
                     <tr key={t.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 max-w-80"><div className="font-semibold text-slate-900 break-words">{t.title}</div><div className="text-[11px] text-slate-400 line-clamp-2 break-words">{t.description}</div></td>
-                      <td className="py-3 px-4 uppercase text-[10px] font-bold text-slate-500">{t.type}</td><td className="py-3 px-4"><Badge status={t.priority} size="sm" /></td><td className="py-3 px-4"><Badge status={t.status} size="sm" /></td><td className="py-3 px-4 max-w-48 break-words">{renderTaskAssignee(t)}</td><td className="py-3 px-4 whitespace-nowrap">{formatOperationalDate(t.dueAt, location?.timezone)}</td>
-                      <td className="py-3 px-4 text-right">{t.status !== 'completed' && canWork && <button type="button" disabled={mutationPending || !canCompleteTask(t, bookings)} title={taskCompletionBlocker(t, bookings) ?? undefined} onClick={() => setCompletingTask(t)} className="min-h-10 whitespace-nowrap rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700">{vi.tasks.complete}</button>}</td>
+                      <td className="py-3 px-4 max-w-80"><div className="font-semibold text-slate-900 break-words">{t.title}</div><div className="text-xs text-slate-500 line-clamp-2 break-words">{t.description}</div></td>
+                      <td className="py-3 px-4 uppercase text-xs font-bold text-slate-500">{t.type}</td><td className="py-3 px-4"><Badge status={t.priority} size="sm" /></td><td className="py-3 px-4"><Badge status={t.status} size="sm" /></td><td className="py-3 px-4 max-w-48 break-words">{renderTaskAssignee(t)}</td><td className="py-3 px-4 whitespace-nowrap">{formatOperationalDate(t.dueAt, location?.timezone)}</td>
+                      <td className="py-3 px-4 text-right">{t.status !== 'completed' && canWork && <button type="button" disabled={mutationPending || !canCompleteTask(t, bookings)} title={taskCompletionBlocker(t, bookings) ?? undefined} onClick={() => setCompletingTask(t)} className="min-h-10 whitespace-nowrap rounded-md bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700">{vi.tasks.complete}</button>}</td>
                     </tr>
                   );
                 })}
@@ -316,7 +316,7 @@ export const TasksView: React.FC = () => {
           <div className="space-y-4">
             {mutationError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{mutationError}</p>}
             <div><label htmlFor="tasks-view-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.completionNote}</label><textarea id="tasks-view-field-1" rows={3} value={completionNote} onChange={(e) => setCompletionNote(e.target.value)} placeholder="Ví dụ: Đã kiểm tra không gian, thay ga giường, tất cả thiết bị hoạt động tốt." className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-hidden focus:ring-2 focus:ring-indigo-500" /></div>
-            <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end"><button type="button" onClick={() => setCompletingTask(null)} className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 min-[430px]:w-auto">{vi.common.cancel}</button><button type="button" disabled={mutationPending} onClick={handleCompleteSubmit} className="min-h-11 w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 min-[430px]:w-auto">{vi.tasks.finalize}</button></div>
+            <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end"><button type="button" onClick={() => setCompletingTask(null)} className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 min-[430px]:w-auto">{vi.common.cancel}</button><button type="button" disabled={mutationPending} onClick={handleCompleteSubmit} className="min-h-11 w-full rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800 min-[430px]:w-auto">{vi.tasks.finalize}</button></div>
           </div>
         </Modal>
       )}

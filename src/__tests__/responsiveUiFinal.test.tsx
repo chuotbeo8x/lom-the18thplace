@@ -114,7 +114,7 @@ describe('final whole-product responsive regression', () => {
     expect(touchButtons.length).toBeGreaterThanOrEqual(4);
 
     const checklist = tree.root.findAllByType('label').find(label =>
-      typeof label.props.className === 'string' && label.props.className.includes('min-h-10'),
+      typeof label.props.className === 'string' && label.props.className.includes('min-h-11'),
     );
     expect(checklist).toBeDefined();
 

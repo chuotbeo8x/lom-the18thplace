@@ -21,7 +21,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
       <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative">
         <button
           onClick={() => setIsNewItemModalOpen(false)}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -31,7 +31,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
         <form onSubmit={handleCreateItem} className="space-y-4">
       {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
           <div>
-            <label htmlFor="new-item-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-500">*</span></label>
+            <label htmlFor="new-item-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.name} <span className="text-rose-600">*</span></label>
             <input id="new-item-modal-field-1"
               type="text"
               required
@@ -44,7 +44,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="new-item-modal-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.code} <span className="text-rose-500">*</span></label>
+              <label htmlFor="new-item-modal-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.code} <span className="text-rose-600">*</span></label>
               <input id="new-item-modal-field-2"
                 type="text"
                 required
@@ -56,7 +56,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
             </div>
 
             <div>
-              <label htmlFor="new-item-modal-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.category} <span className="text-rose-500">*</span></label>
+              <label htmlFor="new-item-modal-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.category} <span className="text-rose-600">*</span></label>
               <select id="new-item-modal-field-3"
                 value={newItemData.categoryId}
                 onChange={(e) => setNewItemData((prev) => ({ ...prev, categoryId: e.target.value }))}
@@ -73,7 +73,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="new-item-modal-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.unit} <span className="text-rose-500">*</span></label>
+              <label htmlFor="new-item-modal-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.unit} <span className="text-rose-600">*</span></label>
               <input id="new-item-modal-field-4"
                 type="text"
                 required

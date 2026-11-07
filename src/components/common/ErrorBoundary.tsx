@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           : 'grid place-items-center px-4 py-12 text-center'}
       >
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <AlertTriangle aria-hidden="true" className="mx-auto h-8 w-8 text-amber-500" />
+          <AlertTriangle aria-hidden="true" className="mx-auto h-8 w-8 text-amber-700" />
           <h1 className="mt-3 text-lg font-bold text-slate-900">
             {isApp ? vi.errors.appTitle : vi.errors.viewTitle}
           </h1>

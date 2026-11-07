@@ -21,8 +21,8 @@ export const StatCard: React.FC<StatCardProps> = ({
   active,
 }) => {
   const colorMap = {
-    emerald: 'bg-emerald-50 text-emerald-600 border-emerald-200',
-    amber: 'bg-amber-50 text-amber-600 border-amber-200',
+    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    amber: 'bg-amber-50 text-amber-700 border-amber-200',
     rose: 'bg-rose-50 text-rose-600 border-rose-200',
     indigo: 'bg-indigo-50 text-indigo-600 border-indigo-200',
     purple: 'bg-purple-50 text-purple-600 border-purple-200',

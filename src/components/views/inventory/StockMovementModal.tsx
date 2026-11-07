@@ -29,7 +29,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
       <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative">
         <button
           onClick={() => setIsMovementModalOpen(false)}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -61,7 +61,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
           {/* Select Item */}
           <div>
             <label htmlFor="stock-movement-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">
-              {vi.inventory.fields.name} <span className="text-rose-500">*</span>
+              {vi.inventory.fields.name} <span className="text-rose-600">*</span>
             </label>
             <select id="stock-movement-modal-field-1"
               value={movementForm.inventoryItemId}
@@ -84,7 +84,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
           {/* Select Movement Type */}
           <div>
             <label htmlFor="stock-movement-modal-field-2" className="block text-xs font-semibold text-slate-700 mb-1">
-              {vi.common.type} <span className="text-rose-500">*</span>
+              {vi.common.type} <span className="text-rose-600">*</span>
             </label>
             <select id="stock-movement-modal-field-2"
               value={movementForm.type}
@@ -108,7 +108,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
             movementForm.type === 'lost') && (
             <div>
               <label htmlFor="stock-movement-modal-field-3" className="block text-xs font-semibold text-slate-700 mb-1">
-                {vi.inventory.fields.sourceLocation} <span className="text-rose-500">*</span>
+                {vi.inventory.fields.sourceLocation} <span className="text-rose-600">*</span>
               </label>
               <select id="stock-movement-modal-field-3"
                 value={movementForm.fromStockLocationId}
@@ -137,7 +137,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
             movementForm.type === 'adjustment_in') && (
             <div>
               <label htmlFor="stock-movement-modal-field-4" className="block text-xs font-semibold text-slate-700 mb-1">
-                {vi.inventory.fields.destinationLocation} <span className="text-rose-500">*</span>
+                {vi.inventory.fields.destinationLocation} <span className="text-rose-600">*</span>
               </label>
               <select id="stock-movement-modal-field-4"
                 value={movementForm.toStockLocationId}
@@ -156,7 +156,7 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
           {/* Quantity */}
           <div>
             <label htmlFor="stock-movement-modal-field-5" className="block text-xs font-semibold text-slate-700 mb-1">
-              {vi.inventory.fields.quantity} ({selectedMovementItem?.baseUnit || 'đơn vị'}) <span className="text-rose-500">*</span>
+              {vi.inventory.fields.quantity} ({selectedMovementItem?.baseUnit || 'đơn vị'}) <span className="text-rose-600">*</span>
             </label>
             <input id="stock-movement-modal-field-5"
               type="number"

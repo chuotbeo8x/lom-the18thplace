@@ -89,7 +89,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
               : vi.myWork.subtitle}
           </p>
           {currentLocationId && activeLocation?.address && (
-            <p className="mt-2 break-words text-xs text-slate-400">{activeLocation.address}</p>
+            <p className="mt-2 break-words text-xs text-slate-500">{activeLocation.address}</p>
           )}
         </div>
       </div>
@@ -148,7 +148,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
           {canSeeSpaces && (
             <section aria-labelledby="rooms-title" className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
               <h2 id="rooms-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                <Sparkles className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                <Sparkles className="h-4 w-4 text-amber-700" aria-hidden="true" />
                 {vi.myWork.roomsTitle} ({dirtySpaces.length})
               </h2>
               {dirtySpaces.length === 0 ? (
@@ -191,7 +191,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center justify-between gap-2">
                     <span className="break-words text-sm font-bold text-slate-900">{destination.label}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-indigo-500" />
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-indigo-600" />
                   </span>
                   <span className="mt-1 block break-words text-xs leading-relaxed text-slate-500">
                     {destination.description}

@@ -186,7 +186,7 @@ export const BookingsView: React.FC = () => {
         {bk.bookingStatus === 'confirmed' && (
           <button
             disabled={blocked} onClick={() => handleStatusChange(bk.id, 'checked_in')}
-            className="min-h-10 rounded-md bg-indigo-600 px-3 text-[11px] font-semibold text-white hover:bg-indigo-700"
+            className="min-h-10 rounded-md bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
           >
             {vi.today.checkInAction}
           </button>
@@ -194,7 +194,7 @@ export const BookingsView: React.FC = () => {
         {bk.bookingStatus === 'checked_in' && (
           <button
             disabled={blocked} onClick={() => handleStatusChange(bk.id, 'checked_out')}
-            className="min-h-10 rounded-md bg-amber-600 px-3 text-[11px] font-semibold text-white hover:bg-amber-700"
+            className="min-h-10 rounded-md bg-amber-700 px-3 text-xs font-semibold text-white hover:bg-amber-800"
           >
             {vi.today.checkOutAction}
           </button>
@@ -202,7 +202,7 @@ export const BookingsView: React.FC = () => {
         {['draft','inquiry','pending','confirmed'].includes(bk.bookingStatus) && (
           <button
             disabled={blocked} onClick={() => handleStatusChange(bk.id, 'cancelled')}
-            className="min-h-10 rounded-md bg-slate-100 px-3 text-[11px] text-rose-700 hover:bg-rose-100"
+            className="min-h-10 rounded-md bg-slate-100 px-3 text-xs text-rose-700 hover:bg-rose-100"
           >
             Hủy
           </button>
@@ -219,7 +219,7 @@ export const BookingsView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 font-bold">
+          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-700 flex items-center justify-center shrink-0 font-bold">
             <BookOpen className="w-6 h-6" />
           </div>
           <div className="min-w-0">
@@ -241,7 +241,7 @@ export const BookingsView: React.FC = () => {
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-500" />
             <input aria-label={vi.bookings.searchPlaceholder}
               type="text"
               placeholder={vi.bookings.searchPlaceholder}
@@ -322,7 +322,7 @@ export const BookingsView: React.FC = () => {
         <div className="hidden overflow-x-auto overscroll-x-contain md:block">
           <table className="min-w-[980px] w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs tracking-wider">
                 <th className="py-3 px-4">{vi.bookings.table.id}</th>
                 <th className="py-3 px-4">{vi.bookings.table.customer}</th>
                 <th className="py-3 px-4">{vi.bookings.table.spaces}</th>
@@ -350,7 +350,7 @@ export const BookingsView: React.FC = () => {
                       <td className="py-3 px-4 font-mono font-bold text-slate-900" title={bk.id}>#{shortCode(bk.id)}</td>
                       <td className="py-3 px-4 max-w-56">
                         <div className="font-semibold text-slate-900 break-words">{bk.customer.name}</div>
-                        <div className="text-[11px] text-slate-400 break-words">
+                        <div className="text-xs text-slate-500 break-words">
                           {hasFullRead && bk.customer.phone ? `${bk.customer.phone} • ` : ''}{bk.guestCount} {vi.today.guests}
                         </div>
                       </td>
@@ -358,13 +358,13 @@ export const BookingsView: React.FC = () => {
                         <div className="font-medium text-slate-800 break-words">
                           {assignedSpaces.map((s) => s.name).join(', ') || 'Chưa gán không gian'}
                         </div>
-                        <div className="text-[11px] text-slate-400 break-words">{loc?.name}</div>
+                        <div className="text-xs text-slate-500 break-words">{loc?.name}</div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="text-slate-900 font-medium">
                           {formatOperationalDate(bk.startDateTime, loc?.timezone)} - {formatOperationalDate(bk.endDateTime, loc?.timezone)}
                         </div>
-                        <div className="text-[10px] text-indigo-600 font-semibold uppercase">
+                        <div className="text-xs text-indigo-600 font-semibold uppercase">
                           {bk.type === 'overnight' ? 'Lưu trú qua đêm' : bk.type === 'day_use' ? 'Sử dụng theo giờ/ngày' : bk.type === 'event' ? 'Sự kiện' : bk.type}
                         </div>
                       </td>
@@ -380,7 +380,7 @@ export const BookingsView: React.FC = () => {
                             <Badge status={bk.paymentStatus} size="sm" />
                           </>
                         ) : (
-                          <span className="text-[11px] text-slate-400">Giới hạn quyền xem</span>
+                          <span className="text-xs text-slate-500">Giới hạn quyền xem</span>
                         )}
                       </td>
                       <td className="py-3 px-4">
@@ -488,7 +488,7 @@ export const BookingsView: React.FC = () => {
                     }`}
                   >
                     <span className="min-w-0 flex-1 break-words">{sp.name}</span>
-                    <span className="shrink-0 text-[10px] font-mono text-slate-400">{sp.code}</span>
+                    <span className="shrink-0 text-xs font-mono text-slate-500">{sp.code}</span>
                   </button>
                 );
               })}

@@ -170,7 +170,7 @@ export const OperationalInventoryView: React.FC = () => {
         <div className="space-y-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
             <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
               <input
                 aria-label="Tìm vật tư theo tên hoặc mã..."
                 type="text"
@@ -186,7 +186,7 @@ export const OperationalInventoryView: React.FC = () => {
             <div tabIndex={0} role="region" aria-label="Bảng tồn kho" className="overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-indigo-500">
               <table className="w-full min-w-[720px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
                     <th className="px-4 py-3">{vi.inventory.fields.name}</th>
                     <th className="px-4 py-3">{vi.inventory.fields.category}</th>
                     <th className="px-4 py-3 text-center">{vi.inventory.tabs.stock}</th>
@@ -203,7 +203,7 @@ export const OperationalInventoryView: React.FC = () => {
                       <tr key={item.id}>
                         <td className="px-4 py-3">
                           <div className="font-semibold text-slate-900">{item.name}</div>
-                          <div className="font-mono text-[10px] text-slate-400">{item.code}</div>
+                          <div className="font-mono text-xs text-slate-500">{item.code}</div>
                         </td>
                         <td className="px-4 py-3 text-slate-600">{category?.name || 'Khác'}</td>
                         <td className="px-4 py-3 text-center font-mono font-bold text-slate-900">{summary.totalQuantity} {item.baseUnit}</td>
@@ -212,12 +212,12 @@ export const OperationalInventoryView: React.FC = () => {
                           <div className="flex max-w-xs flex-wrap gap-1">
                             {scopedStockLocations.map((stockLocation) => {
                               const quantity = balances.find((balance) => balance.stockLocationId === stockLocation.id)?.quantity || 0;
-                              return <span key={stockLocation.id} className="rounded bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">{stockLocation.name}: {quantity}</span>;
+                              return <span key={stockLocation.id} className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{stockLocation.name}: {quantity}</span>;
                             })}
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${summary.status === 'healthy' ? 'bg-emerald-50 text-emerald-700' : summary.status === 'low_stock' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>
+                          <span className={`rounded-full px-2 py-1 text-xs font-semibold ${summary.status === 'healthy' ? 'bg-emerald-50 text-emerald-700' : summary.status === 'low_stock' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>
                             {summary.status === 'healthy' ? vi.inventory.levels.optimal : summary.status === 'low_stock' ? vi.inventory.levels.low : vi.inventory.levels.out_of_stock}
                           </span>
                         </td>
@@ -239,7 +239,7 @@ export const OperationalInventoryView: React.FC = () => {
           <div tabIndex={0} role="region" aria-label="Lịch sử nhập xuất" className="overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-indigo-500">
             <table className="w-full min-w-[760px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3">{vi.common.createdAt}</th>
                   <th className="px-4 py-3">{vi.inventory.fields.name}</th>
                   <th className="px-4 py-3">{vi.common.type}</th>
@@ -254,7 +254,7 @@ export const OperationalInventoryView: React.FC = () => {
                   const location = locations.find((candidate) => candidate.id === movement.locationId);
                   return (
                     <tr key={movement.id}>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-slate-500">{formatOperationalDateTime(movement.createdAt, location?.timezone)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">{formatOperationalDateTime(movement.createdAt, location?.timezone)}</td>
                       <td className="px-4 py-3 font-semibold text-slate-900">{item?.name || vi.inventory.fields.name}</td>
                       <td className="px-4 py-3 text-slate-600">{vi.inventory.movementTypes[movement.type as keyof typeof vi.inventory.movementTypes] || movement.type}</td>
                       <td className="px-4 py-3 font-mono font-bold text-slate-900">{movement.quantity} {movement.unit}</td>
@@ -275,7 +275,7 @@ export const OperationalInventoryView: React.FC = () => {
       {isConsumptionOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="relative w-full max-w-lg rounded-2xl border border-slate-100 bg-white p-6 shadow-2xl">
-            <button type="button" aria-label={vi.common.close} onClick={() => setIsConsumptionOpen(false)} className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+            <button type="button" aria-label={vi.common.close} onClick={() => setIsConsumptionOpen(false)} className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-600">
               <X className="h-4 w-4" />
             </button>
             <h2 className="text-lg font-bold text-slate-900">{vi.inventory.actions.recordConsumption}</h2>

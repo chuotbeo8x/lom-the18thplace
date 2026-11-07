@@ -277,7 +277,7 @@ export const TodayView: React.FC<{
                             </span>
                             <Badge status={bk.bookingStatus} size="sm" />
                             {isDirty && (
-                              <span className="rounded border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                              <span className="rounded border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">
                                 {vi.statuses.dirty.toUpperCase()}
                               </span>
                             )}
@@ -285,7 +285,7 @@ export const TodayView: React.FC<{
                           <p className="mt-0.5 break-words text-xs text-slate-500">
                             {assignedSpaces.map((s) => s.name).join(', ') || 'Chưa gán phòng'} • {loc?.name}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-slate-400">
+                          <p className="mt-0.5 text-xs text-slate-500">
                             Giờ dự kiến: {formatOperationalTime(bk.startDateTime, loc?.timezone)} • {bk.guestCount} {vi.dashboard.guestCount}
                           </p>
                         </div>
@@ -332,13 +332,13 @@ export const TodayView: React.FC<{
                           <p className="mt-0.5 break-words text-xs text-slate-500">
                             {assignedSpaces.map((s) => s.name).join(', ')}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-slate-400">
+                          <p className="mt-0.5 text-xs text-slate-500">
                             Hạn trả phòng: {formatOperationalTime(bk.endDateTime, loc?.timezone)}
                           </p>
                         </div>
                         <button
                           disabled={mutationPending || !hasCapabilityWithLocation(currentUser, 'manageBookings', bk.locationId)} onClick={() => handleCheckOutSubmit(bk)}
-                          className="min-h-11 w-full shrink-0 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-amber-700 min-[430px]:w-auto"
+                          className="min-h-11 w-full shrink-0 rounded-lg bg-amber-700 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-amber-800 min-[430px]:w-auto"
                         >
                           {vi.today.checkOutAction}
                         </button>
@@ -377,9 +377,9 @@ export const TodayView: React.FC<{
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h4 className="break-words text-xs font-semibold text-slate-900">{space.name}</h4>
-                      <p className="break-words text-[11px] text-slate-400">{loc?.name}</p>
+                      <p className="break-words text-xs text-slate-500">{loc?.name}</p>
                     </div>
-                    <span className="max-w-[40%] shrink-0 break-all text-right font-mono text-[10px] text-slate-400">{space.code}</span>
+                    <span className="max-w-[40%] shrink-0 break-all text-right font-mono text-xs text-slate-500">{space.code}</span>
                   </div>
 
                   <div className="flex flex-wrap gap-1">
@@ -438,15 +438,15 @@ export const TodayView: React.FC<{
                           {task.checklist.map((chk) => (
                             <label
                               key={chk.id}
-                              className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded px-1 text-[11px] text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                              className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded px-1 text-xs text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                             >
                               <input
                                 type="checkbox"
                                 checked={chk.completed}
                                 onChange={() => toggleChecklistItem(task.id, chk.id)}
-                                className="h-4 w-4 shrink-0 rounded text-indigo-600 focus:ring-indigo-500"
+                                className="h-6 w-6 shrink-0 rounded text-indigo-600 focus:ring-indigo-500"
                               />
-                              <span className={`min-w-0 break-words ${chk.completed ? 'line-through text-slate-400' : ''}`}>
+                              <span className={`min-w-0 break-words ${chk.completed ? 'line-through text-slate-500' : ''}`}>
                                 {chk.text}
                               </span>
                             </label>
@@ -500,7 +500,7 @@ export const TodayView: React.FC<{
                     </div>
                   </div>
                   <p className="break-words text-xs text-slate-700">{iss.description}</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Báo cáo ngày {formatOperationalDate(iss.reportedAt, timeZoneForLocation(iss.locationId))}
                   </p>
                 </div>
@@ -546,7 +546,7 @@ export const TodayView: React.FC<{
                   setSelectedTaskForDetail(null);
                   setTaskCompletionNote('');
                 })}
-                className="min-h-11 w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 min-[430px]:w-auto"
+                className="min-h-11 w-full rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800 min-[430px]:w-auto"
               >
                 {vi.tasks.finalize}
               </button>

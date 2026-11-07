@@ -72,7 +72,7 @@ export const LocationOverview: React.FC<{
             <h1 className="mt-1 break-words text-2xl font-extrabold leading-tight text-white">
               {activeLocation.name}
             </h1>
-            <p className="mt-1 flex min-w-0 items-start gap-1.5 text-xs text-slate-300">
+            <p className="mt-1 flex min-w-0 items-start gap-1.5 text-xs text-slate-200">
               <MapPin className="mt-px h-3.5 w-3.5 shrink-0 text-indigo-400" />
               <span className="min-w-0 break-words">{activeLocation.address}</span>
             </p>
@@ -154,7 +154,7 @@ export const LocationOverview: React.FC<{
               >
                 <div className="min-w-0">
                   <div className="break-words text-xs font-bold text-slate-900">{sp.name}</div>
-                  <div className="break-words text-[11px] capitalize text-slate-500">{sp.type.replace('_', ' ')} • {vi.spaces.capacity}: {sp.capacity}</div>
+                  <div className="break-words text-xs capitalize text-slate-500">{sp.type.replace('_', ' ')} • {vi.spaces.capacity}: {sp.capacity}</div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1 min-[430px]:shrink-0 min-[430px]:justify-end">
@@ -187,7 +187,7 @@ export const LocationOverview: React.FC<{
               >
                 <div className="min-w-0">
                   <div className="break-words text-xs font-semibold text-slate-900">{t.title}</div>
-                  <div className="text-[11px] text-slate-400">{vi.tasks.dueAt}: {formatOperationalDate(t.dueAt, activeLocation.timezone)}</div>
+                  <div className="text-xs text-slate-500">{vi.tasks.dueAt}: {formatOperationalDate(t.dueAt, activeLocation.timezone)}</div>
                 </div>
                 <div className="self-start min-[430px]:shrink-0 min-[430px]:self-auto"><Badge status={t.priority} size="sm" /></div>
               </div>

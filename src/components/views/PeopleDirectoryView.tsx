@@ -42,7 +42,7 @@ export const PeopleDirectoryView: React.FC = () => {
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
           <input
             aria-label={vi.people.searchPlaceholder}
             type="text"
@@ -71,7 +71,7 @@ export const PeopleDirectoryView: React.FC = () => {
                 <div className="min-w-0">
                   <h2 className="break-words text-sm font-bold text-slate-900">{person.name}</h2>
                   {person.roles.length > 0 && (
-                    <p className="mt-0.5 break-words text-[11px] text-slate-500">
+                    <p className="mt-0.5 break-words text-xs text-slate-500">
                       {person.roles.map((role) => getLocalizedStatus(role)).join(', ')}
                     </p>
                   )}
@@ -82,13 +82,13 @@ export const PeopleDirectoryView: React.FC = () => {
                 <div className="space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
                   {person.email && (
                     <div className="flex min-w-0 items-start gap-2">
-                      <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                       <span className="min-w-0 break-all">{person.email}</span>
                     </div>
                   )}
                   {person.phone && (
                     <div className="flex min-w-0 items-start gap-2">
-                      <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                       <span className="min-w-0 break-all">{person.phone}</span>
                     </div>
                   )}
@@ -96,8 +96,8 @@ export const PeopleDirectoryView: React.FC = () => {
               )}
 
               {assignedLocations.length > 0 && (
-                <div className="flex min-w-0 items-start gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
-                  <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <div className="flex min-w-0 items-start gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                  <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                   <span className="min-w-0 break-words">{assignedLocations.map((location) => location.name).join(', ')}</span>
                 </div>
               )}
