@@ -24,7 +24,7 @@ bun run dev                  # http://localhost:3000
 
 ```bash
 bun run lint    # TypeScript
-bun test        # Bun test runner
+bun test --isolate  # Bun test runner (file-isolated)
 bun run test    # Vitest (incl. PGlite database tests on the real migrations)
 bun audit
 bun run build

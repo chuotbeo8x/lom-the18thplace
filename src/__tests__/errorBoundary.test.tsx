@@ -4,8 +4,21 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 
 const originalAct = (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
-beforeAll(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; });
-afterAll(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = originalAct; });
+const env = import.meta.env as Record<string, unknown> | undefined;
+const devKey = 'DEV';
+const hadDev = env ? Object.prototype.hasOwnProperty.call(env, devKey) : false;
+const originalDev = env?.[devKey];
+beforeAll(() => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  if (env && !env[devKey]) env[devKey] = 'true';
+});
+afterAll(() => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = originalAct;
+  if (env) {
+    if (!hadDev) delete env[devKey];
+    else env[devKey] = originalDev;
+  }
+});
 
 const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 afterEach(() => consoleError.mockClear());

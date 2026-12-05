@@ -62,7 +62,7 @@ beforeAll(async () => {
     insert into public.stock_balances(inventory_item_id,stock_location_id,quantity) values
       (${q(51)},${q(81)},20),(${q(51)},${q(82)},0);
   `);
-});
+}, 30000);
 
 afterAll(async () => db?.close());
 

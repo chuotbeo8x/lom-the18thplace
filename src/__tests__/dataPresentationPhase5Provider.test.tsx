@@ -16,6 +16,7 @@ vi.mock('../services/supabaseAuthService', () => ({
   subscribeSupabaseAuth: vi.fn(),
   signInWithPassword: vi.fn(),
   signOutSupabase: vi.fn(),
+  isTransientAuthNetworkError: vi.fn(() => false),
 }));
 vi.mock('../lib/supabase', () => ({ requireSupabase: vi.fn() }));
 

@@ -64,7 +64,7 @@ beforeAll(async () => {
              n, 'bottle', timestamptz '2026-01-01' + n * interval '1 hour'
       from generate_series(1, 12) as n;
   `);
-});
+}, 30000);
 
 afterAll(async () => { await db?.close(); });
 

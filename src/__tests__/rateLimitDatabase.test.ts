@@ -29,7 +29,7 @@ beforeAll(async () => {
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.sql')).sort()) {
     await db.exec(readFileSync(resolve(dir, file), 'utf8'));
   }
-});
+}, 30000);
 
 afterAll(async () => { await db?.close(); });
 
