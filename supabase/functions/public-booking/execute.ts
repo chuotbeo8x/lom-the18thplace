@@ -51,6 +51,52 @@ export async function listPublicLocations(sql: any): Promise<unknown[]> {
   }
 }
 
+export async function getPublicCatalog(
+  sql: any,
+  params: {
+    locationCode: string | null;
+    locationId: string | null;
+    spaceId: string | null;
+  },
+): Promise<unknown> {
+  try {
+    const [row] = await sql`
+      select private.public_get_catalog(
+        ${params.locationCode},
+        nullif(${params.locationId ?? ''}, '')::uuid,
+        nullif(${params.spaceId ?? ''}, '')::uuid
+      ) as catalog
+    `;
+    return row?.catalog ?? null;
+  } catch (err) {
+    mapSqlError(err);
+  }
+}
+
+export async function getPublicSpaceCalendar(
+  sql: any,
+  params: {
+    locationId: string;
+    spaceId: string;
+    from: string;
+    to: string;
+  },
+): Promise<unknown> {
+  try {
+    const [row] = await sql`
+      select private.public_space_calendar(
+        ${params.locationId}::uuid,
+        ${params.spaceId}::uuid,
+        ${params.from}::date,
+        ${params.to}::date
+      ) as calendar
+    `;
+    return row?.calendar ?? null;
+  } catch (err) {
+    mapSqlError(err);
+  }
+}
+
 export async function searchPublicAvailability(
   sql: any,
   params: {
