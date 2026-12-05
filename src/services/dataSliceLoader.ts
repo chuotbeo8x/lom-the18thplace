@@ -13,6 +13,8 @@ export const SLICE_LOADERS: { [K in DataSlice]: SliceLoader<K> } = {
   spaces: (orgId) => spaceReader.getAll(orgId),
   bookings: (orgId, options) => bookingRepository.getWindow(orgId, options.bookingFrom, options.bookingTo),
   bookingPayments: SupabaseOperationalReader.bookingPayments,
+  spaceRateRules: SupabaseOperationalReader.spaceRateRules,
+  bookingVouchers: SupabaseOperationalReader.bookingVouchers,
   tasks: (orgId, options) => SupabaseOperationalReader.tasks(orgId, options.closedTasksSince),
   assets: SupabaseOperationalReader.assets,
   maintenanceIssues: SupabaseOperationalReader.maintenance,

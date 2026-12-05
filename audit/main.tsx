@@ -29,6 +29,8 @@ function AuditApp() {
   const [currentLocationId, setCurrentLocationId] = useState<string | null>(initialLocation);
   const [bookings, setBookings] = useState(fx.bookings);
   const [bookingPayments, setBookingPayments] = useState(fx.bookingPayments);
+  const [spaceRateRules, setSpaceRateRules] = useState(fx.spaceRateRules);
+  const [bookingVouchers, setBookingVouchers] = useState(fx.bookingVouchers);
   const [tasks, setTasks] = useState(fx.tasks);
   const [spaces, setSpaces] = useState(fx.spaces);
   const [issues, setIssues] = useState(fx.maintenanceIssues);
@@ -45,6 +47,8 @@ function AuditApp() {
       organization: fx.organization, locations,
       spaces: spaces.filter((x) => allowed(x.locationId)), bookings: bookings.filter((x) => allowed(x.locationId)),
       bookingPayments: bookingPayments.filter((x) => allowed(x.locationId)),
+      spaceRateRules: spaceRateRules.filter((x) => allowed(x.locationId)),
+      bookingVouchers: bookingVouchers.filter((x) => allowed(x.locationId)),
       tasks: tasks.filter((x) => allowed(x.locationId)), people: fx.people, assets: fx.assets.filter((x) => allowed(x.locationId)),
       maintenanceIssues: issues.filter((x) => allowed(x.locationId)),
       activityLogs: fx.activityLogs.filter((x) => isAdmin || allowed(x.locationId)).slice(0, READ_DEFAULTS.activityPageSize),
@@ -60,6 +64,113 @@ function AuditApp() {
         ...s, operationalStatus: operational ?? s.operationalStatus, occupancyStatus: occupancy ?? s.occupancyStatus,
         housekeepingStatus: housekeeping ?? s.housekeepingStatus,
       })),
+      saveSpaceRateRule: async (input) => {
+        const nowIso = new Date().toISOString();
+        const ruleId = input.id || `rr-${Date.now()}`;
+        setSpaceRateRules((all) => {
+          const next = {
+            id: ruleId,
+            organizationId: fx.organization.id,
+            locationId: input.locationId,
+            spaceId: input.spaceId || undefined,
+            name: input.name,
+            ruleType: input.ruleType,
+            startDate: input.startDate,
+            endDate: input.endDate,
+            daysOfWeek: input.daysOfWeek ?? undefined,
+            adjustmentType: input.adjustmentType,
+            adjustmentValue: input.adjustmentValue,
+            minNights: input.minNights ?? 1,
+            allowPromotion: input.allowPromotion ?? false,
+            priority: input.priority ?? 0,
+            active: input.active ?? true,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          return input.id ? all.map((r) => (r.id === input.id ? next : r)) : [next, ...all];
+        });
+        return ruleId;
+      },
+      removeSpaceRateRule: async (ruleId) => {
+        setSpaceRateRules((all) => all.filter((r) => r.id !== ruleId));
+      },
+      saveBookingVoucher: async (input) => {
+        const nowIso = new Date().toISOString();
+        const voucherId = input.id || `vc-${Date.now()}`;
+        setBookingVouchers((all) => {
+          const existing = all.find((v) => v.id === input.id);
+          const next = {
+            id: voucherId,
+            organizationId: fx.organization.id,
+            locationId: input.locationId,
+            spaceId: input.spaceId || undefined,
+            code: input.code.trim().toUpperCase(),
+            name: input.name,
+            discountType: input.discountType,
+            discountValue: input.discountValue,
+            maxDiscountAmount: input.maxDiscountAmount ?? undefined,
+            minSubtotal: input.minSubtotal ?? 0,
+            minNights: input.minNights ?? 1,
+            validFrom: input.validFrom || undefined,
+            validTo: input.validTo || undefined,
+            maxUses: input.maxUses ?? undefined,
+            usedCount: existing?.usedCount ?? 0,
+            allowOnHoliday: input.allowOnHoliday ?? false,
+            stackableWithPromotion: input.stackableWithPromotion ?? false,
+            active: input.active ?? true,
+            createdAt: existing?.createdAt ?? nowIso,
+            updatedAt: nowIso,
+          };
+          return input.id ? all.map((v) => (v.id === input.id ? next : v)) : [next, ...all];
+        });
+        return voucherId;
+      },
+      removeBookingVoucher: async (voucherId) => {
+        setBookingVouchers((all) => all.filter((v) => v.id !== voucherId));
+      },
+      quoteBookingPricing: async (params) => {
+        const selected = spaces.filter((s) => params.spaceIds.includes(s.id));
+        const nights = Math.max(1, Math.round((new Date(params.checkOut).getTime() - new Date(params.checkIn).getTime()) / 86_400_000));
+        const roomSubtotal = selected.reduce((sum, s) => sum + Number(s.nightlyRate ?? 0) * nights, 0);
+        const includedGuests = selected.reduce((sum, s) => sum + Math.min(s.includedGuests ?? s.capacity, s.capacity), 0);
+        const extraGuests = Math.max(0, (params.guestCount ?? 1) - includedGuests);
+        const extraGuestFeeTotal = selected.reduce((sum, s) => sum + extraGuests * Number(s.extraGuestFee ?? 0) * nights, 0);
+        const cleaningFee = selected.reduce((sum, s) => sum + Number(s.cleaningFee ?? 0), 0);
+        const baseAmount = roomSubtotal + extraGuestFeeTotal;
+        const subtotal = baseAmount + cleaningFee;
+        const matchedVoucher = params.voucherCode
+          ? bookingVouchers.find((v) => v.locationId === params.locationId && v.active && v.code === params.voucherCode?.trim().toUpperCase())
+          : undefined;
+        const voucherDiscount = matchedVoucher
+          ? matchedVoucher.discountType === 'percent'
+            ? Math.min(subtotal, Math.min(matchedVoucher.maxDiscountAmount ?? Infinity, Math.round(subtotal * matchedVoucher.discountValue / 100)))
+            : Math.min(subtotal, matchedVoucher.discountValue)
+          : 0;
+        return {
+          locationId: params.locationId,
+          checkIn: params.checkIn,
+          checkOut: params.checkOut,
+          startAt: `${params.checkIn}T14:00:00+07:00`,
+          endAt: `${params.checkOut}T12:00:00+07:00`,
+          nights,
+          guestCount: params.guestCount ?? 1,
+          includedGuests,
+          extraGuests,
+          roomSubtotal,
+          extraGuestFeeTotal,
+          baseAmount,
+          cleaningFee,
+          promotionDiscount: 0,
+          voucherDiscount,
+          discountAmount: voucherDiscount,
+          totalAmount: Math.max(0, subtotal - voucherDiscount),
+          currency: selected[0]?.currency || 'VND',
+          voucherId: matchedVoucher?.id ?? null,
+          voucherCode: matchedVoucher?.code ?? null,
+          appliedRules: [],
+          nightlyBreakdown: [],
+        };
+      },
       createBooking: success, updateBooking: success,
       updateBookingStatus: async (id, status) => { setBookings((all) => all.map((b) => b.id === id ? { ...b, bookingStatus: status } : b)); return { success: true }; },
       recordBookingPayment: async (params) => {
@@ -108,7 +219,7 @@ function AuditApp() {
       hasMoreActivity: true, loadMoreActivity: ok, hasMoreStockMovements: true, loadMoreStockMovements: ok,
       realtimeStatus: 'connected',
     };
-  }, [bookings, bookingPayments, tasks, spaces, issues, currentLocationId, currentUser, locations]);
+  }, [bookings, bookingPayments, spaceRateRules, bookingVouchers, tasks, spaces, issues, currentLocationId, currentUser, locations]);
 
   return (
     <AppContext.Provider value={value}>
@@ -118,13 +229,19 @@ function AuditApp() {
 }
 
 // Load every lazy screen chunk before the first render so screenshots never catch a loader.
-void preloadViews().then(() => {
-  createRoot(document.getElementById('root')!).render(
-    <ErrorBoundary scope="app">
-      {gate
-        ? <AccessGate state={gate as never} error={gate === 'error' ? 'Không thể kết nối tới máy chủ.' : undefined} onRetry={async () => {}} />
-        : <AuditApp />}
-    </ErrorBoundary>,
-  );
-  document.documentElement.dataset.auditReady = 'true';
-});
+void preloadViews()
+  .then(() => {
+    createRoot(document.getElementById('root')!).render(
+      <ErrorBoundary scope="app">
+        {gate
+          ? <AccessGate state={gate as never} error={gate === 'error' ? 'Không thể kết nối tới máy chủ.' : undefined} onRetry={async () => {}} />
+          : <AuditApp />}
+      </ErrorBoundary>,
+    );
+    document.documentElement.dataset.auditReady = 'true';
+  })
+  .catch((error) => {
+    console.error('[audit] preloadViews failed:', error);
+    document.documentElement.dataset.auditError = String(error instanceof Error ? error.message : error);
+    document.documentElement.dataset.auditReady = 'error';
+  });

@@ -46,14 +46,23 @@ function stopServer(server) {
 
 async function startServer() {
   const server = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
-    env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' }, stdio: 'pipe',
+    env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
+  let logTail = '';
+  const appendLog = (chunk) => {
+    logTail += chunk.toString();
+    if (logTail.length > 8192) logTail = logTail.slice(-8192);
+  };
+  server.stdout?.on('data', appendLog);
+  server.stderr?.on('data', appendLog);
+  const getLogs = () => logTail.trim();
   for (let i = 0; i < 60; i++) {
-    try { if ((await fetch(BASE)).ok) return server; } catch { /* not up yet */ }
+    try { if ((await fetch(BASE)).ok) return { server, getLogs }; } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 500));
   }
   stopServer(server);
-  throw new Error('audit harness did not start');
+  throw new Error(`audit harness did not start${getLogs() ? `\n${getLogs()}` : ''}`);
 }
 
 async function inspect(page, viewportName) {
@@ -89,20 +98,67 @@ async function inspect(page, viewportName) {
 
 async function main() {
   mkdirSync(out, { recursive: true });
-  const server = await startServer();
-  const browser = await chromium.launch();
+  const { server, getLogs } = await startServer();
+  const browser = await chromium.launch({ args: ['--disable-dev-shm-usage'] });
   const results = [];
   try {
     for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
       const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.isMobile, hasTouch: viewport.hasTouch, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
-      const page = await context.newPage();
-      await page.clock.setFixedTime(FIXED_NOW);
       const errors = [];
-      page.on('pageerror', (e) => errors.push(e.message));
+      const failedRequests = [];
+      let page = null;
+      const openPage = async () => {
+        if (page) {
+          await page.close().catch(() => {});
+          page = null;
+        }
+        const nextPage = await context.newPage();
+        await nextPage.clock.setFixedTime(FIXED_NOW);
+        nextPage.on('pageerror', (e) => errors.push(e.message));
+        nextPage.on('requestfailed', (req) => failedRequests.push(`${req.url()} (${req.failure()?.errorText ?? 'failed'})`));
+        page = nextPage;
+        return nextPage;
+      };
       const visit = async (key, query) => {
-        errors.length = 0;
-        await page.goto(`${BASE}?${new URLSearchParams(query)}`);
-        await page.waitForFunction(() => document.documentElement.dataset.auditReady === 'true');
+        const targetUrl = `${BASE}?${new URLSearchParams(query)}`;
+        let lastErr;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          errors.length = 0;
+          failedRequests.length = 0;
+          try {
+            await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+            await page.waitForFunction(
+              () => document.documentElement.dataset.auditReady === 'true' || document.documentElement.dataset.auditReady === 'error',
+              undefined,
+              { timeout: 30000 },
+            );
+            const status = await page.evaluate(() => ({
+              ready: document.documentElement.dataset.auditReady,
+              error: document.documentElement.dataset.auditError ?? '',
+            }));
+            if (status.ready !== 'true') {
+              throw new Error(status.error || `auditReady=${status.ready}`);
+            }
+            lastErr = undefined;
+            break;
+          } catch (err) {
+            lastErr = err;
+            const message = err instanceof Error ? err.message : String(err);
+            if (attempt === 1) {
+              console.warn(`[ui-audit] retrying ${viewportName}/${key} after failure: ${message}${failedRequests.length ? `; failedRequests=${failedRequests.join(', ')}` : ''}`);
+              await openPage();
+            } else {
+              const serverLogs = getLogs();
+              throw new Error(
+                `[ui-audit] failed ${viewportName}/${key}: ${message}`
+                + `${errors.length ? `\npageErrors: ${errors.join(' | ')}` : ''}`
+                + `${failedRequests.length ? `\nfailedRequests: ${failedRequests.join(' | ')}` : ''}`
+                + `${serverLogs ? `\nviteLogs:\n${serverLogs}` : ''}`,
+              );
+            }
+          }
+        }
+        if (lastErr) throw lastErr;
         await page.waitForTimeout(150);
         const file = join('screens', viewportName, `${key}.png`);
         mkdirSync(join(out, 'screens', viewportName), { recursive: true });
@@ -111,18 +167,27 @@ async function main() {
         results.push({ viewport: viewportName, key, query, screenshot: file, errors: [...errors], ...found });
         process.stdout.write('.');
       };
-      for (const gate of GATES) await visit(`gate-${gate}`, { gate });
-      for (const role of ROLES) {
-        if ((viewportName === 'desktopLg' || viewportName === 'ultrawide') && !ULTRAWIDE_ROLES.has(role)) continue;
-        const seen = new Set();
-        for (const tab of GLOBAL_TABS) {
-          await visit(`${role}-${tab}`, { role, tab });
-          const last = results.at(-1);
-          if (seen.has(last.heading)) { last.duplicateOf = last.heading; } else seen.add(last.heading);
+      try {
+        await openPage();
+        for (const gate of GATES) await visit(`gate-${gate}`, { gate });
+        for (const role of ROLES) {
+          if ((viewportName === 'desktopLg' || viewportName === 'ultrawide') && !ULTRAWIDE_ROLES.has(role)) continue;
+          await openPage();
+          const seen = new Set();
+          for (const tab of GLOBAL_TABS) {
+            await visit(`${role}-${tab}`, { role, tab });
+            const last = results.at(-1);
+            if (seen.has(last.heading)) { last.duplicateOf = last.heading; } else seen.add(last.heading);
+          }
+          for (const tab of LOCATION_TABS) await visit(`${role}-l1-${tab}`, { role, tab, location: 'l1' });
         }
-        for (const tab of LOCATION_TABS) await visit(`${role}-l1-${tab}`, { role, tab, location: 'l1' });
+      } finally {
+        if (page) {
+          await page.close().catch(() => {});
+          page = null;
+        }
+        await context.close();
       }
-      await context.close();
     }
   } finally {
     await browser.close();

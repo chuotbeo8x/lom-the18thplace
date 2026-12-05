@@ -2,8 +2,8 @@
 // Dates are relative to "now" so Today/Calendar views always have arrivals, departures
 // and overdue work; the audit script freezes the clock for reproducible screenshots.
 import type {
-  ActivityLog, Asset, Booking, BookingPayment, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
-  MaintenanceIssue, Organization, Person, PersonRole, Space, StockBalance, StockLocation, StockMovement, Task,
+  ActivityLog, Asset, Booking, BookingPayment, BookingVoucher, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
+  MaintenanceIssue, Organization, Person, PersonRole, Space, SpaceRateRule, StockBalance, StockLocation, StockMovement, Task,
 } from '../src/types';
 
 const ORG = 'org-18';
@@ -28,6 +28,7 @@ export const locations: Location[] = [
     address: 'Số 18 ngõ 45 phố Hàng Bạc, phường Hoàn Kiếm, quận Hoàn Kiếm, thành phố Hà Nội, Việt Nam',
     contactPhone: '0912 345 678', contactEmail: 'hanoi@the18thplace.vn', timezone: 'Asia/Ho_Chi_Minh',
     defaultCheckInTime: '14:00', defaultCheckOutTime: '12:00', status: 'active', managerIds: ['p-manager'],
+    publicBookable: true, weekendDays: [5, 6],
     createdAt: stamp, updatedAt: stamp,
   },
   {
@@ -35,7 +36,7 @@ export const locations: Location[] = [
     description: 'Biệt thự đồi thông, 10 phòng, sân vườn và khu BBQ.',
     address: '18 Đường Khe Sanh, Phường 10, Đà Lạt, Lâm Đồng', contactPhone: '0263 382 1818',
     timezone: 'Asia/Ho_Chi_Minh', defaultCheckInTime: '14:00', defaultCheckOutTime: '11:00', status: 'active',
-    managerIds: [], createdAt: stamp, updatedAt: stamp,
+    managerIds: [], publicBookable: false, weekendDays: [5, 6], createdAt: stamp, updatedAt: stamp,
   },
 ];
 
@@ -70,20 +71,25 @@ export type AuditRole = keyof typeof AUDIT_ROLES;
 const space = (id: string, locationId: string, name: string, code: string, floor: string, extra: Partial<Space> = {}): Space => ({
   id, organizationId: ORG, locationId, name, code, type: 'bedroom', description: '', capacity: 2, floorZone: floor,
   images: [], amenities: ['Điều hòa', 'Wifi', 'Nước nóng'], operationalStatus: 'active', occupancyStatus: 'vacant',
-  housekeepingStatus: 'clean', createdAt: stamp, updatedAt: stamp, ...extra,
+  housekeepingStatus: 'clean', publicBookable: true, nightlyRate: 850_000, weekendRate: 1_100_000, cleaningFee: 100_000,
+  includedGuests: 2, extraGuestFee: 150_000, currency: 'VND', createdAt: stamp, updatedAt: stamp, ...extra,
 });
 
 export const spaces: Space[] = [
   ...Array.from({ length: 18 }, (_, i) => space(`s-hn-${i + 1}`, 'l1', `Phòng ${101 + (i % 6) + Math.floor(i / 6) * 100}`, `HN-${101 + (i % 6) + Math.floor(i / 6) * 100}`, `Tầng ${1 + Math.floor(i / 6)}`, {
     capacity: i % 4 === 0 ? 4 : 2,
+    nightlyRate: i % 4 === 0 ? 1_200_000 : 850_000,
+    weekendRate: i % 4 === 0 ? 1_550_000 : 1_100_000,
     housekeepingStatus: i % 5 === 1 ? 'dirty' : i % 7 === 2 ? 'inspecting' : 'clean',
     operationalStatus: i === 17 ? 'maintenance' : 'active',
   })),
-  space('s-hn-lobby', 'l1', 'Sảnh & khu sinh hoạt chung tầng trệt', 'HN-LOBBY', 'Tầng trệt', { type: 'living_room', capacity: 20 }),
+  space('s-hn-lobby', 'l1', 'Sảnh & khu sinh hoạt chung tầng trệt', 'HN-LOBBY', 'Tầng trệt', { type: 'living_room', capacity: 20, publicBookable: false, nightlyRate: null, weekendRate: null, cleaningFee: 0, includedGuests: null, extraGuestFee: 0 }),
   ...Array.from({ length: 10 }, (_, i) => space(`s-dl-${i + 1}`, 'l2', `Villa phòng ${i + 1}`, `DL-${String(i + 1).padStart(2, '0')}`, i < 5 ? 'Khu A' : 'Khu B', {
     housekeepingStatus: i % 4 === 3 ? 'dirty' : 'clean',
+    nightlyRate: 1_400_000,
+    weekendRate: 1_800_000,
   })),
-  space('s-dl-bbq', 'l2', 'Khu BBQ sân vườn', 'DL-BBQ', 'Sân vườn', { type: 'bbq_area', capacity: 30 }),
+  space('s-dl-bbq', 'l2', 'Khu BBQ sân vườn', 'DL-BBQ', 'Sân vườn', { type: 'bbq_area', capacity: 30, publicBookable: false, nightlyRate: null, weekendRate: null, cleaningFee: 0, includedGuests: null, extraGuestFee: 0 }),
 ];
 
 const guests = ['Nguyễn Văn An', 'Trần Thị Bích', 'Lê Hoàng Long', 'Phạm Minh Châu', 'Emily Johnson', 'Kim Min-jun',
@@ -112,6 +118,19 @@ const addBooking = (loc: string, startDay: number, nights: number, status: Booki
 [0, 3, 6, 9].forEach((r, i) => addBooking('l1', -2 + (i % 2), 3, 'checked_in', r));
 [1, 4, 7].forEach((r) => addBooking('l1', 0, 2, 'confirmed', r));
 addBooking('l1', 0, 1, 'pending', 10);
+addBooking('l1', 2, 2, 'pending', 12, {
+  source: 'website',
+  guestCount: 3,
+  voucherCode: 'WELCOME10',
+  pricing: {
+    baseAmount: 2_100_000,
+    extraGuestFeeTotal: 200_000,
+    cleaningFee: 100_000,
+    discountAmount: 220_000,
+    totalAmount: 1_980_000,
+    currency: 'VND',
+  },
+});
 [2, 5].forEach((r) => addBooking('l1', -3, 3, 'checked_in', r)); // departing today
 addBooking('l1', -4, 3, 'checked_out', 11);
 for (let d = 1; d <= 20; d++) addBooking('l1', d, 1 + (d % 3), d % 6 === 0 ? 'inquiry' : 'confirmed', (d * 5) % 17);
@@ -120,6 +139,84 @@ for (let d = -25; d <= -5; d += 2) addBooking('l1', d, 2, d % 7 === 0 ? 'no_show
 addBooking('l2', 0, 2, 'confirmed', 4);
 for (let d = 2; d <= 14; d += 3) addBooking('l2', d, 2, 'confirmed', d % 10);
 export { bookings };
+
+export const spaceRateRules: SpaceRateRule[] = [
+  {
+    id: 'rr-1',
+    organizationId: ORG,
+    locationId: 'l1',
+    name: 'Phụ thu dịp Lễ cuối năm',
+    ruleType: 'holiday',
+    startDate: '2026-12-30',
+    endDate: '2027-01-03',
+    adjustmentType: 'percent',
+    adjustmentValue: 30,
+    minNights: 1,
+    allowPromotion: false,
+    priority: 10,
+    active: true,
+    createdAt: stamp,
+    updatedAt: stamp,
+  },
+  {
+    id: 'rr-2',
+    organizationId: ORG,
+    locationId: 'l1',
+    spaceId: 's-hn-1',
+    name: 'Ưu đãi đặt từ 3 đêm',
+    ruleType: 'promotion',
+    startDate: '2026-10-01',
+    endDate: '2026-12-28',
+    daysOfWeek: [1, 2, 3, 4],
+    adjustmentType: 'percent',
+    adjustmentValue: -15,
+    minNights: 3,
+    allowPromotion: true,
+    priority: 5,
+    active: true,
+    createdAt: stamp,
+    updatedAt: stamp,
+  },
+];
+
+export const bookingVouchers: BookingVoucher[] = [
+  {
+    id: 'vc-1',
+    organizationId: ORG,
+    locationId: 'l1',
+    code: 'WELCOME10',
+    name: 'Ưu đãi khách mới đặt trực tuyến',
+    discountType: 'percent',
+    discountValue: 10,
+    maxDiscountAmount: 300_000,
+    minSubtotal: 500_000,
+    minNights: 1,
+    maxUses: 100,
+    usedCount: 12,
+    allowOnHoliday: false,
+    stackableWithPromotion: false,
+    active: true,
+    createdAt: stamp,
+    updatedAt: stamp,
+  },
+  {
+    id: 'vc-2',
+    organizationId: ORG,
+    locationId: 'l2',
+    code: 'DALAT200',
+    name: 'Giảm trực tiếp 200K cho Villa Đà Lạt',
+    discountType: 'fixed_amount',
+    discountValue: 200_000,
+    minSubtotal: 1_000_000,
+    minNights: 2,
+    usedCount: 3,
+    allowOnHoliday: true,
+    stackableWithPromotion: true,
+    active: true,
+    createdAt: stamp,
+    updatedAt: stamp,
+  },
+];
 
 export const bookingPayments: BookingPayment[] = bookings
   .filter((b) => b.paymentStatus !== 'unpaid')

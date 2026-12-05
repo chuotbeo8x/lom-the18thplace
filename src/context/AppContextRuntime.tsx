@@ -5,7 +5,9 @@ import type {
   Booking,
   BookingPayment,
   BookingPaymentType,
+  BookingQuoteResult,
   BookingStatus,
+  BookingVoucher,
   InventoryCategory,
   InventoryItem,
   IssueStatus,
@@ -20,12 +22,18 @@ import type {
   SpaceHousekeepingStatus,
   SpaceOccupancyStatus,
   SpaceOperationalStatus,
+  SpaceRateRule,
   StockBalance,
   StockLocation,
   StockMovement,
   Task,
 } from '../types';
 import type { RecordStockMovementParams } from '../repositories/types';
+import type {
+  QuoteBookingPricingParams,
+  UpsertBookingVoucherInput,
+  UpsertSpaceRateRuleInput,
+} from '../services/supabaseOperationalActions';
 
 export interface AppContextType {
   organization: Organization;
@@ -33,6 +41,8 @@ export interface AppContextType {
   spaces: Space[];
   bookings: Booking[];
   bookingPayments?: BookingPayment[];
+  spaceRateRules?: SpaceRateRule[];
+  bookingVouchers?: BookingVoucher[];
   tasks: Task[];
   people: Person[];
   assets: Asset[];
@@ -53,6 +63,11 @@ export interface AppContextType {
   addSpace: (space: Omit<Space, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateSpace: (space: Space) => Promise<void>;
   updateSpaceStatuses: (spaceId: string, operational?: SpaceOperationalStatus, occupancy?: SpaceOccupancyStatus, housekeeping?: SpaceHousekeepingStatus) => Promise<void>;
+  saveSpaceRateRule?: (input: UpsertSpaceRateRuleInput) => Promise<string>;
+  removeSpaceRateRule?: (ruleId: string) => Promise<void>;
+  saveBookingVoucher?: (input: UpsertBookingVoucherInput) => Promise<string>;
+  removeBookingVoucher?: (voucherId: string) => Promise<void>;
+  quoteBookingPricing?: (params: QuoteBookingPricingParams) => Promise<BookingQuoteResult>;
   createBooking: (bookingData: Omit<Booking, 'id' | 'createdAt' | 'updatedAt'>) => Promise<{ success: boolean; error?: string; booking?: Booking }>;
   updateBooking: (booking: Booking) => Promise<{ success: boolean; error?: string }>;
   updateBookingStatus: (bookingId: string, newStatus: BookingStatus, paymentStatus?: PaymentStatus) => Promise<{ success: boolean; warnings?: string[]; error?: string }>;
@@ -125,12 +140,21 @@ export const useApp = () => {
   const context = useContext(AppRuntimeContext);
   if (!context) throw new Error('useApp must be used within SupabaseAppProvider');
   if (!context.currentLocationId) {
-    return context.bookingPayments ? context : { ...context, bookingPayments: [] };
+    return context.bookingPayments && context.spaceRateRules && context.bookingVouchers
+      ? context
+      : {
+          ...context,
+          bookingPayments: context.bookingPayments ?? [],
+          spaceRateRules: context.spaceRateRules ?? [],
+          bookingVouchers: context.bookingVouchers ?? [],
+        };
   }
 
   return {
     ...context,
     bookingPayments: context.bookingPayments ?? [],
+    spaceRateRules: context.spaceRateRules ?? [],
+    bookingVouchers: context.bookingVouchers ?? [],
     stockMovements: scopeStockMovementsForLocation(context.stockMovements, context.currentLocationId),
   };
 };

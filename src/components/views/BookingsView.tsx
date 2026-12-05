@@ -27,16 +27,19 @@ import {
   BookOpen,
   Edit2,
   CreditCard,
+  Calculator,
 } from 'lucide-react';
 import {
   Booking,
   BookingPayment,
   BookingPaymentType,
+  BookingQuoteResult,
   BookingStatus,
   BookingType,
   PaymentMethod,
   PaymentStatus,
 } from '../../types';
+import { localizeAppError } from '../../services/errorLocalization';
 
 type ReadScopedBooking = Booking & { readAccess?: 'full' | 'operations' | 'security' };
 
@@ -93,6 +96,7 @@ export const BookingsView: React.FC = () => {
     updateBooking,
     updateBookingStatus,
     recordBookingPayment,
+    quoteBookingPricing,
     bookingRange,
     ensureBookingRange,
   } = useApp();
@@ -105,6 +109,9 @@ export const BookingsView: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  const [quoteVoucherCode, setQuoteVoucherCode] = useState('');
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quotePreview, setQuotePreview] = useState<BookingQuoteResult | null>(null);
   const [pendingStatusConfirm, setPendingStatusConfirm] = useState<{
     booking: Booking;
     status: 'cancelled' | 'no_show' | 'checked_out';
@@ -200,6 +207,8 @@ export const BookingsView: React.FC = () => {
     clearError();
     setEditingBooking(null);
     setConflictError(null);
+    setQuotePreview(null);
+    setQuoteVoucherCode('');
     const locId =
       currentLocationId && editableLocations.some((l) => l.id === currentLocationId)
         ? currentLocationId
@@ -230,6 +239,8 @@ export const BookingsView: React.FC = () => {
 
   const handleOpenEditModal = (bk: Booking) => {
     clearError();
+    setQuotePreview(null);
+    setQuoteVoucherCode(bk.voucherCode || '');
     const loc = locations.find((l) => l.id === bk.locationId);
     const startLocal = toDateTimeLocalValue(bk.startDateTime, loc?.timezone);
     const endLocal = toDateTimeLocalValue(bk.endDateTime, loc?.timezone);
@@ -260,6 +271,41 @@ export const BookingsView: React.FC = () => {
       specialRequests: bk.specialRequests || '',
     });
     setIsModalOpen(true);
+  };
+
+  const handleCalculateQuote = async () => {
+    if (!quoteBookingPricing) return;
+    setConflictError(null);
+    const checkIn = formData.startDateTime.slice(0, 10);
+    const checkOut = formData.endDateTime.slice(0, 10);
+    if (!formData.locationId || formData.spaceIds.length === 0 || !checkIn || !checkOut || checkIn >= checkOut) {
+      setConflictError(vi.screens.bookings.chuaChonPhongHoacNgay);
+      return;
+    }
+    setQuoteLoading(true);
+    try {
+      const quote = await quoteBookingPricing({
+        locationId: formData.locationId,
+        spaceIds: formData.spaceIds,
+        checkIn,
+        checkOut,
+        guestCount: Math.max(1, Number(formData.guestCount || 1)),
+        voucherCode: quoteVoucherCode.trim() || null,
+      });
+      const units = Math.max(1, billingUnits);
+      const nextRate = quote.baseAmount % units === 0 ? quote.baseAmount / units : Number((quote.baseAmount / units).toFixed(2));
+      setQuotePreview(quote);
+      setFormData((prev) => ({
+        ...prev,
+        unitRate: nextRate,
+        cleaningFee: quote.cleaningFee,
+        discountAmount: quote.discountAmount,
+      }));
+    } catch (err) {
+      setConflictError(localizeAppError(err, vi.messages.operationFailed));
+    } finally {
+      setQuoteLoading(false);
+    }
   };
 
   const handleOpenPaymentModal = (bk: Booking) => {
@@ -639,11 +685,19 @@ export const BookingsView: React.FC = () => {
             const loc = locations.find((l) => l.id === bk.locationId);
             const spaceNames = spaces.filter((s) => bk.spaceIds.includes(s.id)).map((s) => s.name).join(', ') || vi.screens.bookings.chuaGanKhongGian;
             const hasFullRead = ((bk as ReadScopedBooking).readAccess ?? 'full') === 'full';
+            const isWebsiteSource = (bk.source ?? '').trim().toLowerCase() === 'website';
             return (
               <li key={bk.id} className="space-y-2 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="break-words text-sm font-semibold text-slate-900">{bk.customer.name}</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="break-words text-sm font-semibold text-slate-900">{bk.customer.name}</span>
+                      {isWebsiteSource && (
+                        <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">
+                          {vi.screens.bookings.donTuWebsite}
+                        </span>
+                      )}
+                    </div>
                     <div className="break-words text-xs text-slate-600">{spaceNames} · {bk.guestCount} {vi.today.guests}</div>
                     {!currentLocationId && loc && <div className="break-words text-xs text-slate-500">{loc.name}</div>}
                   </div>
@@ -660,6 +714,16 @@ export const BookingsView: React.FC = () => {
                       <span className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold tabular-nums text-slate-900">{formatCurrency(bk.pricing.totalAmount, bk.pricing.currency)}</span>
                         <Badge status={bk.paymentStatus} size="sm" />
+                        {bk.voucherCode && (
+                          <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-700">
+                            {vi.screens.bookings.voucherLabel(bk.voucherCode)}
+                          </span>
+                        )}
+                        {(bk.pricing.extraGuestFeeTotal ?? 0) > 0 && (
+                          <span className="text-xs tabular-nums text-slate-600">
+                            {vi.screens.bookings.phuThuKhachLine(formatCurrency(bk.pricing.extraGuestFeeTotal!, bk.pricing.currency))}
+                          </span>
+                        )}
                         {(summary.count > 0 || summary.netPaid > 0) && (
                           <span className="text-xs tabular-nums text-slate-600">
                             {vi.screens.bookings.soTienThanhToanDaThu(
@@ -713,12 +777,20 @@ export const BookingsView: React.FC = () => {
                   const loc = locations.find((l) => l.id === bk.locationId);
                   const assignedSpaces = spaces.filter((s) => bk.spaceIds.includes(s.id));
                   const hasFullRead = ((bk as ReadScopedBooking).readAccess ?? 'full') === 'full';
+                  const isWebsiteSource = (bk.source ?? '').trim().toLowerCase() === 'website';
 
                   return (
                     <tr key={bk.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-slate-900" title={bk.id}>#{shortCode(bk.id)}</td>
                       <td className="py-3 px-4 max-w-56">
-                        <div className="font-semibold text-slate-900 break-words">{bk.customer.name}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-slate-900 break-words">{bk.customer.name}</span>
+                          {isWebsiteSource && (
+                            <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">
+                              {vi.screens.bookings.donTuWebsite}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-slate-500 break-words">
                           {hasFullRead && bk.customer.phone ? `${bk.customer.phone} • ` : ''}{bk.guestCount} {vi.today.guests}
                         </div>
@@ -758,7 +830,19 @@ export const BookingsView: React.FC = () => {
                               <div className="font-bold tabular-nums text-slate-900 whitespace-nowrap">
                                 {formatCurrency(bk.pricing.totalAmount, bk.pricing.currency)}
                               </div>
-                              <Badge status={bk.paymentStatus} size="sm" />
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                <Badge status={bk.paymentStatus} size="sm" />
+                                {bk.voucherCode && (
+                                  <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-700">
+                                    {vi.screens.bookings.voucherLabel(bk.voucherCode)}
+                                  </span>
+                                )}
+                              </div>
+                              {(bk.pricing.extraGuestFeeTotal ?? 0) > 0 && (
+                                <div className="mt-1 text-xs tabular-nums text-slate-600">
+                                  {vi.screens.bookings.phuThuKhachLine(formatCurrency(bk.pricing.extraGuestFeeTotal!, bk.pricing.currency))}
+                                </div>
+                              )}
                               {(summary.count > 0 || summary.netPaid > 0) && (
                                 <div className="mt-1 text-xs tabular-nums text-slate-600">
                                   {vi.screens.bookings.soTienThanhToanDaThu(
@@ -812,6 +896,8 @@ export const BookingsView: React.FC = () => {
         onClose={() => {
           clearError();
           setConflictError(null);
+          setQuotePreview(null);
+          setQuoteVoucherCode('');
           setIsModalOpen(false);
         }}
         title={editingBooking ? vi.bookings.modal.editTitle : vi.bookings.modal.createTitle}
@@ -837,6 +923,7 @@ export const BookingsView: React.FC = () => {
                   const nextLocId = e.target.value;
                   const nextLoc = locations.find((l) => l.id === nextLocId);
                   const nextWindow = defaultStayWindow(nextLoc);
+                  setQuotePreview(null);
                   setFormData((prev) => ({
                     ...prev,
                     locationId: nextLocId,
@@ -945,6 +1032,7 @@ export const BookingsView: React.FC = () => {
               className={fieldClass}
             >
               <option value="Truc tiep">{vi.screens.bookings.kenhTrucTiep}</option>
+              <option value="website">{vi.screens.bookings.kenhWebsite}</option>
               <option value="OTA">{vi.screens.bookings.kenhOta}</option>
               <option value="Khac">{vi.screens.bookings.kenhKhac}</option>
             </select>
@@ -1043,6 +1131,76 @@ export const BookingsView: React.FC = () => {
             </div>
           </div>
 
+          {!isTerminalEdit && formData.type === 'overnight' && Boolean(quoteBookingPricing) && (
+            <div className="space-y-2.5 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="bookings-view-quote-voucher" className="mb-1 block text-xs font-semibold text-slate-700">
+                    {vi.screens.bookings.maVoucherTuyChon}
+                  </label>
+                  <input
+                    id="bookings-view-quote-voucher"
+                    type="text"
+                    value={quoteVoucherCode}
+                    onChange={(e) => setQuoteVoucherCode(e.target.value.toUpperCase())}
+                    placeholder={vi.screens.bookings.nhapMaVoucher}
+                    className={`${fieldClass} bg-white font-mono uppercase`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={quoteLoading || mutationPending}
+                  onClick={() => void handleCalculateQuote()}
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3.5 py-2 text-xs font-semibold text-indigo-700 shadow-2xs hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  <Calculator aria-hidden="true" className="h-3.5 w-3.5" />
+                  {quoteLoading ? vi.screens.bookings.dangTinhGia : vi.screens.bookings.tinhTheoBangGia}
+                </button>
+              </div>
+
+              {quotePreview && (
+                <div className="space-y-1 rounded-lg border border-indigo-200/80 bg-white p-2.5 text-xs tabular-nums text-slate-700">
+                  <div className="font-semibold text-indigo-700">{vi.screens.bookings.chiTietBaoGia}</div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    <span>
+                      {vi.screens.bookings.tienPhongThucTe}{' '}
+                      <strong className="text-slate-900">{formatCurrency(quotePreview.roomSubtotal, quotePreview.currency)}</strong>
+                    </span>
+                    {quotePreview.extraGuestFeeTotal > 0 && (
+                      <span>
+                        {vi.screens.bookings.phuThuThemKhach(quotePreview.extraGuests)}{' '}
+                        <strong className="text-slate-900">{formatCurrency(quotePreview.extraGuestFeeTotal, quotePreview.currency)}</strong>
+                      </span>
+                    )}
+                    {quotePreview.cleaningFee > 0 && (
+                      <span>
+                        {vi.screens.bookings.phiVeSinhLine}{' '}
+                        <strong className="text-slate-900">{formatCurrency(quotePreview.cleaningFee, quotePreview.currency)}</strong>
+                      </span>
+                    )}
+                    {quotePreview.promotionDiscount > 0 && (
+                      <span className="text-emerald-700">
+                        {vi.screens.bookings.giamGiaKhuyenMai}{' '}
+                        <strong>-{formatCurrency(quotePreview.promotionDiscount, quotePreview.currency)}</strong>
+                      </span>
+                    )}
+                    {quotePreview.voucherDiscount > 0 && quotePreview.voucherCode && (
+                      <span className="text-emerald-700">
+                        {vi.screens.bookings.giamGiaVoucher(quotePreview.voucherCode)}{' '}
+                        <strong>-{formatCurrency(quotePreview.voucherDiscount, quotePreview.currency)}</strong>
+                      </span>
+                    )}
+                  </div>
+                  {quotePreview.appliedRules.length > 0 && (
+                    <div className="text-xs text-slate-600">
+                      {vi.screens.bookings.quyTacApDung} {quotePreview.appliedRules.map((r) => r.name).join(', ')}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
             <span className="tabular-nums text-slate-600">
               {vi.screens.bookings.donViTinhPhong(billingUnits, unitLabel, formatCurrency(computedBaseAmount))}
@@ -1059,6 +1217,8 @@ export const BookingsView: React.FC = () => {
               onClick={() => {
                 clearError();
                 setConflictError(null);
+                setQuotePreview(null);
+                setQuoteVoucherCode('');
                 setIsModalOpen(false);
               }}
               className="min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:w-auto"

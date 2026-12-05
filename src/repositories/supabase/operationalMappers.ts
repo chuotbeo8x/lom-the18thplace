@@ -2,10 +2,12 @@ import type {
   ActivityLog,
   Asset,
   BookingPayment,
+  BookingVoucher,
   InventoryCategory,
   InventoryItem,
   LocationInventorySetting,
   MaintenanceIssue,
+  SpaceRateRule,
   StockBalance,
   StockLocation,
   StockMovement,
@@ -141,5 +143,52 @@ export function mapActivityRow(row: Row): ActivityLog {
     actorId: row.actor_person_id ?? row.actor_user_id ?? '', actorName: row.actor_name ?? '',
     entityType: row.entity_type, entityId: row.entity_id, action: row.action, description: row.description ?? '',
     previousData: row.previous_data ?? undefined, newData: row.new_data ?? undefined, createdAt: row.created_at,
+  };
+}
+
+export function mapSpaceRateRuleRow(row: Row): SpaceRateRule {
+  return {
+    id: row.id,
+    organizationId: locationOrg(row),
+    locationId: row.location_id,
+    spaceId: row.space_id ?? undefined,
+    name: row.name ?? '',
+    ruleType: row.rule_type,
+    startDate: String(row.start_date ?? '').slice(0, 10),
+    endDate: String(row.end_date ?? '').slice(0, 10),
+    daysOfWeek: Array.isArray(row.days_of_week) ? row.days_of_week.map(Number) : undefined,
+    adjustmentType: row.adjustment_type,
+    adjustmentValue: Number(row.adjustment_value ?? 0),
+    minNights: Number(row.min_nights ?? 1),
+    allowPromotion: Boolean(row.allow_promotion ?? false),
+    priority: Number(row.priority ?? 0),
+    active: Boolean(row.active ?? true),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapBookingVoucherRow(row: Row): BookingVoucher {
+  return {
+    id: row.id,
+    organizationId: locationOrg(row),
+    locationId: row.location_id,
+    spaceId: row.space_id ?? undefined,
+    code: String(row.code ?? '').trim().toUpperCase(),
+    name: row.name ?? '',
+    discountType: row.discount_type,
+    discountValue: Number(row.discount_value ?? 0),
+    maxDiscountAmount: row.max_discount_amount == null ? undefined : Number(row.max_discount_amount),
+    minSubtotal: Number(row.min_subtotal ?? 0),
+    minNights: Number(row.min_nights ?? 1),
+    validFrom: row.valid_from ? String(row.valid_from).slice(0, 10) : undefined,
+    validTo: row.valid_to ? String(row.valid_to).slice(0, 10) : undefined,
+    maxUses: row.max_uses == null ? undefined : Number(row.max_uses),
+    usedCount: Number(row.used_count ?? 0),
+    allowOnHoliday: Boolean(row.allow_on_holiday ?? false),
+    stackableWithPromotion: Boolean(row.stackable_with_promotion ?? false),
+    active: Boolean(row.active ?? true),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }

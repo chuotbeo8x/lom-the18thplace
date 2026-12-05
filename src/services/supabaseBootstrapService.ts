@@ -1,6 +1,6 @@
 import type {
-  ActivityLog, Asset, Booking, BookingPayment, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
-  MaintenanceIssue, Organization, OrganizationMembership, Person, Space, StockBalance, StockLocation,
+  ActivityLog, Asset, Booking, BookingPayment, BookingVoucher, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
+  MaintenanceIssue, Organization, OrganizationMembership, Person, Space, SpaceRateRule, StockBalance, StockLocation,
   StockMovement, Task,
 } from '../types';
 import { requireSupabase } from '../lib/supabase';
@@ -20,6 +20,8 @@ export interface SupabaseBootstrapData {
   spaces: Space[];
   bookings: Booking[];
   bookingPayments: BookingPayment[];
+  spaceRateRules: SpaceRateRule[];
+  bookingVouchers: BookingVoucher[];
   tasks: Task[];
   assets: Asset[];
   maintenanceIssues: MaintenanceIssue[];
@@ -119,13 +121,15 @@ export async function loadSupabaseBootstrap(options?: ReadOptions): Promise<Supa
     loadPeopleWithAccess(orgId), new SupabaseLocationReader().getAll(orgId), loadDataSlices(orgId, DATA_SLICES, options),
   ]);
   const locationsWithManagers = resolveLocationManagers(locations, people);
-  const { spaces, bookings, bookingPayments, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories, inventoryItems,
+  const { spaces, bookings, bookingPayments, spaceRateRules, bookingVouchers, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories, inventoryItems,
     stockLocations, stockBalances, stockMovements, locationInventorySettings } = slices as Required<SlicePatch>;
 
   return { state: 'ready', data: {
     userId: user.id, organization: mapOrganizationRow(organizationRow), membership,
     person: personRow ? mapPersonRow(personRow, membership) : null, people,
-    locations: locationsWithManagers, spaces, bookings, bookingPayments: bookingPayments ?? [], tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
+    locations: locationsWithManagers, spaces, bookings, bookingPayments: bookingPayments ?? [],
+    spaceRateRules: spaceRateRules ?? [], bookingVouchers: bookingVouchers ?? [],
+    tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
     inventoryItems, stockLocations, stockBalances, stockMovements, locationInventorySettings,
   }};
 }
