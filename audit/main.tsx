@@ -229,13 +229,19 @@ function AuditApp() {
 }
 
 // Load every lazy screen chunk before the first render so screenshots never catch a loader.
-void preloadViews().then(() => {
-  createRoot(document.getElementById('root')!).render(
-    <ErrorBoundary scope="app">
-      {gate
-        ? <AccessGate state={gate as never} error={gate === 'error' ? 'Không thể kết nối tới máy chủ.' : undefined} onRetry={async () => {}} />
-        : <AuditApp />}
-    </ErrorBoundary>,
-  );
-  document.documentElement.dataset.auditReady = 'true';
-});
+void preloadViews()
+  .then(() => {
+    createRoot(document.getElementById('root')!).render(
+      <ErrorBoundary scope="app">
+        {gate
+          ? <AccessGate state={gate as never} error={gate === 'error' ? 'Không thể kết nối tới máy chủ.' : undefined} onRetry={async () => {}} />
+          : <AuditApp />}
+      </ErrorBoundary>,
+    );
+    document.documentElement.dataset.auditReady = 'true';
+  })
+  .catch((error) => {
+    console.error('[audit] preloadViews failed:', error);
+    document.documentElement.dataset.auditError = String(error instanceof Error ? error.message : error);
+    document.documentElement.dataset.auditReady = 'error';
+  });
