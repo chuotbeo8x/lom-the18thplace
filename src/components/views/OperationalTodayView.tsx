@@ -1,14 +1,20 @@
 import React from 'react';
-import { AlertTriangle, ArrowRight, Box, CalendarDays, CheckSquare, Clock, Layers, Package, Sparkles, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Box, CalendarDays, CheckSquare, Clock, Landmark, Layers, Package, Sparkles, Users, Wrench } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { canAccessAppView, type AppViewId } from '../../services/permissionService';
+import { getActiveInventoryItems } from '../../services/inventoryAggregatePresentation';
 import {
   formatOperationalTime,
   isOpenMaintenanceIssue,
   isTaskDueByOperationalDay,
   isTaskOverdue,
 } from '../../services/operationalPresentation';
+import {
+  effectiveHousekeepingStatus,
+  getPendingBookingTurnoverForSpace,
+} from '../../services/bookingTurnoverPresentation';
 import { Badge } from '../common/Badge';
+import { EmptyState } from '../common/EmptyState';
 import { vi } from '../../locales/vi';
 
 type Destination = {
@@ -24,11 +30,13 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
     currentLocationId,
     activeLocation,
     tasks,
+    bookings,
     maintenanceIssues,
     spaces,
     inventoryItems,
     people,
     locations,
+    closedTasksSince,
   } = useApp();
   const now = new Date();
   const timeZoneFor = (locationId: string) => locations.find((location) => location.id === locationId)?.timezone;
@@ -38,9 +46,23 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
     ? maintenanceIssues.filter((issue) => issue.locationId === currentLocationId)
     : maintenanceIssues;
   const scopedSpaces = currentLocationId ? spaces.filter((space) => space.locationId === currentLocationId) : spaces;
+  const scopedPeople = currentLocationId
+    ? people.filter((person) =>
+        person.roles.includes('owner') ||
+        person.roles.includes('admin') ||
+        person.assignedLocationIds.includes(currentLocationId)
+      )
+    : people;
+  const activeItems = getActiveInventoryItems(inventoryItems);
   const openTasks = scopedTasks.filter((task) => task.status !== 'completed' && task.status !== 'cancelled');
   const openIssues = scopedIssues.filter(isOpenMaintenanceIssue);
-  const dirtySpaces = scopedSpaces.filter((space) => space.housekeepingStatus === 'dirty');
+  const dirtySpaces = scopedSpaces.filter(
+    (space) =>
+      effectiveHousekeepingStatus(
+        space.housekeepingStatus,
+        getPendingBookingTurnoverForSpace(space.id, bookings, tasks, closedTasksSince)
+      ).status === 'dirty'
+  );
 
   const scopeArg = currentLocationId ?? undefined;
   const tasksView: AppViewId = currentLocationId ? 'loc_tasks' : 'tasks';
@@ -60,16 +82,19 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
         { id: 'loc_tasks', label: vi.nav.tasks, description: vi.screens.operationalToday.nhiemVuDangMo(openTasks.length), icon: CheckSquare },
         { id: 'loc_maintenance', label: vi.nav.maintenance, description: vi.screens.operationalToday.suCoDangMo(openIssues.length), icon: Wrench },
         { id: 'loc_assets', label: vi.nav.assets, description: vi.screens.operationalToday.taiSanTrongPhamVi, icon: Box },
-        { id: 'loc_inventory', label: vi.nav.inventory, description: vi.screens.operationalToday.matHangDuocPhepXem(inventoryItems.length), icon: Package },
-        { id: 'loc_people', label: vi.nav.people, description: vi.screens.operationalToday.nguoiTrongDanhBaDuoc(people.length), icon: Users },
+        { id: 'loc_inventory', label: vi.nav.inventory, description: vi.screens.operationalToday.matHangDuocPhepXem(activeItems.length), icon: Package },
+        { id: 'loc_finance', label: vi.nav.finance, description: vi.screens.finance.subtitle, icon: Landmark },
+        { id: 'loc_people', label: vi.nav.people, description: vi.screens.operationalToday.nguoiTrongDanhBaDuoc(scopedPeople.length), icon: Users },
       ]
     : [
+        { id: 'spaces', label: vi.nav.spaces, description: vi.screens.operationalToday.khongGianCanVeSinh(dirtySpaces.length), icon: Layers },
         { id: 'calendar', label: vi.nav.calendar, description: vi.myWork.calendarHint, icon: CalendarDays },
         { id: 'tasks', label: vi.nav.tasks, description: vi.screens.operationalToday.nhiemVuDangMo(openTasks.length), icon: CheckSquare },
         { id: 'maintenance', label: vi.nav.maintenance, description: vi.screens.operationalToday.suCoDangMo(openIssues.length), icon: Wrench },
         { id: 'assets', label: vi.nav.assets, description: vi.screens.operationalToday.taiSanTrongPhamVi2, icon: Box },
-        { id: 'inventory', label: vi.nav.inventory, description: vi.screens.operationalToday.matHangDuocPhepXem(inventoryItems.length), icon: Package },
-        { id: 'people', label: vi.nav.people, description: vi.screens.operationalToday.nguoiTrongDanhBaDuoc(people.length), icon: Users },
+        { id: 'inventory', label: vi.nav.inventory, description: vi.screens.operationalToday.matHangDuocPhepXem(activeItems.length), icon: Package },
+        { id: 'finance', label: vi.nav.finance, description: vi.screens.finance.subtitle, icon: Landmark },
+        { id: 'people', label: vi.nav.people, description: vi.screens.operationalToday.nguoiTrongDanhBaDuoc(scopedPeople.length), icon: Users },
       ];
 
   const destinations = destinationCandidates.filter((destination) =>
@@ -77,19 +102,19 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
   );
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6 pb-12">
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-6">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {currentLocationId && activeLocation ? activeLocation.name : vi.today.title}
           </h1>
-          <p className="mt-1 break-words text-xs text-slate-500">
+          <p className="mt-1 break-words text-xs text-slate-600">
             {currentLocationId && activeLocation
               ? vi.myWork.locationSubtitle(activeLocation.name)
               : vi.myWork.subtitle}
           </p>
           {currentLocationId && activeLocation?.address && (
-            <p className="mt-2 break-words text-xs text-slate-500">{activeLocation.address}</p>
+            <p className="mt-2 break-words text-xs text-slate-600">{activeLocation.address}</p>
           )}
         </div>
       </div>
@@ -105,7 +130,9 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
                 </h2>
               </div>
               {myTasks.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">{vi.myWork.empty}</p>
+                <div className="mt-3">
+                  <EmptyState compact title={vi.myWork.empty} />
+                </div>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100">
                   {myTasks.slice(0, 8).map((task) => {
@@ -152,7 +179,9 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
                 {vi.myWork.roomsTitle} ({dirtySpaces.length})
               </h2>
               {dirtySpaces.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">{vi.myWork.roomsEmpty}</p>
+                <div className="mt-3">
+                  <EmptyState compact title={vi.myWork.roomsEmpty} />
+                </div>
               ) : (
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {dirtySpaces.slice(0, 12).map((space) => (
@@ -175,7 +204,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-600">{vi.myWork.shortcuts}</h2>
       )}
       {destinations.length > 0 ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {destinations.map((destination) => {
             const Icon = destination.icon;
             return (
@@ -183,17 +212,17 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
                 key={destination.id}
                 type="button"
                 onClick={() => onNavigate(destination.id)}
-                className="group flex min-h-28 min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-2xs transition-colors hover:border-indigo-200 hover:bg-indigo-50/30"
+                className="group flex min-h-28 min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-2xs transition-colors hover:border-indigo-200 hover:bg-indigo-50/30 cursor-pointer"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 group-hover:bg-indigo-100 group-hover:text-indigo-700">
-                  <Icon className="h-4 w-4" />
+                  <Icon aria-hidden="true" className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center justify-between gap-2">
                     <span className="break-words text-sm font-bold text-slate-900">{destination.label}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-indigo-600" />
+                    <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-600 group-hover:text-indigo-600" />
                   </span>
-                  <span className="mt-1 block break-words text-xs leading-relaxed text-slate-500">
+                  <span className="mt-1 block break-words text-xs leading-relaxed text-slate-600">
                     {destination.description}
                   </span>
                 </span>
@@ -202,9 +231,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
           })}
         </div>
       ) : (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          {vi.myWork.noShortcuts}
-        </div>
+        <EmptyState compact title={vi.myWork.noShortcuts} />
       )}
     </div>
   );

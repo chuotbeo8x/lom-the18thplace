@@ -28,6 +28,7 @@ const gate = params.get('gate');
 function AuditApp() {
   const [currentLocationId, setCurrentLocationId] = useState<string | null>(initialLocation);
   const [bookings, setBookings] = useState(fx.bookings);
+  const [bookingPayments, setBookingPayments] = useState(fx.bookingPayments);
   const [tasks, setTasks] = useState(fx.tasks);
   const [spaces, setSpaces] = useState(fx.spaces);
   const [issues, setIssues] = useState(fx.maintenanceIssues);
@@ -43,6 +44,7 @@ function AuditApp() {
     return {
       organization: fx.organization, locations,
       spaces: spaces.filter((x) => allowed(x.locationId)), bookings: bookings.filter((x) => allowed(x.locationId)),
+      bookingPayments: bookingPayments.filter((x) => allowed(x.locationId)),
       tasks: tasks.filter((x) => allowed(x.locationId)), people: fx.people, assets: fx.assets.filter((x) => allowed(x.locationId)),
       maintenanceIssues: issues.filter((x) => allowed(x.locationId)),
       activityLogs: fx.activityLogs.filter((x) => isAdmin || allowed(x.locationId)).slice(0, READ_DEFAULTS.activityPageSize),
@@ -60,6 +62,28 @@ function AuditApp() {
       })),
       createBooking: success, updateBooking: success,
       updateBookingStatus: async (id, status) => { setBookings((all) => all.map((b) => b.id === id ? { ...b, bookingStatus: status } : b)); return { success: true }; },
+      recordBookingPayment: async (params) => {
+        const booking = bookings.find((b) => b.id === params.bookingId);
+        const nowIso = new Date().toISOString();
+        const paymentId = `bp-${Date.now()}`;
+        setBookingPayments((all) => [{
+          id: paymentId,
+          organizationId: fx.organization.id,
+          bookingId: params.bookingId,
+          locationId: booking?.locationId ?? 'l1',
+          type: params.type,
+          amount: params.amount,
+          currency: booking?.pricing.currency ?? 'VND',
+          method: params.method,
+          referenceNo: params.referenceNo,
+          note: params.note,
+          receivedAt: params.receivedAt ?? nowIso,
+          recordedByPersonId: currentUser.id,
+          recordedByName: currentUser.name,
+          createdAt: nowIso,
+        }, ...all]);
+        return paymentId;
+      },
       addTask: ok, updateTask: async (task) => setTasks((all) => all.map((t) => t.id === task.id ? task : t)),
       toggleChecklistItem: async (taskId, itemId) => setTasks((all) => all.map((t) => t.id !== taskId ? t : {
         ...t, checklist: t.checklist.map((c) => c.id === itemId ? { ...c, completed: !c.completed } : c),
@@ -74,15 +98,17 @@ function AuditApp() {
         setTasks((all) => all.map((t) => t.id === taskId ? { ...t, status: 'completed', completionNote: note } : t));
       },
       addIssue: ok, updateIssueStatus: async (id, status) => setIssues((all) => all.map((i) => i.id === id ? { ...i, status } : i)),
-      addAsset: ok, updateAsset: ok, addPerson: ok, updatePerson: ok, provisionStaff: ok, resetStaffPassword: ok,
+      updateMaintenanceCost: async (id, cost) => setIssues((all) => all.map((i) => i.id === id ? { ...i, cost } : i)),
+      addAsset: ok, updateAsset: ok, addPerson: ok, updatePerson: ok, provisionStaff: ok, resetStaffPassword: ok, deactivateStaff: ok,
       addInventoryCategory: ok, addInventoryItem: ok, updateInventoryItem: ok, addStockLocation: ok, updateStockLocation: ok,
       recordStockMovement: success, updateLocationInventorySetting: ok, logActivity: ok,
       bookingRange: { from: new Date(Date.now() - 30 * 86_400_000).toISOString(), to: new Date(Date.now() + 180 * 86_400_000).toISOString() },
       ensureBookingRange: ok, closedTaskDays: READ_DEFAULTS.closedTaskDays,
       closedTasksSince: new Date(Date.now() - 30 * 86_400_000).toISOString(),
       hasMoreActivity: true, loadMoreActivity: ok, hasMoreStockMovements: true, loadMoreStockMovements: ok,
+      realtimeStatus: 'connected',
     };
-  }, [bookings, tasks, spaces, issues, currentLocationId, currentUser, locations]);
+  }, [bookings, bookingPayments, tasks, spaces, issues, currentLocationId, currentUser, locations]);
 
   return (
     <AppContext.Provider value={value}>

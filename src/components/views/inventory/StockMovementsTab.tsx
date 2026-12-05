@@ -3,6 +3,7 @@ import type { InventoryItem, Location, StockLocation, StockMovement, StockMoveme
 import { vi } from '../../../locales/vi';
 import { formatOperationalDateTime } from '../../../services/operationalPresentation';
 import { HistoryFooter } from '../../common/HistoryFooter';
+import { EmptyState } from '../../common/EmptyState';
 
 interface StockMovementsTabProps {
   stockMovements: StockMovement[];
@@ -16,16 +17,16 @@ interface StockMovementsTabProps {
 /** Movement ledger with bounded history ("load more"). */
 export function StockMovementsTab({ stockMovements, inventoryItems, stockLocations, locations, hasMoreStockMovements, loadMoreStockMovements }: StockMovementsTabProps) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
-      <div className="p-4 border-b border-slate-200/80 flex items-center justify-between">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="p-4 border-b border-slate-200 flex items-center justify-between">
         <h2 className="font-bold text-slate-900">{vi.inventory.tabs.movements}</h2>
-        <span className="text-xs font-mono text-slate-500">{stockMovements.length}{vi.screens.stockMovementsTab.giaoDich}</span>
+        <span className="text-xs font-mono tabular-nums text-slate-600">{stockMovements.length}{vi.screens.stockMovementsTab.giaoDich}</span>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
               <th className="py-3.5 px-4">{vi.common.createdAt}</th>
               <th className="py-3.5 px-4">{vi.inventory.fields.name}</th>
               <th className="py-3.5 px-4">{vi.common.type}</th>
@@ -39,8 +40,8 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
           <tbody className="divide-y divide-slate-100">
             {stockMovements.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-slate-500">
-                  {vi.inventory.empty.noMovements}
+                <td colSpan={8} className="p-4">
+                  <EmptyState compact title={vi.inventory.empty.noMovements} />
                 </td>
               </tr>
             ) : (
@@ -52,7 +53,7 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
 
                 const movementLabels: Record<StockMovementType, { label: string; style: string }> = {
                   stock_in: { label: vi.statuses.stock_in, style: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                  stock_out: { label: vi.statuses.stock_out, style: 'bg-blue-50 text-blue-700 border-blue-200' },
+                  stock_out: { label: vi.statuses.stock_out, style: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
                   transfer: { label: vi.statuses.transfer, style: 'bg-purple-50 text-purple-700 border-purple-200' },
                   consumption: { label: vi.statuses.consumption, style: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
                   adjustment_in: { label: vi.statuses.adjustment_in, style: 'bg-teal-50 text-teal-700 border-teal-200' },
@@ -65,13 +66,13 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
 
                 return (
                   <tr key={mov.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-600 whitespace-nowrap">
                       {formatOperationalDateTime(mov.createdAt, movementLocation?.timezone)}
                     </td>
 
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-900">{item?.name || vi.screens.stockMovementsTab.vatTu}</div>
-                      <div className="text-xs font-mono text-slate-500">{item?.code}</div>
+                      <div className="text-xs font-mono text-slate-600">{item?.code}</div>
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap">
@@ -88,7 +89,7 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
                       {toLoc ? toLoc.name : '—'}
                     </td>
 
-                    <td className="py-3 px-4 text-center font-bold font-mono text-slate-900">
+                    <td className="py-3 px-4 text-center font-bold font-mono tabular-nums text-slate-900 whitespace-nowrap">
                       {mov.quantity} {mov.unit}
                     </td>
 
@@ -96,7 +97,10 @@ export function StockMovementsTab({ stockMovements, inventoryItems, stockLocatio
                       {mov.performedBy}
                     </td>
 
-                    <td className="py-3 px-4 text-xs text-slate-500 max-w-xs truncate">
+                    <td
+                      title={mov.reason || mov.note || ''}
+                      className="py-3 px-4 text-xs text-slate-600 max-w-xs truncate"
+                    >
                       {mov.reason || mov.note || '—'}
                     </td>
                   </tr>

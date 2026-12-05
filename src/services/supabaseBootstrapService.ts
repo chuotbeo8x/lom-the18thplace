@@ -1,5 +1,5 @@
 import type {
-  ActivityLog, Asset, Booking, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
+  ActivityLog, Asset, Booking, BookingPayment, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
   MaintenanceIssue, Organization, OrganizationMembership, Person, Space, StockBalance, StockLocation,
   StockMovement, Task,
 } from '../types';
@@ -8,6 +8,7 @@ import { SupabaseLocationReader } from '../repositories/supabase/SupabaseLocatio
 import { DATA_SLICES, type ReadOptions, type SlicePatch } from './dataSlices';
 import { loadDataSlices } from './dataSliceLoader';
 import { mapMembershipRow, mapOrganizationRow, mapPersonRow } from '../repositories/supabase/mappers';
+import { isTransientAuthNetworkError } from './supabaseAuthService';
 
 export interface SupabaseBootstrapData {
   userId: string;
@@ -18,6 +19,7 @@ export interface SupabaseBootstrapData {
   locations: Location[];
   spaces: Space[];
   bookings: Booking[];
+  bookingPayments: BookingPayment[];
   tasks: Task[];
   assets: Asset[];
   maintenanceIssues: MaintenanceIssue[];
@@ -67,8 +69,24 @@ export async function loadSupabaseBootstrap(options?: ReadOptions): Promise<Supa
   const client = requireSupabase();
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
-  const user = sessionData.session?.user;
+  let user = sessionData.session?.user ?? null;
   if (!user) return { state: 'signed_out' };
+  // Validate the session server-side so revoked logins and newly set
+  // must_change_password flags take effect before any operational data loads.
+  // Transient network/5xx errors throw to the retry screen instead of signing out.
+  if (typeof client.auth.getUser === 'function') {
+    const { data: verifiedData, error: verifiedError } = await client.auth.getUser();
+    if (verifiedError) {
+      if (isTransientAuthNetworkError(verifiedError)) throw verifiedError;
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      return { state: 'signed_out' };
+    }
+    if (!verifiedData?.user) {
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      return { state: 'signed_out' };
+    }
+    user = verifiedData.user;
+  }
   // Set by the staff-accounts function whenever someone else chose this password.
   // Nothing else loads until the user has replaced it (the flag is cleared server-side).
   if (user.app_metadata?.must_change_password === true) return { state: 'password_change_required' };
@@ -101,13 +119,13 @@ export async function loadSupabaseBootstrap(options?: ReadOptions): Promise<Supa
     loadPeopleWithAccess(orgId), new SupabaseLocationReader().getAll(orgId), loadDataSlices(orgId, DATA_SLICES, options),
   ]);
   const locationsWithManagers = resolveLocationManagers(locations, people);
-  const { spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories, inventoryItems,
+  const { spaces, bookings, bookingPayments, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories, inventoryItems,
     stockLocations, stockBalances, stockMovements, locationInventorySettings } = slices as Required<SlicePatch>;
 
   return { state: 'ready', data: {
     userId: user.id, organization: mapOrganizationRow(organizationRow), membership,
     person: personRow ? mapPersonRow(personRow, membership) : null, people,
-    locations: locationsWithManagers, spaces, bookings, tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
+    locations: locationsWithManagers, spaces, bookings, bookingPayments: bookingPayments ?? [], tasks, assets, maintenanceIssues, activityLogs, inventoryCategories,
     inventoryItems, stockLocations, stockBalances, stockMovements, locationInventorySettings,
   }};
 }

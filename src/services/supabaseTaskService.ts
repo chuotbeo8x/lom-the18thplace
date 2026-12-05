@@ -21,14 +21,22 @@ export async function completeTaskWithOperations(
   }
 }
 
-function isCheckedOutBookingTask(task: Task, bookings: Booking[] = []): boolean {
-  return bookings.some((booking) => booking.id === task.bookingId && booking.bookingStatus === 'checked_out');
+function isLinkedBookingInDifferentStatus(
+  task: Task,
+  bookings: Booking[] = [],
+  expectedStatus: Booking['bookingStatus'],
+): boolean {
+  if (!task.bookingId) return false;
+  const loaded = bookings.find((booking) => booking.id === task.bookingId);
+  // Windowed booking reads can omit older bookings; do not falsely lock open tasks.
+  if (!loaded) return false;
+  return loaded.bookingStatus !== expectedStatus;
 }
 
 export function canWorkTaskChecklist(task: Task, bookings: Booking[] = []): boolean {
   if (['completed', 'cancelled'].includes(task.status)) return false;
   if (task.systemKey !== 'booking_post_checkout') return true;
-  return task.status !== 'blocked' && isCheckedOutBookingTask(task, bookings);
+  return task.status !== 'blocked' && !isLinkedBookingInDifferentStatus(task, bookings, 'checked_out');
 }
 
 /**
@@ -41,14 +49,14 @@ export function taskCompletionBlocker(task: Task, bookings: Booking[] = []): str
   const open = checklist.filter((item) => !item.completed).length;
   const checklistLeft = open ? `Còn ${open}/${checklist.length} mục checklist chưa xong.` : null;
   if (task.systemKey === 'booking_pre_arrival') {
-    if (!bookings.some((booking) => booking.id === task.bookingId && booking.bookingStatus === 'confirmed')) {
+    if (isLinkedBookingInDifferentStatus(task, bookings, 'confirmed')) {
       return 'Đặt phòng không còn ở trạng thái "Đã xác nhận".';
     }
     return checklistLeft;
   }
   if (task.systemKey === 'booking_post_checkout') {
     if (task.status === 'blocked') return 'Công việc đang tạm dừng.';
-    if (!isCheckedOutBookingTask(task, bookings)) return 'Khách chưa trả phòng.';
+    if (isLinkedBookingInDifferentStatus(task, bookings, 'checked_out')) return 'Khách chưa trả phòng.';
     return checklistLeft;
   }
   return null;
@@ -58,13 +66,15 @@ export function canCompleteTask(task: Task, bookings: Booking[] = []): boolean {
   return taskCompletionBlocker(task, bookings) === null;
 }
 
-// Server messages from complete_task_with_operations, shown in Vietnamese.
+// Server messages from complete_task_with_operations and space status guards, shown in Vietnamese.
 const COMPLETION_ERRORS: Record<string, string> = {
   'pre-arrival preparation checklist is incomplete': 'Checklist chuẩn bị đón khách còn mục chưa xong.',
   'booking turnover checklist is incomplete': 'Checklist dọn phòng sau trả phòng còn mục chưa xong.',
   'booking must be confirmed before pre-arrival preparation completion': 'Đặt phòng phải ở trạng thái "Đã xác nhận" mới hoàn thành được việc chuẩn bị đón khách.',
   'booking must be checked out before turnover completion': 'Khách phải trả phòng trước khi hoàn thành việc dọn phòng.',
   'booking turnover task must be active before completion': 'Việc dọn phòng đang tạm dừng, chưa thể hoàn thành.',
+  'cannot mark space clean while housekeeping or turnover tasks remain open': 'Phòng vẫn còn nhiệm vụ dọn dẹp / kiểm tra chưa hoàn thành nên chưa thể đánh dấu Sạch.',
+  'space is governed by an incomplete booking turnover task': 'Phòng vẫn còn nhiệm vụ dọn phòng sau trả phòng chưa hoàn thành nên chưa thể đánh dấu Sạch.',
   'cancelled task cannot be completed': 'Công việc đã bị hủy.',
   'not authorized to complete task': 'Bạn không có quyền hoàn thành công việc này.',
   'task not found': 'Không tìm thấy công việc (có thể đã bị xóa).',

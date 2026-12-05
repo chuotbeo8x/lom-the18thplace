@@ -55,10 +55,10 @@ describe('staff account server boundary',()=>{
   });
   it('reset targets only the database-resolved identity and never modifies membership',async()=>{
     const r=runtime({user_id:'existing'});await executeStaff(r.sql,r.auth,'actor',parseInput({...value,action:'reset',personId:org}));
-    expect(r.admin.updateUserById).toHaveBeenCalledWith('existing',{password:value.password,app_metadata:{must_change_password:true}});
+    expect(r.admin.updateUserById).toHaveBeenCalledWith('existing',{password:value.password,ban_duration:'none',app_metadata:{must_change_password:true}});
     expect(r.admin.createUser).not.toHaveBeenCalled();expect(r.calls.some(c=>c[0].includes('finish_staff_account'))).toBe(false);
   });
-  it('reset audits, then revokes every existing session, then changes the password (all in one transaction)',async()=>{
+  it('reset audits, updates password via GoTrue, then revokes residual sessions (no auth.sessions lock across HTTP)',async()=>{
     const r=runtime({user_id:'existing'});const order:string[]=[];
     r.admin.updateUserById.mockImplementation(async()=>{order.push('auth:update');return {error:null};});
     const tx=r.tx;r.sql.begin=async(fn:any)=>fn(Object.assign(async(parts:TemplateStringsArray,...params:any[])=>{
@@ -68,12 +68,42 @@ describe('staff account server boundary',()=>{
       return tx(parts,...params);
     },{json:tx.json}));
     await executeStaff(r.sql,r.auth,'actor',parseInput({...value,action:'reset',personId:org}));
-    expect(order).toEqual(['audit','revoke:existing','auth:update']);
+    expect(order).toEqual(['audit','auth:update','revoke:existing']);
     expect(r.calls.some(c=>c[0].includes('delete from auth.sessions where user_id = ?::uuid'))).toBe(true);
   });
-  it('reset fails closed when Auth rejects the new password, so audit and revocation roll back',async()=>{
+  it('reset fails closed when Auth rejects the new password, mapping weak_password cleanly',async()=>{
     const r=runtime({user_id:'existing'});r.admin.updateUserById.mockResolvedValue({error:{code:'weak_password'}} as any);
-    await expect(executeStaff(r.sql,r.auth,'actor',parseInput({...value,action:'reset',personId:org}))).rejects.toThrow('staff_auth_update_failed');
+    await expect(executeStaff(r.sql,r.auth,'actor',parseInput({...value,action:'reset',personId:org}))).rejects.toThrow('staff_weak_password');
+  });
+  it('rejects passwords exceeding bcrypt 72 UTF-8 bytes and blocks admin actions when mustChangePassword is set',async()=>{
+    const execute=vi.fn();
+    // 30 Vietnamese 3-byte chars = 90 UTF-8 bytes (> 72 bytes) despite length < 128.
+    const longUtf8='ộ'.repeat(30);
+    expect((await handler(deps({authenticate:async()=>org,execute}))(request({...value,password:longUtf8}))).status).toBe(400);
+    expect(execute).not.toHaveBeenCalled();
+
+    const flaggedDeps=deps({authenticate:async()=>({userId:org,mustChangePassword:true}),execute});
+    const denied=await handler(flaggedDeps)(request(value));
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({error:'staff_password_change_required'});
+    expect(execute).not.toHaveBeenCalled();
+
+    // self_password remains allowed for flagged users so they can clear the flag.
+    const ok=await handler(flaggedDeps)(request({action:'self_password',password:'A-new-secret-123'}));
+    expect(ok.status).toBe(200);
+  });
+  it('supports atomic staff deactivation, bans Auth user, and revokes non-shared sessions',async()=>{
+    const r=runtime();
+    const tx:any=async(parts:TemplateStringsArray,...params:any[])=>{
+      r.calls.push([parts.join('?'),params]);
+      if(parts.join('').includes('deactivate_staff_account'))return [{result:{person_id:org,user_id:'existing',shared_account:false}}];
+      return [];
+    };tx.json=(v:any)=>v;
+    r.sql.begin=async(fn:any)=>fn(tx);
+    const out=await executeStaff(r.sql,r.auth,'actor',parseInput({action:'deactivate',organizationId:org,personId:org}));
+    expect(out).toEqual({personId:org});
+    expect(r.admin.updateUserById).toHaveBeenCalledWith('existing',{ban_duration:'876000h'});
+    expect(r.calls.some(c=>c[0].includes('delete from auth.sessions where user_id = ?::uuid'))).toBe(true);
   });
   it('reactivating an existing identity on provision also revokes its old sessions',async()=>{
     const r=runtime({user_id:'existing'});await executeStaff(r.sql,r.auth,'actor',parseInput(value));
@@ -95,11 +125,15 @@ describe('staff account server boundary',()=>{
     await handler(anonymous)(request());
     expect(anonymous.consumeRateLimit).not.toHaveBeenCalled();
   });
-  it('self password change targets only the authenticated caller and ignores any other ids',async()=>{
-    const d=deps({});
-    const res=await handler(d)(request({action:'self_password',password:'A-new-secret-123',personId:org,organizationId:org,email:'x@y.z'}));
+  it('self password change requires mustChangePassword or currentPassword and ignores arbitrary ids',async()=>{
+    const d=deps({authenticate:async()=>({userId:'verified',mustChangePassword:false})});
+    const denied=await handler(d)(request({action:'self_password',password:'A-new-secret-123'}));
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({error:'staff_current_password_required'});
+
+    const res=await handler(d)(request({action:'self_password',password:'A-new-secret-123',currentPassword:'Old-secret-123',personId:org,organizationId:org,email:'x@y.z'}));
     expect(res.status).toBe(200);expect(await res.json()).toEqual({ok:true});
-    expect(d.changeOwnPassword).toHaveBeenCalledWith('verified','A-new-secret-123');
+    expect(d.changeOwnPassword).toHaveBeenCalledWith('verified','A-new-secret-123',{currentPassword:'Old-secret-123'});
     expect(d.execute).not.toHaveBeenCalled();
     expect((await handler(d)(request({action:'self_password',password:'short'}))).status).toBe(400);
   });
@@ -134,12 +168,22 @@ describe('staff account server boundary',()=>{
     // Without an allow-list the previous behaviour is kept.
     expect((await handler(d)(request(value,true,{origin:'https://anywhere.example'}))).headers.get('access-control-allow-origin')).toBe('*');
   });
-  it('rate-limit lookup fails closed except when its migration is not installed yet',async()=>{
+  it('rate-limit lookup fails closed on any SQL error including missing function 42883',async()=>{
     const sqlReturning=(value:any)=>Object.assign(async()=>value,{});
     expect(await consumeStaffRateLimit(sqlReturning([{allowed:true}]),'a')).toBe(true);
     expect(await consumeStaffRateLimit(sqlReturning([{allowed:false}]),'a')).toBe(false);
     const failing=(code:string)=>async()=>{throw Object.assign(new Error('db'),{code});};
-    expect(await consumeStaffRateLimit(failing('42883'),'a')).toBe(true);
+    await expect(consumeStaffRateLimit(failing('42883'),'a')).rejects.toThrow('staff_operation_failed');
     await expect(consumeStaffRateLimit(failing('57014'),'a')).rejects.toThrow('staff_operation_failed');
+  });
+  it('fails closed on browser Origin when requireAllowedOrigins is true with empty list, and rejects unsafe avatar URLs',async()=>{
+    const d=deps({execute:vi.fn(async()=>({personId:org}))});
+    const strict=handler(d,{allowedOrigins:[],requireAllowedOrigins:true});
+    const blocked=await strict(request(value,true,{origin:'https://anywhere.example'}));
+    expect(blocked.status).toBe(403);
+    expect(await blocked.json()).toEqual({error:'staff_origin_not_allowed'});
+    const badAvatar=await handler(d)(request({...value,profile:{...value.profile,avatar:'https://ok.test/\\evil.png'}}));
+    expect(badAvatar.status).toBe(400);
+    expect(await badAvatar.json()).toEqual({error:'staff_invalid_avatar_url'});
   });
 });

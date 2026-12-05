@@ -97,7 +97,7 @@ describe('responsive UI Phase 3 resource management', () => {
     const edit = tree.root.findByProps({ 'aria-label': `Chỉnh sửa ${space.name}` });
     expect(edit.props.className).toContain('min-h-11');
     const status = tree.root.findAllByType('button').find(button =>
-      typeof button.props.className === 'string' && button.props.className.includes('bg-slate-900') && button.props.className.includes('w-full'),
+      typeof button.props.className === 'string' && button.props.className.includes('bg-indigo-600') && button.props.className.includes('w-full'),
     );
     expect(status).toBeDefined();
     expect(status!.props.className).toContain('min-h-11');
@@ -113,7 +113,7 @@ describe('responsive UI Phase 3 resource management', () => {
     const tree = await render(<AssetsView />);
     expect(withClass(tree, 'min-[430px]:grid-cols-[auto_minmax(0,1fr)]').length).toBe(2);
     const edit = tree.root.findAllByType('button').find(button =>
-      typeof button.props.className === 'string' && button.props.className.includes('text-indigo-600') && button.props.className.includes('min-h-11'),
+      typeof button.props.className === 'string' && button.props.className.includes('text-indigo-700') && button.props.className.includes('min-h-11'),
     );
     expect(edit).toBeDefined();
     expect(edit!.props.className).toContain('min-h-11');

@@ -36,7 +36,7 @@ export class SupabaseInventoryService {
   static async recordStockMovement(
     params: RecordStockMovementParams
   ): Promise<{ success: boolean; movementId?: string; error?: string }> {
-    if (params.quantity <= 0) {
+    if (!Number.isFinite(params.quantity) || params.quantity <= 0) {
       return { success: false, error: 'Số lượng biến động phải lớn hơn 0.' };
     }
 

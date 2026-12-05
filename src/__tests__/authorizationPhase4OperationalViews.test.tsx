@@ -83,21 +83,23 @@ function buttonTexts(tree: ReactTestRenderer): string[] {
 }
 
 describe('Authorization Phase 4 restricted operational views', () => {
-  it('does not advertise unsupported Finance/Booking/Admin workflows to Accountant', async () => {
+  it('exposes authorized Finance/Asset/Inventory/People views without Booking/Task/Maintenance controls to Accountant', async () => {
     const tree = await render(
       <OperationalTodayView onNavigate={() => {}} />,
       contextFor(person('accountant'))
     );
 
     const buttons = buttonTexts(tree).join(' | ');
+    expect(buttons).toContain(vi.nav.assets);
     expect(buttons).toContain(vi.nav.inventory);
+    expect(buttons).toContain(vi.nav.finance);
     expect(buttons).toContain(vi.nav.people);
     expect(buttons).not.toContain(vi.nav.bookings);
+    expect(buttons).not.toContain(vi.nav.spaces);
     expect(buttons).not.toContain(vi.nav.calendar);
     expect(buttons).not.toContain(vi.nav.tasks);
     expect(buttons).not.toContain(vi.nav.maintenance);
-    expect(buttons).not.toContain(vi.nav.assets);
-    expect(textOf(tree.root)).not.toContain('Tài chính');
+    expect(textOf(tree.root)).toContain('Tài chính');
 
     await act(async () => tree.unmount());
   });

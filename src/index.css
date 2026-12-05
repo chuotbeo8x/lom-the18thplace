@@ -1,73 +1,25 @@
 @import "tailwindcss";
 
-/* InventoryView is the only view rooted at `.space-y-6.pb-12`.
-   Keep this module-scoped: its legacy custom dialogs do not use the shared Modal yet. */
-.space-y-6.pb-12 table {
-  min-width: 64rem;
-}
-
-.space-y-6.pb-12 .overflow-x-auto {
-  overscroll-behavior-inline: contain;
-}
-
-.space-y-6.pb-12 button {
-  min-height: 2.75rem;
-}
-
-.space-y-6.pb-12 td button[title] {
-  display: inline-flex;
-  min-width: 2.75rem;
-  align-items: center;
-  justify-content: center;
-}
-
-@media (max-width: 639px) {
-  .space-y-6.pb-12 input,
-  .space-y-6.pb-12 select {
-    min-height: 2.75rem;
-    font-size: 1rem;
+@layer base {
+  /* WCAG 1.4.3: Tailwind v4 default placeholder uses 50% currentColor (~3.4:1 on white).
+     Use slate-500 (#62748e) at opacity 1 for >= 4.55:1 contrast. */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-slate-500);
+    opacity: 1;
   }
 
-  .space-y-6.pb-12 .overflow-x-auto:has(> select) {
-    display: grid;
-    width: 100%;
-    grid-template-columns: minmax(0, 1fr);
-    overflow: visible;
+  /* WCAG 1.4.11: non-text UI component boundary contrast >= 3.0:1 on white/slate-50. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.border-transparent),
+  select:not(.border-transparent),
+  textarea:not(.border-transparent) {
+    border-color: #7c8ba1;
   }
 
-  .space-y-6.pb-12 .overflow-x-auto:has(> select) > button,
-  .space-y-6.pb-12 .overflow-x-auto:has(> select) > select {
-    width: 100%;
-    min-width: 0;
-  }
-
-  /* Inventory dialogs use the shared Modal (own scrolling and close button); only
-     their form layout and sticky action bar are adjusted on phones. */
-  .space-y-6.pb-12 [role="dialog"] form > .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .space-y-6.pb-12 [role="dialog"] form > .pt-2.flex.items-center.justify-end {
-    position: sticky;
-    bottom: -1rem;
-    z-index: 10;
-    margin-inline: -1rem;
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 0.5rem;
-    border-top: 1px solid rgb(226 232 240);
-    background: rgb(255 255 255 / 0.96);
-    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
-  }
-
-  .space-y-6.pb-12 [role="dialog"] form > .pt-2.flex.items-center.justify-end > button {
-    width: 100%;
-  }
-}
-
-@media (min-width: 430px) and (max-width: 639px) {
-  .space-y-6.pb-12 .overflow-x-auto:has(> select) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* WCAG 2.4.7: clear, consistent keyboard focus indicator across all controls. */
+  :where(button, a[href], input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-indigo-600);
+    outline-offset: 2px;
   }
 }
 

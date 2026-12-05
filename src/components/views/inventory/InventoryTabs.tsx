@@ -15,52 +15,64 @@ interface InventoryTabsProps {
 /** Tab bar with per-tab counts. */
 export function InventoryTabs({ activeTab, setActiveTab, filteredItemSummaries, relevantStockLocations, stockMovements }: InventoryTabsProps) {
   return (
-    <div className="flex border-b border-slate-200 bg-white px-4 rounded-xl shadow-2xs overflow-x-auto">
+    <div role="tablist" className="flex border-b border-slate-200 bg-white px-3 sm:px-4 rounded-xl shadow-2xs overflow-x-auto">
       <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'overview'}
         onClick={() => setActiveTab('overview')}
-        className={`flex items-center gap-2 px-4 py-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+        className={`flex min-h-11 items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
           activeTab === 'overview'
-            ? 'border-blue-600 text-blue-600'
+            ? 'border-indigo-600 text-indigo-700'
             : 'border-transparent text-slate-600 hover:text-slate-900'
         }`}
       >
-        <Boxes className="w-4 h-4" />
-        <span>{vi.inventory.tabs.items} ({filteredItemSummaries.length})</span>
+        <Boxes aria-hidden="true" className="w-4 h-4" />
+        <span className="tabular-nums">{vi.inventory.tabs.items} ({filteredItemSummaries.length})</span>
       </button>
 
       <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'locations'}
         onClick={() => setActiveTab('locations')}
-        className={`flex items-center gap-2 px-4 py-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+        className={`flex min-h-11 items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
           activeTab === 'locations'
-            ? 'border-blue-600 text-blue-600'
+            ? 'border-indigo-600 text-indigo-700'
             : 'border-transparent text-slate-600 hover:text-slate-900'
         }`}
       >
-        <MapPin className="w-4 h-4" />
-        <span>{vi.inventory.tabs.stockLocations} ({relevantStockLocations.length})</span>
+        <MapPin aria-hidden="true" className="w-4 h-4" />
+        <span className="tabular-nums">{vi.inventory.tabs.stockLocations} ({relevantStockLocations.length})</span>
       </button>
 
       <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'movements'}
         onClick={() => setActiveTab('movements')}
-        className={`flex items-center gap-2 px-4 py-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+        className={`flex min-h-11 items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
           activeTab === 'movements'
-            ? 'border-blue-600 text-blue-600'
+            ? 'border-indigo-600 text-indigo-700'
             : 'border-transparent text-slate-600 hover:text-slate-900'
         }`}
       >
-        <History className="w-4 h-4" />
-        <span>{vi.inventory.tabs.movements} ({stockMovements.length})</span>
+        <History aria-hidden="true" className="w-4 h-4" />
+        <span className="tabular-nums">{vi.inventory.tabs.movements} ({stockMovements.length})</span>
       </button>
 
       <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'settings'}
         onClick={() => setActiveTab('settings')}
-        className={`flex items-center gap-2 px-4 py-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+        className={`flex min-h-11 items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
           activeTab === 'settings'
-            ? 'border-blue-600 text-blue-600'
+            ? 'border-indigo-600 text-indigo-700'
             : 'border-transparent text-slate-600 hover:text-slate-900'
         }`}
       >
-        <Settings2 className="w-4 h-4" />
+        <Settings2 aria-hidden="true" className="w-4 h-4" />
         <span>{vi.inventory.actions.configureParLevels}</span>
       </button>
     </div>

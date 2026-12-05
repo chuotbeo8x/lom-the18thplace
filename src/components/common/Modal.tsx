@@ -26,6 +26,7 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const subtitleId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -73,11 +74,15 @@ export const Modal: React.FC<ModalProps> = ({
   }[maxWidth];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-slate-900/60 p-2 backdrop-blur-xs transition-opacity duration-200 sm:p-4"
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={subtitle ? subtitleId : undefined}
         ref={dialogRef}
         tabIndex={-1}
         className={`relative w-full outline-hidden ${maxWidthClass} bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex min-h-0 flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)]`}
@@ -86,14 +91,14 @@ export const Modal: React.FC<ModalProps> = ({
         {/* Header */}
         <div className="flex shrink-0 items-start justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-100 bg-slate-50/50">
           <div className="min-w-0 pr-1">
-            <h3 id={titleId} className="text-lg font-semibold text-slate-900 leading-tight break-words">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5 break-words">{subtitle}</p>}
+            <h2 id={titleId} className="text-lg font-semibold text-slate-900 leading-tight break-words">{title}</h2>
+            {subtitle && <p id={subtitleId} className="text-xs text-slate-600 mt-0.5 break-words">{subtitle}</p>}
           </div>
           <button
             type="button"
             aria-label={vi.common.close}
             onClick={onClose}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-500 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors sm:min-h-0 sm:min-w-0 sm:p-1"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 lg:min-h-9 lg:min-w-9 lg:p-1.5"
           >
             <X className="w-5 h-5" />
           </button>

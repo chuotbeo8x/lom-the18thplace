@@ -233,12 +233,8 @@ export function hasPermission(
     return true;
   }
 
-  // Location scoping check
-  if (
-    targetLocationId &&
-    userAssignedLocations.length > 0 &&
-    !userAssignedLocations.includes(targetLocationId)
-  ) {
+  // Location scoping check (fail closed when no locations are assigned)
+  if (targetLocationId && !userAssignedLocations.includes(targetLocationId)) {
     return false;
   }
 

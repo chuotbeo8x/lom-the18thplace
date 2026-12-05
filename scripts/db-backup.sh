@@ -21,6 +21,12 @@ case "$BACKUP_AGE_RECIPIENT" in
   *) echo "BACKUP_AGE_RECIPIENT must be an age public key (age1...)" >&2; exit 2 ;;
 esac
 schemas="${BACKUP_SCHEMAS:-public private auth}"
+for schema in $schemas; do
+  case "$schema" in
+    public|private|auth) ;;
+    *) echo "Unsupported schema in BACKUP_SCHEMAS: $schema" >&2; exit 2 ;;
+  esac
+done
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

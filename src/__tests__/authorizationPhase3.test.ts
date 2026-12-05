@@ -279,14 +279,17 @@ describe('Authorization Phase 3 — Accountant boundary', () => {
     await asUser(8);
     expect(await rows(`select customer_name,customer_email,notes,total_amount from public.bookings where id=${q(91)}`)).toEqual([]);
     const projected = await rows(`select public.read_bookings_for_app(${q(201)}) payload`);
-    expect(projected[0].payload).toEqual([]);
+    expect(projected[0].payload).toHaveLength(1);
+    expect(projected[0].payload[0].read_scope).toBe('finance');
+    expect(projected[0].payload[0].customer_email).toBeNull();
+    expect(projected[0].payload[0].customer_identification).toBeNull();
     await expectSqlReject(`select public.set_booking_status(${q(91)},'confirmed')`, /not authorized/i);
     await expectSqlReject(`insert into public.inventory_items(organization_id,category_id,name,code,base_unit)
       values(${q(201)},${q(41)},'Accountant item','accountant-item','unit')`, /row-level security|policy/i);
     await expectSqlReject(movementSql('adjustment_in', { to: 82 }), /not authorized/i);
     await expectSqlReject(`insert into public.locations(organization_id,name,code,type)
       values(${q(201)},'Accountant location','accountant-location','Villa / Homestay')`, /row-level security|policy/i);
-    await expectSqlReject(`insert into public.people(organization_id,name) values(${q(201)},'Accountant person')`, /row-level security|policy/i);
+    await expectSqlReject(`insert into public.people(organization_id,name) values(${q(201)},'Accountant person')`, /row-level security|policy|permission denied/i);
     await expectSqlReject(`select public.create_task_with_checklist(${q(21)},p_title=>'Accountant task',p_type=>'other')`, /not authorized/i);
     await expectSqlReject(`select public.create_maintenance_issue(${q(21)},null,null,'Accountant',null,'normal','Accountant issue')`, /not authorized/i);
   });

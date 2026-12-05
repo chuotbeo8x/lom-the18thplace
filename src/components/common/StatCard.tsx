@@ -23,10 +23,10 @@ export const StatCard: React.FC<StatCardProps> = ({
   const colorMap = {
     emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     amber: 'bg-amber-50 text-amber-700 border-amber-200',
-    rose: 'bg-rose-50 text-rose-600 border-rose-200',
-    indigo: 'bg-indigo-50 text-indigo-600 border-indigo-200',
-    purple: 'bg-purple-50 text-purple-600 border-purple-200',
-    slate: 'bg-slate-50 text-slate-600 border-slate-200',
+    rose: 'bg-rose-50 text-rose-700 border-rose-200',
+    indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    purple: 'bg-purple-50 text-purple-700 border-purple-200',
+    slate: 'bg-slate-50 text-slate-700 border-slate-200',
   };
 
   const className = `min-w-0 rounded-xl border bg-white p-4 text-left shadow-xs transition-all ${
@@ -44,7 +44,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         )}
       </div>
       <div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-2">
-        <span className="text-2xl font-bold text-slate-900 tracking-tight">{value}</span>
+        <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{value}</span>
         {subtitle && <span className="min-w-0 break-words text-xs text-slate-500">{subtitle}</span>}
       </div>
     </>

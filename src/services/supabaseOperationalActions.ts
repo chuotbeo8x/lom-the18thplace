@@ -1,10 +1,12 @@
 import type {
   Asset,
+  BookingPaymentType,
   InventoryCategory,
   InventoryItem,
   IssueStatus,
   LocationInventorySetting,
   MaintenanceIssue,
+  PaymentMethod,
   Person,
   StockLocation,
   Task,
@@ -95,15 +97,55 @@ export async function createMaintenanceIssue(
 export async function setMaintenanceIssueStatus(
   issueId: string,
   status: IssueStatus,
-  resolution?: string
+  resolution?: string,
+  cost?: number
 ): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client.rpc('set_maintenance_issue_status', {
+  const payload: Record<string, unknown> = {
     p_issue_id: issueId,
     p_status: status,
     p_resolution: resolution ?? null,
+  };
+  if (cost !== undefined) payload.p_cost = cost;
+  const { error } = await client.rpc('set_maintenance_issue_status', payload);
+  if (error) throw error;
+}
+
+export async function setMaintenanceIssueCost(
+  issueId: string,
+  cost: number,
+  note?: string
+): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('set_maintenance_issue_cost', {
+    p_issue_id: issueId,
+    p_cost: cost,
+    p_note: note ?? null,
   });
   if (error) throw error;
+}
+
+export async function recordBookingPayment(params: {
+  bookingId: string;
+  type: BookingPaymentType;
+  amount: number;
+  method: PaymentMethod;
+  referenceNo?: string;
+  note?: string;
+  receivedAt?: string;
+}): Promise<string> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('record_booking_payment', {
+    p_booking_id: params.bookingId,
+    p_type: params.type,
+    p_amount: params.amount,
+    p_method: params.method,
+    p_reference_no: params.referenceNo ?? null,
+    p_note: params.note ?? null,
+    p_received_at: params.receivedAt ?? new Date().toISOString(),
+  });
+  if (error) throw error;
+  return String(data);
 }
 
 export async function createAsset(asset: Omit<Asset, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
@@ -118,9 +160,9 @@ export async function createAsset(asset: Omit<Asset, 'id' | 'createdAt' | 'updat
       category: asset.category,
       description: asset.description ?? null,
       condition: asset.condition,
-      purchase_date: asset.purchaseDate ?? null,
+      purchase_date: asset.purchaseDate || null,
       purchase_price: asset.purchasePrice ?? null,
-      warranty_until: asset.warrantyUntil ?? null,
+      warranty_until: asset.warrantyUntil || null,
       supplier: asset.supplier ?? null,
       images: asset.images ?? [],
       notes: asset.notes ?? null,
@@ -142,9 +184,9 @@ export async function updateAsset(asset: Asset): Promise<void> {
       category: asset.category,
       description: asset.description ?? null,
       condition: asset.condition,
-      purchase_date: asset.purchaseDate ?? null,
+      purchase_date: asset.purchaseDate || null,
       purchase_price: asset.purchasePrice ?? null,
-      warranty_until: asset.warrantyUntil ?? null,
+      warranty_until: asset.warrantyUntil || null,
       supplier: asset.supplier ?? null,
       images: asset.images ?? [],
       notes: asset.notes ?? null,
@@ -232,7 +274,9 @@ export async function updateInventoryItem(item: InventoryItem): Promise<void> {
       updated_at: new Date().toISOString(),
     })
     .eq('id', item.id)
-    .eq('organization_id', item.organizationId);
+    .eq('organization_id', item.organizationId)
+    .select('id')
+    .single();
   if (error) throw error;
 }
 
@@ -269,7 +313,9 @@ export async function updateStockLocation(location: StockLocation): Promise<void
       updated_at: new Date().toISOString(),
     })
     .eq('id', location.id)
-    .eq('location_id', location.locationId);
+    .eq('location_id', location.locationId)
+    .select('id')
+    .single();
   if (error) throw error;
 }
 

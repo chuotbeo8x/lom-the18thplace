@@ -1,6 +1,10 @@
-import { canCompleteTask, taskCompletionBlocker } from '../../services/supabaseTaskService';
+import { canCompleteTask, canWorkTaskChecklist, taskCompletionBlocker } from '../../services/supabaseTaskService';
 import { useMutation } from '../../hooks/useMutation';
-import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import { canWorkOnTask, hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import {
+  effectiveHousekeepingStatus,
+  getPendingBookingTurnoverForSpace,
+} from '../../services/bookingTurnoverPresentation';
 import {
   formatOperationalDate,
   formatOperationalTime,
@@ -14,10 +18,11 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
 import { Badge } from '../common/Badge';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
 import { maintenanceIssueTitle, shortCode } from '../../services/displayCodes';
-import { vi, formatDate, formatDateTime } from '../../locales/vi';
+import { vi, formatCurrency, formatDate } from '../../locales/vi';
 import {
   Calendar,
   LogIn,
@@ -37,8 +42,9 @@ import { Booking, Task, MaintenanceIssue } from '../../types';
 export const TodayView: React.FC<{
   onNavigate: (tab: string, extra?: any) => void;
 }> = ({ onNavigate }) => {
-  const { organization, currentUser,
+  const { currentUser,
     bookings,
+    bookingPayments = [],
     spaces,
     assets,
     tasks,
@@ -48,15 +54,18 @@ export const TodayView: React.FC<{
     completeTask,
     locations,
     currentLocationId,
+    closedTasksSince,
+    realtimeStatus = 'connected',
   } = useApp();
-  const { runMutation, mutationPending, mutationError } = useMutation();
+  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
 
-
-  const [selectedBookingForCheckIn, setSelectedBookingForCheckIn] = useState<Booking | null>(null);
-  const [selectedTaskForDetail, setSelectedTaskForDetail] = useState<Task | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [taskCompletionNote, setTaskCompletionNote] = useState('');
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
-  const [checkInError, setCheckInError] = useState<string | null>(null);
+  const [pendingCheckoutConfirm, setPendingCheckoutConfirm] = useState<{
+    booking: Booking;
+    dueFormatted: string;
+  } | null>(null);
 
   // Scope filter: if in location workspace, filter by location
   const scopeBookings = currentLocationId
@@ -85,31 +94,38 @@ export const TodayView: React.FC<{
     isBookingDepartureForOperationalDay(booking, now, timeZoneForLocation(booking.locationId))
   );
 
-  const dirtySpaces = scopeSpaces.filter((s) => s.housekeepingStatus === 'dirty');
+  const effectiveSpaceHousekeeping = (space: (typeof scopeSpaces)[number]) =>
+    effectiveHousekeepingStatus(
+      space.housekeepingStatus,
+      getPendingBookingTurnoverForSpace(space.id, bookings, tasks, closedTasksSince)
+    );
+
+  const dirtySpaces = scopeSpaces.filter((s) => effectiveSpaceHousekeeping(s).status === 'dirty');
   const overdueTasks = scopeTasks.filter((task) => isTaskOverdue(task, now));
   const todayDueTasks = scopeTasks.filter((task) =>
     isTaskDueByOperationalDay(task, now, timeZoneForLocation(task.locationId))
   );
+  const selectedTaskForDetail = selectedTaskId
+    ? scopeTasks.find((task) => task.id === selectedTaskId) ?? null
+    : null;
   const openIssues = scopeIssues.filter(isOpenMaintenanceIssue);
   const criticalIssues = openIssues.filter(
     (issue) => issue.severity === 'critical' || issue.severity === 'high'
   );
 
   const handleCheckInSubmit = (booking: Booking) => runMutation(async () => {
-    setCheckInError(null);
     setNotice(null);
     const result = await updateBookingStatus(booking.id, 'checked_in');
     if (!result.success) {
-      setCheckInError(result.error || vi.screens.today.nhanPhongThatBai);
+      setNotice({ tone: 'error', text: result.error || vi.screens.today.nhanPhongThatBai });
     } else {
       setNotice(result.warnings && result.warnings.length > 0
         ? { tone: 'warning', text: vi.screens.today.daNhanPhongLuuY(result.warnings.join('; ')) }
         : { tone: 'success', text: vi.screens.today.daNhanPhongCho(booking.customer.name) });
-      setSelectedBookingForCheckIn(null);
     }
   });
 
-  const handleCheckOutSubmit = (booking: Booking) => runMutation(async () => {
+  const executeCheckOut = (booking: Booking) => runMutation(async () => {
     setNotice(null);
     const result = await updateBookingStatus(booking.id, 'checked_out');
     if (!result.success) {
@@ -119,43 +135,65 @@ export const TodayView: React.FC<{
     } else {
       setNotice({ tone: 'success', text: vi.screens.today.daTraPhongCho(booking.customer.name) });
     }
+    setPendingCheckoutConfirm(null);
   });
 
+  const handleCheckOutSubmit = (booking: Booking) => {
+    const rows = bookingPayments.filter((p) => p.bookingId === booking.id);
+    const netPaid = rows.reduce((sum, p) => sum + (p.type === 'refund' ? -p.amount : p.amount), 0);
+    const due = Math.max(0, booking.pricing.totalAmount - netPaid);
+    if (booking.paymentStatus !== 'paid' && booking.pricing.totalAmount > 0 && due > 0) {
+      clearError();
+      setPendingCheckoutConfirm({
+        booking,
+        dueFormatted: formatCurrency(due, booking.pricing.currency),
+      });
+      return;
+    }
+    return executeCheckOut(booking);
+  };
+
+  const hasOpenModal = Boolean(selectedTaskForDetail) || Boolean(pendingCheckoutConfirm);
+  const liveBadge =
+    realtimeStatus === 'disconnected'
+      ? { box: 'border-rose-200 bg-rose-50 text-rose-700', dot: 'bg-rose-600', label: vi.dashboard.liveDisconnected }
+      : realtimeStatus === 'connecting'
+        ? { box: 'border-amber-200 bg-amber-50 text-amber-800', dot: 'bg-amber-600', label: vi.dashboard.liveConnecting }
+        : { box: 'border-emerald-200 bg-emerald-50 text-emerald-700', dot: 'bg-emerald-600', label: vi.dashboard.liveConnected };
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
-      {checkInError && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {checkInError}
-        </p>
-      )}
+    <div className="space-y-6 pb-12">
+      {mutationError && !hasOpenModal && <p role="alert" className="break-words text-sm text-rose-700">{mutationError}</p>}
       <Notice notice={notice} onDismiss={() => setNotice(null)} />
       {/* Top Banner / Header */}
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-6">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">{vi.today.title}</h1>
-            <span className="hidden md:block rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-              {vi.dashboard.liveStatus}
+            <span className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${liveBadge.box}`}>
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${liveBadge.dot}`} />
+              {liveBadge.label}
             </span>
           </div>
-          <p className="mt-1 break-words text-xs text-slate-500">
+          <p className="mt-1 break-words text-xs text-slate-600">
             {activeTimeZone ? formatOperationalDate(now, activeTimeZone) : formatDate(now)} • {currentLocationId ? locations.find((l) => l.id === currentLocationId)?.name : vi.app.allLocations}
           </p>
         </div>
 
         <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:flex sm:w-auto sm:items-center">
           <button
+            type="button"
             onClick={() => onNavigate(currentLocationId ? 'loc_bookings' : 'bookings')}
-            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 sm:w-auto cursor-pointer"
           >
-            <Plus className="h-4 w-4" /> {vi.today.quickBooking}
+            <Plus aria-hidden="true" className="h-4 w-4" /> {vi.today.quickBooking}
           </button>
           <button
+            type="button"
             onClick={() => onNavigate(currentLocationId ? 'loc_tasks' : 'tasks')}
-            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto cursor-pointer"
           >
-            <Plus className="h-4 w-4" /> {vi.tasks.createTask}
+            <Plus aria-hidden="true" className="h-4 w-4" /> {vi.tasks.createTask}
           </button>
         </div>
       </div>
@@ -165,11 +203,11 @@ export const TodayView: React.FC<{
         <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50/80 p-4 md:flex-row md:items-center">
           <div className="flex min-w-0 items-start gap-3">
             <div className="shrink-0 rounded-lg bg-rose-100 p-2 text-rose-700">
-              <ShieldAlert className="h-5 w-5" />
+              <ShieldAlert aria-hidden="true" className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-rose-900">{vi.dashboard.criticalAlertTitle}</h3>
-              <p className="mt-0.5 break-words text-xs text-rose-700">
+              <h2 className="text-sm font-semibold text-rose-900">{vi.dashboard.criticalAlertTitle}</h2>
+              <p className="mt-0.5 break-words text-xs tabular-nums text-rose-700">
                 {overdueTasks.length} {vi.dashboard.overdueTasks} • {criticalIssues.length} {vi.dashboard.criticalIssues} •{' '}
                 {dirtySpaces.length} {vi.dashboard.dirtySpaces}
               </p>
@@ -178,8 +216,9 @@ export const TodayView: React.FC<{
           <div className="w-full md:w-auto">
             {overdueTasks.length > 0 && (
               <button
+                type="button"
                 onClick={() => onNavigate(currentLocationId ? 'loc_tasks' : 'tasks')}
-                className="min-h-11 w-full rounded-lg bg-rose-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-rose-700 md:w-auto"
+                className="min-h-11 w-full rounded-lg bg-rose-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-800 md:w-auto cursor-pointer"
               >
                 {vi.dashboard.handleOverdueTasks} ({overdueTasks.length})
               </button>
@@ -263,7 +302,7 @@ export const TodayView: React.FC<{
                 <div className="space-y-2">
                   {todayArrivals.map((bk) => {
                     const assignedSpaces = scopeSpaces.filter((s) => bk.spaceIds.includes(s.id));
-                    const isDirty = assignedSpaces.some((s) => s.housekeepingStatus === 'dirty');
+                    const isDirty = assignedSpaces.some((s) => effectiveSpaceHousekeeping(s).status === 'dirty');
                     const loc = locations.find((l) => l.id === bk.locationId);
                     const canRequestCheckIn = bk.bookingStatus === 'confirmed';
 
@@ -376,16 +415,25 @@ export const TodayView: React.FC<{
                 >
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h4 className="break-words text-xs font-semibold text-slate-900">{space.name}</h4>
-                      <p className="break-words text-xs text-slate-500">{loc?.name}</p>
+                      <h3 className="break-words text-xs font-semibold text-slate-900">{space.name}</h3>
+                      <p className="break-words text-xs text-slate-600">{loc?.name}</p>
                     </div>
-                    <span className="max-w-[40%] shrink-0 break-all text-right font-mono text-xs text-slate-500">{space.code}</span>
+                    <span className="max-w-[40%] shrink-0 break-all text-right font-mono text-xs text-slate-600">{space.code}</span>
                   </div>
 
                   <div className="flex flex-wrap gap-1">
                     <Badge status={space.operationalStatus} size="sm" />
                     <Badge status={space.occupancyStatus} size="sm" />
-                    <Badge status={space.housekeepingStatus} size="sm" />
+                    {(() => {
+                      const hk = effectiveSpaceHousekeeping(space);
+                      return (
+                        <Badge
+                          status={hk.status}
+                          label={hk.awaitingTurnover ? vi.spaces.awaitingTurnover : undefined}
+                          size="sm"
+                        />
+                      );
+                    })()}
                   </div>
                 </div>
               );
@@ -433,34 +481,44 @@ export const TodayView: React.FC<{
                       <p className="mt-1 break-words text-xs text-slate-500">{task.description}</p>
 
                       {/* Checklist Quick Progress */}
-                      {task.checklist && task.checklist.length > 0 && (
-                        <div className="mt-2 space-y-1">
-                          {task.checklist.map((chk) => (
-                            <label
-                              key={chk.id}
-                              className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded px-1 text-xs text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={chk.completed}
-                                onChange={() => toggleChecklistItem(task.id, chk.id)}
-                                className="h-6 w-6 shrink-0 rounded text-indigo-600 focus:ring-indigo-500"
-                              />
-                              <span className={`min-w-0 break-words ${chk.completed ? 'line-through text-slate-500' : ''}`}>
-                                {chk.text}
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-                      )}
+                      {task.checklist && task.checklist.length > 0 && (() => {
+                        const canCheck = canWorkOnTask(currentUser, task) && canWorkTaskChecklist(task, bookings);
+                        return (
+                          <div className="mt-2 space-y-1">
+                            {task.checklist.map((chk) => (
+                              <label
+                                key={chk.id}
+                                className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded px-1 text-xs text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={chk.completed}
+                                  disabled={mutationPending || !canCheck}
+                                  onChange={() => void runMutation(() => toggleChecklistItem(task.id, chk.id))}
+                                  className="h-6 w-6 shrink-0 rounded text-indigo-600 focus:ring-indigo-500"
+                                />
+                                <span className={`min-w-0 break-words ${chk.completed ? 'line-through text-slate-500' : ''}`}>
+                                  {chk.text}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
 
-                    <button
-                      onClick={() => setSelectedTaskForDetail(task)}
-                      className="min-h-11 w-full shrink-0 rounded bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 min-[430px]:w-auto"
-                    >
-                      {vi.tasks.complete}
-                    </button>
+                    {canWorkOnTask(currentUser, task) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearError();
+                          setSelectedTaskId(task.id);
+                        }}
+                        className="min-h-11 w-full shrink-0 rounded bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 min-[430px]:w-auto cursor-pointer"
+                      >
+                        {vi.tasks.complete}
+                      </button>
+                    )}
                   </div>
                 );
               })
@@ -513,9 +571,13 @@ export const TodayView: React.FC<{
       {selectedTaskForDetail && (
         <Modal
           isOpen={true}
-          onClose={() => setSelectedTaskForDetail(null)}
+          onClose={() => {
+            clearError();
+            setSelectedTaskId(null);
+          }}
           title={`${vi.tasks.completionModalTitle}: ${selectedTaskForDetail.title}`}
           subtitle={vi.screens.today.nhapGhiChuHoacKet}
+          error={mutationError}
         >
           <div className="space-y-4">
             <div>
@@ -525,34 +587,65 @@ export const TodayView: React.FC<{
                 value={taskCompletionNote}
                 onChange={(e) => setTaskCompletionNote(e.target.value)}
                 placeholder={vi.screens.today.viDuDaKiemTra}
-                className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+                className="min-h-28 w-full rounded-lg border border-slate-200 px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-xs"
               />
             </div>
             {taskCompletionBlocker(selectedTaskForDetail, bookings) && (
               <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{taskCompletionBlocker(selectedTaskForDetail, bookings)}</p>
             )}
-            {mutationError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{mutationError}</p>}
             <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end">
               <button
-                onClick={() => setSelectedTaskForDetail(null)}
-                className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 min-[430px]:w-auto"
+                type="button"
+                disabled={mutationPending}
+                onClick={() => {
+                  clearError();
+                  setSelectedTaskId(null);
+                }}
+                className="min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 min-[430px]:w-auto"
               >
                 {vi.common.cancel}
               </button>
               <button
-                disabled={mutationPending || !canCompleteTask(selectedTaskForDetail, bookings) || !hasCapabilityWithLocation(currentUser, 'manageTasks', selectedTaskForDetail.locationId)} onClick={() => void runMutation(async () => {
+                type="button"
+                disabled={mutationPending || !canCompleteTask(selectedTaskForDetail, bookings) || !canWorkOnTask(currentUser, selectedTaskForDetail)} onClick={() => void runMutation(async () => {
                   await completeTask(selectedTaskForDetail.id, taskCompletionNote);
-                  setSelectedTaskForDetail(null);
+                  setSelectedTaskId(null);
                   setTaskCompletionNote('');
                 })}
-                className="min-h-11 w-full rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800 min-[430px]:w-auto"
+                className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50 min-[430px]:w-auto"
               >
-                {vi.tasks.finalize}
+                {mutationPending ? vi.common.saving : vi.tasks.finalize}
               </button>
             </div>
           </div>
         </Modal>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingCheckoutConfirm)}
+        onClose={() => {
+          if (!mutationPending) {
+            clearError();
+            setPendingCheckoutConfirm(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (!pendingCheckoutConfirm) return;
+          await executeCheckOut(pendingCheckoutConfirm.booking);
+        }}
+        title={vi.confirmActions.checkoutUnpaidTitle}
+        message={
+          pendingCheckoutConfirm
+            ? vi.confirmActions.checkoutUnpaidMessage(
+                pendingCheckoutConfirm.booking.customer.name,
+                pendingCheckoutConfirm.dueFormatted,
+              )
+            : ''
+        }
+        tone="warning"
+        pending={mutationPending}
+        error={mutationError}
+      />
     </div>
   );
 };

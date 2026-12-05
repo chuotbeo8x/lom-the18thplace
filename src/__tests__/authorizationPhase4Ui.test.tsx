@@ -91,28 +91,28 @@ function navigationLabels(tree: ReactTestRenderer, ariaLabel: string): string[] 
 
 describe('Authorization Phase 4 role-aware UI projection', () => {
   it.each([
-    ['owner', ['today','locations','calendar','bookings','tasks','maintenance','assets','inventory','people','activity']],
-    ['admin', ['today','locations','calendar','bookings','tasks','maintenance','assets','inventory','people','activity']],
-    ['location_manager', ['today','locations','calendar','bookings','tasks','maintenance','assets','inventory','people','activity']],
-    ['reception', ['today','calendar','bookings','tasks','maintenance','inventory','people']],
-    ['housekeeping', ['today','calendar','tasks','maintenance','inventory','people']],
-    ['maintenance', ['today','calendar','tasks','maintenance','assets','inventory','people']],
-    ['security', ['today','calendar','tasks','maintenance','inventory','people']],
-    ['accountant', ['today','inventory','people']],
+    ['owner', ['today','locations','spaces','calendar','bookings','tasks','maintenance','assets','inventory','finance','people','activity']],
+    ['admin', ['today','locations','spaces','calendar','bookings','tasks','maintenance','assets','inventory','finance','people','activity']],
+    ['location_manager', ['today','locations','spaces','calendar','bookings','tasks','maintenance','assets','inventory','finance','people','activity']],
+    ['reception', ['today','spaces','calendar','bookings','tasks','maintenance','inventory','people']],
+    ['housekeeping', ['today','spaces','calendar','tasks','maintenance','inventory','people']],
+    ['maintenance', ['today','spaces','calendar','tasks','maintenance','assets','inventory','people']],
+    ['security', ['today','spaces','calendar','tasks','maintenance','inventory','people']],
+    ['accountant', ['today','assets','inventory','finance','people','activity']],
     ['collaborator', ['today','tasks','inventory','people']],
   ] as Array<[PersonRole, string[]]>)('projects the primary navigation for %s from supported workflows', (role, expected) => {
     expect(getPrimaryNavigationViews(person([role]))).toEqual(expected);
   });
 
   it.each([
-    ['owner', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
-    ['admin', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
-    ['location_manager', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people','loc_activity']],
+    ['owner', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_finance','loc_people','loc_activity']],
+    ['admin', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_finance','loc_people','loc_activity']],
+    ['location_manager', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_finance','loc_people','loc_activity']],
     ['reception', ['loc_overview','loc_spaces','loc_bookings','loc_calendar','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
     ['housekeeping', ['loc_overview','loc_spaces','loc_calendar','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
     ['maintenance', ['loc_overview','loc_spaces','loc_calendar','loc_tasks','loc_maintenance','loc_assets','loc_inventory','loc_people']],
     ['security', ['loc_overview','loc_spaces','loc_calendar','loc_tasks','loc_maintenance','loc_inventory','loc_people']],
-    ['accountant', ['loc_overview','loc_inventory','loc_people']],
+    ['accountant', ['loc_overview','loc_assets','loc_inventory','loc_finance','loc_people','loc_activity']],
     ['collaborator', ['loc_overview','loc_tasks','loc_inventory','loc_people']],
   ] as Array<[PersonRole, string[]]>)('projects the assigned-Location navigation for %s', (role, expected) => {
     expect(getLocationNavigationViews(person([role]), 'loc-a')).toEqual(expected);
@@ -126,7 +126,8 @@ describe('Authorization Phase 4 role-aware UI projection', () => {
 
     const receptionAccountant = person(['reception', 'accountant']);
     expect(canAccessAppView(receptionAccountant, 'bookings')).toBe(true);
-    expect(canAccessAppView(receptionAccountant, 'assets')).toBe(false);
+    expect(canAccessAppView(receptionAccountant, 'assets')).toBe(true);
+    expect(canAccessAppView(receptionAccountant, 'finance')).toBe(true);
     expect(canRecordStockMovementType(receptionAccountant, 'loc-a', 'consumption')).toBe(true);
     expect(canRecordStockMovementType(receptionAccountant, 'loc-a', 'stock_in')).toBe(false);
 
@@ -169,9 +170,9 @@ describe('Authorization Phase 4 role-aware UI projection', () => {
     );
 
     const desktop = navigationLabels(tree, 'Điều hướng chính');
-    expect(desktop).toEqual([vi.nav.today, vi.nav.inventory, vi.nav.people]);
+    expect(desktop).toEqual([vi.nav.today, vi.nav.assets, vi.nav.inventory, vi.nav.finance, vi.nav.people, vi.nav.activity]);
     expect(desktop).not.toContain(vi.nav.bookings);
-    expect(desktop).not.toContain(vi.nav.activity);
+    expect(desktop).not.toContain(vi.nav.spaces);
 
     const openMenu = tree.root.findByProps({ 'aria-label': 'Mở menu chính' });
     await act(async () => openMenu.props.onClick());

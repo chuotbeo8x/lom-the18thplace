@@ -69,7 +69,8 @@ describe('responsive UI foundation', () => {
     expect(drawer.props.role).toBe('dialog');
     expect(drawer.props['aria-modal']).toBe('true');
     expect(drawer.props.className).not.toContain('fixed');
-    expect(drawer.props.className).toContain('slide-in-from-right');
+    expect(drawer.props.className).toContain('right-0');
+    expect(drawer.props.className).toContain('transition-transform');
     expect(drawer.findAllByType('button').some(button => button.children.includes('Đăng xuất'))).toBe(true);
     expect((globalThis as any).document.body.style.overflow).toBe('hidden');
     expect(withClass(tree, 'overflow-x-clip').length).toBe(1);
@@ -110,11 +111,20 @@ describe('responsive UI foundation', () => {
     }
   });
 
-  it('keeps shell-level desktop content fluid instead of constraining it to max-w-7xl', async () => {
+  it('caps shell-level desktop content at 1920px instead of constraining it to max-w-7xl', async () => {
     const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
     expect(withClass(tree, 'max-w-7xl').length).toBe(0);
+
+    const headerRow = tree.root.findByType('header').children[0] as any;
+    const desktopNav = tree.root.findByType('nav');
     const main = tree.root.findByType('main');
-    expect(main.props.className).toContain('w-full');
+    const footerInner = tree.root.findByType('footer').children[0] as any;
+
+    for (const container of [headerRow, desktopNav, main, footerInner]) {
+      expect(container.props.className).toContain('w-full');
+      expect(container.props.className).toContain('max-w-[1920px]');
+      expect(container.props.className).toContain('mx-auto');
+    }
     await act(async () => tree.unmount());
   });
 

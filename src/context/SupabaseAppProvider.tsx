@@ -1,9 +1,12 @@
 import { vi } from '../locales/vi';
-import { changeOwnPassword, staffAccount } from '../services/staffAccountService';
+import { changeOwnPassword, deactivateStaffAccount, staffAccount } from '../services/staffAccountService';
+import { assignMaintenanceIssue } from '../services/maintenanceActionService';
 import { createBootstrapRefresh } from '../services/bootstrapRefresh';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { localizeAuthError } from '../services/authMessages';
+import { localizeAppError } from '../services/errorLocalization';
+import { InlineSpinner } from '../components/common/Skeleton';
 import type { Person } from '../types';
 import type { RecordStockMovementParams } from '../repositories/types';
 import { AppContext, type AppContextType } from './AppContext';
@@ -18,6 +21,7 @@ import {
   type SupabaseBootstrapResult,
 } from '../services/supabaseBootstrapService';
 import {
+  isTransientAuthNetworkError,
   signInWithPassword,
   signOutSupabase,
   subscribeSupabaseAuth,
@@ -33,7 +37,9 @@ import {
   createStockLocation,
   createTask,
   logActivity as logSupabaseActivity,
+  recordBookingPayment as recordBookingPaymentAction,
   setChecklistItemCompleted,
+  setMaintenanceIssueCost,
   setMaintenanceIssueStatus,
   updateAsset,
   updateInventoryItem,
@@ -138,13 +144,21 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
 
   if (state === 'loading') {
     return (
-      <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-slate-500">{vi.screens.auth.dangTaiDuLieuVan}</div>
+      <div role="status" className="min-h-dvh grid place-items-center bg-slate-50 p-6 text-center">
+        <div>
+          <GateLogo />
+          <div className="flex items-center justify-center gap-2 text-sm text-slate-600">
+            <InlineSpinner />
+            <span>{vi.screens.auth.dangTaiDuLieuVan}</span>
+          </div>
+        </div>
+      </div>
     );
   }
 
   if (state === 'signed_out') {
     return (
-      <div className="min-h-screen grid place-items-center bg-slate-50 p-6">
+      <div className="min-h-dvh grid place-items-center bg-slate-50 p-6">
         <form
           className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
           onSubmit={(event) => {
@@ -154,15 +168,15 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
         >
           <GateLogo />
           <h1 className="text-center text-lg font-bold text-slate-900">The 18th Place</h1>
-          <p className="mt-1 text-center text-sm text-slate-500">{vi.screens.auth.dangNhapDeTruyCap}</p>
+          <p className="mt-1 text-center text-sm text-slate-600">{vi.screens.auth.dangNhapDeTruyCap}</p>
           <label htmlFor="supabase-app-provider-field-1" className={labelClass}>Email</label>
           <input id="supabase-app-provider-field-1" className={fieldClass} type="email" autoComplete="username" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           <PasswordField id="supabase-app-provider-field-2" label={vi.screens.auth.matKhau} value={password} onChange={setPassword} autoComplete="current-password" />
-          {(formError || error) && <p role="alert" className="mt-3 text-sm text-red-600">{formError || error}</p>}
-          <button className="mt-5 min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
+          {(formError || error) && <p role="alert" className="mt-3 text-sm text-rose-700">{formError || (error ? localizeAppError(error, error) : undefined)}</p>}
+          <button className="mt-5 min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={busy} type="submit">
             {busy ? vi.screens.auth.dangDangNhap : vi.screens.auth.dangNhap}
           </button>
-          <p className="mt-4 text-center text-xs text-slate-500">{vi.screens.auth.quenMatKhauLienHe}</p>
+          <p className="mt-4 text-center text-xs text-slate-600">{vi.screens.auth.quenMatKhauLienHe}</p>
         </form>
       </div>
     );
@@ -170,14 +184,15 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
 
   if (state === 'password_change_required') {
     const tooShort = newPassword.length < 12;
+    const tooLong = new TextEncoder().encode(newPassword).length > 72;
     const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
     return (
-      <div className="min-h-screen grid place-items-center bg-slate-50 p-6">
+      <div className="min-h-dvh grid place-items-center bg-slate-50 p-6">
         <form
           className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
           onSubmit={(event) => {
             event.preventDefault();
-            if (tooShort || newPassword !== confirmPassword) return;
+            if (tooShort || tooLong || newPassword !== confirmPassword) return;
             void run(async () => {
               await changeOwnPassword(newPassword);
               setNewPassword('');
@@ -187,17 +202,18 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
         >
           <GateLogo />
           <h1 className="text-lg font-bold text-slate-900">{vi.screens.auth.doiMatKhau}</h1>
-          <p className="mt-1 text-sm text-slate-500">{vi.screens.auth.taiKhoanCuaBanDang}</p>
+          <p className="mt-1 text-sm text-slate-600">{vi.screens.auth.taiKhoanCuaBanDang}</p>
           <PasswordField id="supabase-app-provider-field-3" label={vi.screens.auth.matKhauMoiItNhat} value={newPassword} onChange={setNewPassword} autoComplete="new-password" minLength={12} />
           <PasswordField id="supabase-app-provider-field-4" label={vi.screens.auth.nhapLaiMatKhauMoi} value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" minLength={12} />
-          {mismatch && <p className="mt-3 text-sm text-red-600">{vi.screens.auth.haiMatKhauChuaKhop}</p>}
-          {(formError || error) && <p role="alert" className="mt-3 text-xs text-red-600">{formError || error}</p>}
-          <button className="mt-5 min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-            disabled={busy || tooShort || newPassword !== confirmPassword} type="submit">
+          {tooLong && <p role="alert" className="mt-3 text-sm text-rose-700">{vi.screens.auth.matKhauToiDa72Byte}</p>}
+          {mismatch && <p role="alert" className="mt-3 text-sm text-rose-700">{vi.screens.auth.haiMatKhauChuaKhop}</p>}
+          {(formError || error) && <p role="alert" className="mt-3 text-xs text-rose-700">{formError || (error ? localizeAppError(error, error) : undefined)}</p>}
+          <button className="mt-5 min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            disabled={busy || tooShort || tooLong || newPassword !== confirmPassword} type="submit">
             {busy ? vi.screens.auth.dangLuu : vi.screens.auth.doiMatKhauVaTiep}
           </button>
-          <button type="button" className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
-            disabled={busy} onClick={() => void run(signOutSupabase)}>{vi.shell.logout}</button>
+          <button type="button" className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            disabled={busy} onClick={() => void run(signOutSupabase)}>{busy ? vi.common.signingOut : vi.shell.logout}</button>
         </form>
       </div>
     );
@@ -205,7 +221,7 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
 
   if (state === 'needs_organization') {
     return (
-      <div className="min-h-screen grid place-items-center bg-slate-50 p-6">
+      <div className="min-h-dvh grid place-items-center bg-slate-50 p-6">
         <form
           className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
           onSubmit={(event) => {
@@ -219,7 +235,7 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
           }}
         >
           <h1 className="text-lg font-bold text-slate-900">{vi.screens.auth.khoiTaoToChucDau}</h1>
-          <p className="mt-1 text-sm text-slate-500">{vi.screens.auth.taoDuLieuGocCho}</p>
+          <p className="mt-1 text-sm text-slate-600">{vi.screens.auth.taoDuLieuGocCho}</p>
           <label htmlFor="supabase-app-provider-field-5" className={labelClass}>{vi.screens.auth.tenToChuc}</label>
           <input id="supabase-app-provider-field-5" className={fieldClass} value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required />
           <label htmlFor="supabase-app-provider-field-6" className={labelClass}>{vi.screens.auth.maToChuc}</label>
@@ -228,8 +244,8 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
           <input id="supabase-app-provider-field-7" className={fieldClass} value={personName} onChange={(event) => setPersonName(event.target.value)} required />
           <label htmlFor="supabase-app-provider-field-8" className={labelClass}>{vi.screens.auth.emailHoSo}</label>
           <input id="supabase-app-provider-field-8" className={fieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-          {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
-          <button className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} type="submit">
+          {(formError || error) && <p role="alert" className="mt-3 text-xs text-rose-700">{formError || (error ? localizeAppError(error, error) : undefined)}</p>}
+          <button className="mt-5 min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={busy} type="submit">
             {busy ? vi.screens.auth.dangKhoiTao : vi.screens.auth.khoiTao}
           </button>
         </form>
@@ -239,23 +255,48 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
 
   if (state === 'no_access') {
     return (
-      <div className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
+      <div className="min-h-dvh grid place-items-center bg-slate-50 p-6 text-center">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h1 className="text-lg font-bold text-slate-900">{vi.screens.auth.taiKhoanChuaCoQuyen}</h1>
-          <p className="mt-2 text-sm text-slate-500">{vi.screens.auth.taiKhoanChuaCoMembership}</p>
-          {(formError || error) && <p className="mt-3 text-xs text-red-600">{formError || error}</p>}
-          <button className="mt-5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" disabled={busy} onClick={() => void run(signOutSupabase)}>{vi.shell.logout}</button>
+          <p className="mt-2 text-sm text-slate-600">{vi.screens.auth.taiKhoanChuaCoMembership}</p>
+          {(formError || error) && <p role="alert" className="mt-3 text-xs text-rose-700">{formError || (error ? localizeAppError(error, error) : undefined)}</p>}
+          <button
+            type="button"
+            className="mt-5 min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            disabled={busy}
+            onClick={() => void run(signOutSupabase)}
+          >
+            {busy ? vi.common.signingOut : vi.shell.logout}
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
-      <div className="max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
+    <div className="min-h-dvh grid place-items-center bg-slate-50 p-6 text-center">
+      <div className="max-w-md rounded-2xl border border-rose-200 bg-white p-6 shadow-sm">
         <h1 className="text-lg font-bold text-slate-900">{vi.screens.auth.khongTheTaiDuLieu}</h1>
-        <p className="mt-2 text-sm text-red-600">{error || vi.screens.auth.loiKhongXacDinh}</p>
-        <button className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => void onRetry()}>{vi.errors.retry}</button>
+        <p role="alert" className="mt-2 text-sm text-rose-700">{error ? localizeAppError(error, vi.screens.auth.loiKhongXacDinh) : vi.screens.auth.loiKhongXacDinh}</p>
+        {formError && <p role="alert" className="mt-2 text-xs text-rose-700">{formError}</p>}
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            className="min-h-11 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            onClick={() => void run(async () => {})}
+          >
+            {busy ? vi.common.retrying : vi.errors.retry}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            onClick={() => void run(signOutSupabase)}
+          >
+            {busy ? vi.common.signingOut : vi.shell.logout}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -264,6 +305,8 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
 export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [gateState, setGateState] = useState<GateState>('loading');
   const [error, setError] = useState<string>();
+  const [syncError, setSyncError] = useState<string>();
+  const [realtimeStatus, setRealtimeStatus] = useState<'connected' | 'connecting' | 'disconnected'>('connecting');
   const [data, setData] = useState<SupabaseBootstrapData | null>(null);
   const [currentLocationId, setCurrentLocationId] = useState<string | null>(null);
 
@@ -287,7 +330,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setReadExtentState(extent);
   }, []);
 
-  const refreshSlices = useCallback(async (slices: DataSlice[]) => {
+  const refreshSlices = useCallback(async (slices: DataSlice[], options?: { throwOnError?: boolean }) => {
     const snapshot = dataRef.current;
     if (!snapshot || slices.length === 0) return;
     const identity = identityKey(snapshot);
@@ -295,14 +338,18 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     let patch: Awaited<ReturnType<typeof loadDataSlices>>;
     try {
       patch = await loadDataSlices(snapshot.organization.id, slices, resolveReadOptions(readExtentRef.current));
-    } catch {
-      // A failed partial read falls back to the canonical full read and its error handling.
+    } catch (sliceError) {
+      if (options?.throwOnError) {
+        setSyncError(localizeAppError(sliceError, vi.messages.syncErrorNotice));
+        throw sliceError;
+      }
+      // Background Realtime partial failures try a full refresh without dropping already-loaded state.
       await refresh();
       return;
     }
-    // Claim the slices this read is newest for before queueing the update, so the
-    // updater stays pure (StrictMode may run it twice). Updates apply in queue order,
-    // so a later full commit sees these claims and keeps the newer slices.
+    // Claim slices only if the mounted identity has not changed while the request was in flight.
+    if (!dataRef.current || identityKey(dataRef.current) !== identity) return;
+    setSyncError(undefined);
     const versions = sliceVersionsRef.current;
     const newer = slices.filter((slice) => startedAt > versions[slice]);
     if (newer.length === 0) return;
@@ -320,30 +367,39 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const startedAt = ++readSequenceRef.current;
       return { result: await loadSupabaseBootstrap(resolveReadOptions(readExtentRef.current)), startedAt };
     }, ({ result, startedAt }) => {
+      const loaded = result.state === 'ready' ? result.data ?? null : null;
+      const previous = dataRef.current;
+      const sameIdentity = Boolean(loaded && previous && identityKey(previous) === identityKey(loaded));
+      // Update slice version refs outside setData updaters so React StrictMode double-invocations stay pure.
+      const keepNewerSlices: DataSlice[] = [];
+      if (loaded) {
+        if (!sameIdentity) {
+          sliceVersionsRef.current = freshVersions(startedAt);
+        } else {
+          const versions = sliceVersionsRef.current;
+          for (const slice of DATA_SLICES) {
+            if (versions[slice] > startedAt) keepNewerSlices.push(slice);
+            else versions[slice] = startedAt;
+          }
+        }
+      }
       setGateState(result.state);
       setError(undefined);
+      setSyncError(undefined);
       setData((current) => {
-        const loaded = result.state === 'ready' ? result.data ?? null : null;
         if (!loaded) return null;
-        if (!current || identityKey(current) !== identityKey(loaded)) {
-          sliceVersionsRef.current = freshVersions(startedAt);
-          return loaded;
-        }
-        // Keep any slice that a newer partial read already replaced.
-        const versions = sliceVersionsRef.current;
+        if (!current || identityKey(current) !== identityKey(loaded)) return loaded;
         let merged = loaded;
-        for (const slice of DATA_SLICES) {
-          if (versions[slice] > startedAt) merged = { ...merged, [slice]: current[slice] };
-          else versions[slice] = startedAt;
-        }
+        for (const slice of keepNewerSlices) merged = { ...merged, [slice]: current[slice] };
         return merged;
       });
       setCurrentLocationId(current => result.state === 'ready' && result.data?.locations.some(l => l.id === current) ? current : null);
     }, (failure) => {
+      const localized = localizeAppError(failure, vi.screens.auth.khongTheTaiDuLieu2);
       setData(null);
       setCurrentLocationId(null);
       setGateState('error');
-      setError(failure instanceof Error ? failure.message : vi.screens.auth.khongTheTaiDuLieu2);
+      setError(localized);
     });
     refreshRef.current = controller;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -383,10 +439,36 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (checking || document.visibilityState === 'hidden') return;
       checking = true;
       try {
-        const { data: member, error: accessError } = await requireSupabase().from('organization_memberships')
+        const client = requireSupabase();
+        // Verify the Auth session server-side so password resets and forced password
+        // changes take effect immediately rather than waiting for JWT expiry.
+        if (typeof client.auth?.getUser === 'function') {
+          const { data: userData, error: userError } = await client.auth.getUser();
+          if (!active) return;
+          if (userError && isTransientAuthNetworkError(userError)) {
+            return;
+          }
+          if (
+            userError ||
+            !userData?.user ||
+            userData.user.id !== data.userId ||
+            userData.user.app_metadata?.must_change_password === true
+          ) {
+            refreshRef.current?.invalidate();
+            setData(null);
+            setCurrentLocationId(null);
+            setGateState('loading');
+            await refresh();
+            return;
+          }
+        }
+        const { data: member, error: accessError } = await client.from('organization_memberships')
           .select('roles,membership_locations(location_id)').eq('id', data.membership.id)
           .eq('user_id', data.userId).eq('status', 'active').maybeSingle();
         if (!active) return;
+        if (accessError && isTransientAuthNetworkError(accessError)) {
+          return;
+        }
         const actual = member && JSON.stringify({ roles: member.roles, locations: (member.membership_locations ?? []).map((l: { location_id: string }) => l.location_id).sort() });
         if (accessError || !member || actual !== expected) {
           refreshRef.current?.invalidate();
@@ -397,8 +479,14 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
       } finally { checking = false; }
     };
-    const tick = () => { void check().catch(() => {
-      if (active) { refreshRef.current?.invalidate(); setData(null); setGateState('error'); }
+    const tick = () => { void check().catch((err) => {
+      if (active) {
+        if (isTransientAuthNetworkError(err)) {
+          setSyncError(vi.messages.syncErrorNotice);
+        } else {
+          setSyncError(localizeAppError(err, vi.messages.syncErrorNotice));
+        }
+      }
     }); };
     const timer = setInterval(tick, 30000);
     window.addEventListener('focus', tick);
@@ -415,7 +503,21 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     // Realtime is an invalidation signal. Coalesce a burst for 80ms, then re-read only
     // the datasets the changed tables can affect; identity/authority tables re-read all.
     const scheduleRefresh = (table: string) => {
-      pending = mergeRefreshScopes(pending, refreshScopeForTable(table));
+      let tableScope = refreshScopeForTable(table);
+      const roles = dataRef.current?.membership.roles ?? [];
+      if (
+        table === 'tasks' &&
+        !roles.some((r) => ['owner', 'admin', 'location_manager', 'maintenance'].includes(r))
+      ) {
+        tableScope = mergeRefreshScopes(tableScope, ['maintenanceIssues']);
+      }
+      if (
+        table === 'stock_balances' &&
+        !roles.some((r) => ['owner', 'admin', 'location_manager'].includes(r))
+      ) {
+        tableScope = mergeRefreshScopes(tableScope, ['stockMovements']);
+      }
+      pending = mergeRefreshScopes(pending, tableScope);
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
         const scope = pending;
@@ -425,11 +527,16 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }, 80);
     };
 
+    setRealtimeStatus('connecting');
     let channel = client.channel(`lom-operational-${data.organization.id}`);
     for (const table of REALTIME_TABLES) {
       channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => scheduleRefresh(table));
     }
-    channel.subscribe();
+    channel.subscribe((status: string) => {
+      if (status === 'SUBSCRIBED') setRealtimeStatus('connected');
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setRealtimeStatus('disconnected');
+      else setRealtimeStatus('connecting');
+    });
 
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
@@ -457,6 +564,20 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
   }, [data]);
 
+  const ensureBookingRange = useCallback<NonNullable<AppContextType['ensureBookingRange']>>(async (from, to) => {
+    const current = resolveReadOptions(readExtentRef.current);
+    const extended = extendBookingRange(readExtentRef.current, current, from, to);
+    if (!extended) return;
+    const previousExtent = readExtentRef.current;
+    setReadExtent(extended);
+    try {
+      await refreshSlices(['bookings'], { throwOnError: true });
+    } catch (rangeError) {
+      setReadExtent(previousExtent);
+      throw rangeError;
+    }
+  }, [refreshSlices, setReadExtent]);
+
   if (gateState !== 'ready' || !data || !currentUser) {
     return <AccessGate state={gateState} error={error} onRetry={refresh} />;
   }
@@ -464,20 +585,25 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const activeLocation = data.locations.find((location) => location.id === currentLocationId) ?? null;
 
   const readOptions = resolveReadOptions(readExtent);
-  const ensureBookingRange: NonNullable<AppContextType['ensureBookingRange']> = async (from, to) => {
-    const current = resolveReadOptions(readExtentRef.current);
-    const extended = extendBookingRange(readExtentRef.current, current, from, to);
-    if (!extended) return;
-    setReadExtent(extended);
-    await refreshSlices(['bookings']);
-  };
   const loadMoreActivity = async () => {
-    setReadExtent({ ...readExtentRef.current, activityLimit: readExtentRef.current.activityLimit + READ_DEFAULTS.activityPageSize });
-    await refreshSlices(['activityLogs']);
+    const previousExtent = readExtentRef.current;
+    setReadExtent({ ...previousExtent, activityLimit: previousExtent.activityLimit + READ_DEFAULTS.activityPageSize });
+    try {
+      await refreshSlices(['activityLogs'], { throwOnError: true });
+    } catch (loadError) {
+      setReadExtent(previousExtent);
+      throw loadError;
+    }
   };
   const loadMoreStockMovements = async () => {
-    setReadExtent({ ...readExtentRef.current, stockMovementLimit: readExtentRef.current.stockMovementLimit + READ_DEFAULTS.stockMovementPageSize });
-    await refreshSlices(['stockMovements']);
+    const previousExtent = readExtentRef.current;
+    setReadExtent({ ...previousExtent, stockMovementLimit: previousExtent.stockMovementLimit + READ_DEFAULTS.stockMovementPageSize });
+    try {
+      await refreshSlices(['stockMovements'], { throwOnError: true });
+    } catch (loadError) {
+      setReadExtent(previousExtent);
+      throw loadError;
+    }
   };
 
   const logActivity: AppContextType['logActivity'] = async (entityType, entityId, action, description, locationId) => {
@@ -510,20 +636,23 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const updateSpace: AppContextType['updateSpace'] = async (space) => {
-    const updated = await spaceActions.update(space);
-    await logActivity('space', updated.id, 'SPACE_UPDATED', `Updated space ${updated.name}`, updated.locationId);
-    await refresh();
+    try {
+      const updated = await spaceActions.update(space);
+      await logActivity('space', updated.id, 'SPACE_UPDATED', `Updated space ${updated.name}`, updated.locationId);
+    } finally {
+      await refresh();
+    }
   };
 
   const updateSpaceStatuses: AppContextType['updateSpaceStatuses'] = async (spaceId, operational, occupancy, housekeeping) => {
     const target = data.spaces.find((space) => space.id === spaceId);
     if (!target) throw new Error(vi.screens.auth.khongTimThayKhongGian);
-    await updateSpace({
-      ...target,
-      operationalStatus: operational ?? target.operationalStatus,
-      occupancyStatus: occupancy ?? target.occupancyStatus,
-      housekeepingStatus: housekeeping ?? target.housekeepingStatus,
-    });
+    try {
+      const updated = await spaceActions.updateStatuses(spaceId, operational, occupancy, housekeeping);
+      await logActivity('space', updated.id, 'SPACE_UPDATED', `Updated space ${updated.name}`, updated.locationId);
+    } finally {
+      await refresh();
+    }
   };
 
   const createBooking: AppContextType['createBooking'] = async (bookingData) => {
@@ -532,8 +661,10 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
     if (!bookingData.customer.name.trim()) return { success: false, error: vi.screens.auth.hoVaTenKhachHang };
     if (!bookingData.spaceIds.length) return { success: false, error: vi.screens.auth.vuiLongChonItNhat };
-    if (bookingData.guestCount <= 0) return { success: false, error: vi.screens.auth.soLuongKhachPhaiLon };
-    if (new Date(bookingData.startDateTime).getTime() >= new Date(bookingData.endDateTime).getTime()) {
+    if (!Number.isFinite(bookingData.guestCount) || bookingData.guestCount <= 0) return { success: false, error: vi.screens.auth.soLuongKhachPhaiLon };
+    const startMs = new Date(bookingData.startDateTime).getTime();
+    const endMs = new Date(bookingData.endDateTime).getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
       return { success: false, error: vi.screens.auth.thoiGianNhanPhongPhai };
     }
 
@@ -549,12 +680,15 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (!hasCapabilityWithLocation(currentUser, 'manageBookings', booking.locationId)) {
       return { success: false, error: vi.screens.auth.taiKhoanHienTaiKhong2 };
     }
-    if (booking.guestCount <= 0) return { success: false, error: vi.screens.auth.soLuongKhachPhaiLon };
-    if (new Date(booking.startDateTime).getTime() >= new Date(booking.endDateTime).getTime()) {
+    if (!Number.isFinite(booking.guestCount) || booking.guestCount <= 0) return { success: false, error: vi.screens.auth.soLuongKhachPhaiLon };
+    const startMs = new Date(booking.startDateTime).getTime();
+    const endMs = new Date(booking.endDateTime).getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
       return { success: false, error: vi.screens.auth.thoiGianNhanPhongPhai };
     }
 
-    const advisoryConflict = validateBookingConflict(booking, data.bookings, data.maintenanceIssues);
+    const originalBooking = data.bookings.find((candidate) => candidate.id === booking.id);
+    const advisoryConflict = validateBookingConflict(booking, data.bookings, data.maintenanceIssues, originalBooking);
     if (advisoryConflict.hasConflict) return { success: false, error: advisoryConflict.reason };
 
     const result = await bookingRepository.updateWithConcurrencyCheck(booking);
@@ -608,9 +742,20 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const updateIssueStatus: AppContextType['updateIssueStatus'] = async (issueId, status, resolution) => {
-    await setMaintenanceIssueStatus(issueId, status, resolution);
+  const updateIssueStatus: AppContextType['updateIssueStatus'] = async (issueId, status, resolution, cost) => {
+    await setMaintenanceIssueStatus(issueId, status, resolution, cost);
     await refresh();
+  };
+
+  const updateMaintenanceCost: NonNullable<AppContextType['updateMaintenanceCost']> = async (issueId, cost, note) => {
+    await setMaintenanceIssueCost(issueId, cost, note);
+    await refresh();
+  };
+
+  const recordBookingPayment: NonNullable<AppContextType['recordBookingPayment']> = async (params) => {
+    const id = await recordBookingPaymentAction(params);
+    await refresh();
+    return id;
   };
 
   const addAsset: AppContextType['addAsset'] = async (asset) => {
@@ -696,6 +841,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     locations: data.locations,
     spaces: data.spaces,
     bookings: data.bookings,
+    bookingPayments: data.bookingPayments ?? [],
     tasks: data.tasks,
     people: data.people,
     assets: data.assets,
@@ -719,12 +865,18 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     createBooking,
     updateBooking,
     updateBookingStatus,
+    recordBookingPayment,
     addTask,
     updateTask: updateTaskAction,
     toggleChecklistItem,
     completeTask,
     addIssue,
+    assignIssue: async (issueId, personId) => {
+      await assignMaintenanceIssue(issueId, personId);
+      await refresh();
+    },
     updateIssueStatus,
+    updateMaintenanceCost,
     addAsset,
     updateAsset: updateAssetAction,
     provisionStaff: async (person, password) => {
@@ -733,6 +885,10 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     },
     resetStaffPassword: async (person, password) => {
       await staffAccount('reset', { ...person, organizationId: data.organization.id }, password);
+      await refresh();
+    },
+    deactivateStaff: async (person) => {
+      await deactivateStaffAccount(data.organization.id, person.id);
       await refresh();
     },
     addPerson,
@@ -753,6 +909,10 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     loadMoreActivity,
     hasMoreStockMovements: data.stockMovements.length >= readOptions.stockMovementLimit,
     loadMoreStockMovements,
+    syncError,
+    retrySync: refresh,
+    clearSyncError: () => setSyncError(undefined),
+    realtimeStatus,
   };
 
   return <AppContext.Provider key={`${data.userId}:${data.membership.id}:${data.membership.roles.join(',')}:${data.membership.assignedLocationIds.join(',')}`} value={value}>{children}</AppContext.Provider>;

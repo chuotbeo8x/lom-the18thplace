@@ -140,7 +140,9 @@ const TASK_SCREEN_ROLES: PersonRole[] = [
   'security',
   'collaborator',
 ];
-const ASSET_SCREEN_ROLES: PersonRole[] = ['owner', 'admin', 'location_manager', 'maintenance'];
+const ASSET_SCREEN_ROLES: PersonRole[] = ['owner', 'admin', 'location_manager', 'maintenance', 'accountant'];
+const FINANCE_SCREEN_ROLES: PersonRole[] = ['owner', 'admin', 'location_manager', 'accountant'];
+const ACTIVITY_SCREEN_ROLES: PersonRole[] = ['owner', 'admin', 'location_manager', 'accountant'];
 
 export type AppViewId =
   | 'today'
@@ -152,6 +154,7 @@ export type AppViewId =
   | 'maintenance'
   | 'assets'
   | 'inventory'
+  | 'finance'
   | 'people'
   | 'activity'
   | 'loc_overview'
@@ -162,18 +165,21 @@ export type AppViewId =
   | 'loc_maintenance'
   | 'loc_assets'
   | 'loc_inventory'
+  | 'loc_finance'
   | 'loc_people'
   | 'loc_activity';
 
 export const PRIMARY_NAVIGATION_VIEW_IDS: readonly AppViewId[] = [
   'today',
   'locations',
+  'spaces',
   'calendar',
   'bookings',
   'tasks',
   'maintenance',
   'assets',
   'inventory',
+  'finance',
   'people',
   'activity',
 ];
@@ -187,13 +193,13 @@ export const LOCATION_NAVIGATION_VIEW_IDS: readonly AppViewId[] = [
   'loc_maintenance',
   'loc_assets',
   'loc_inventory',
+  'loc_finance',
   'loc_people',
   'loc_activity',
 ];
 
 const ALL_APP_VIEW_IDS: readonly AppViewId[] = [
   ...PRIMARY_NAVIGATION_VIEW_IDS,
-  'spaces',
   ...LOCATION_NAVIGATION_VIEW_IDS,
 ];
 
@@ -207,8 +213,9 @@ const APP_VIEW_ROLES: Record<AppViewId, readonly PersonRole[]> = {
   maintenance: MAINTENANCE_REPORTER_ROLES,
   assets: ASSET_SCREEN_ROLES,
   inventory: ALL_ROLES,
+  finance: FINANCE_SCREEN_ROLES,
   people: ALL_ROLES,
-  activity: MANAGER_ROLES,
+  activity: ACTIVITY_SCREEN_ROLES,
   loc_overview: ALL_ROLES,
   loc_spaces: OPERATIONAL_BOOKING_CONTEXT_ROLES,
   loc_bookings: BOOKING_WORKSPACE_ROLES,
@@ -217,8 +224,9 @@ const APP_VIEW_ROLES: Record<AppViewId, readonly PersonRole[]> = {
   loc_maintenance: MAINTENANCE_REPORTER_ROLES,
   loc_assets: ASSET_SCREEN_ROLES,
   loc_inventory: ALL_ROLES,
+  loc_finance: FINANCE_SCREEN_ROLES,
   loc_people: ALL_ROLES,
-  loc_activity: MANAGER_ROLES,
+  loc_activity: ACTIVITY_SCREEN_ROLES,
 };
 
 function hasAnyRole(person: Person, roles: readonly PersonRole[]): boolean {
@@ -399,9 +407,11 @@ export function canTriageMaintenance(person: Person, issue: MaintenanceIssue): b
 }
 
 export function canStartMaintenance(person: Person, issue: MaintenanceIssue): boolean {
-  if (issue.status !== 'assigned' || !hasLocationScope(person, issue.locationId)) return false;
-  if (hasAnyRole(person, MANAGER_ROLES)) return true;
-  return person.roles.includes('maintenance') && issue.assignedTo === person.id;
+  if (!hasLocationScope(person, issue.locationId)) return false;
+  if (hasAnyRole(person, MANAGER_ROLES)) {
+    return ['reported', 'triaged', 'assigned'].includes(issue.status);
+  }
+  return issue.status === 'assigned' && person.roles.includes('maintenance') && issue.assignedTo === person.id;
 }
 
 export function canResolveMaintenance(person: Person, issue: MaintenanceIssue): boolean {
@@ -411,5 +421,36 @@ export function canResolveMaintenance(person: Person, issue: MaintenanceIssue): 
 }
 
 export function canCloseMaintenance(person: Person, issue: MaintenanceIssue): boolean {
-  return issue.status === 'resolved' && hasRoleAtLocation(person, MANAGER_ROLES, issue.locationId);
+  return ['reported', 'triaged', 'resolved'].includes(issue.status) && hasRoleAtLocation(person, MANAGER_ROLES, issue.locationId);
+}
+
+export function canViewFinance(person: Person, locationId?: string): boolean {
+  return hasRoleAtLocation(person, FINANCE_SCREEN_ROLES, locationId);
+}
+
+export function canRecordBookingPayment(
+  person: Person,
+  locationId: string,
+  paymentType: 'deposit' | 'payment' | 'refund' | 'adjustment' = 'payment',
+  bookingStatus?: string
+): boolean {
+  if (!hasLocationScope(person, locationId)) return false;
+  if (hasAnyRole(person, [...MANAGER_ROLES, 'accountant'])) return true;
+  if (hasAnyRole(person, ['reception'])) {
+    if (paymentType === 'refund' || paymentType === 'adjustment') return false;
+    return !['checked_out', 'cancelled', 'no_show'].includes(bookingStatus ?? '');
+  }
+  return false;
+}
+
+export function canEditMaintenanceCost(person: Person, locationId: string, isClosed = false): boolean {
+  if (!hasLocationScope(person, locationId)) return false;
+  if (isClosed) return hasAnyRole(person, [...ORGANIZATION_ADMIN_ROLES, 'accountant']);
+  return hasAnyRole(person, [...MANAGER_ROLES, 'accountant']);
+}
+
+export function canManageAssetFinancials(person: Person, locationId: string, isDisposed = false): boolean {
+  if (!hasLocationScope(person, locationId)) return false;
+  if (isDisposed) return hasAnyRole(person, ORGANIZATION_ADMIN_ROLES);
+  return hasAnyRole(person, MANAGER_ROLES);
 }

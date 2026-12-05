@@ -67,8 +67,12 @@ describe('Independent authorization review: Booking identity through generated T
       'Post-checkout housekeeping & space reset', 'Pre-arrival inspection & turnover',
     ]);
     expect(tasks.every((task) => task.description.includes('Local room'))).toBe(true);
-    if (roles.length === 1 && ['accountant', 'collaborator'].includes(roles[0])) {
+    if (roles.length === 1 && roles[0] === 'collaborator') {
       expect((await rows(`select public.read_bookings_for_app(${q(11)}) data`))[0].data).toEqual([]);
+    }
+    if (roles.length === 1 && roles[0] === 'accountant') {
+      const data = (await rows(`select public.read_bookings_for_app(${q(11)}) data`))[0].data;
+      expect(data.every((row: any) => row.read_scope === 'finance' && row.customer_email === null && row.customer_phone === null && row.customer_identification === null)).toBe(true);
     }
   });
 

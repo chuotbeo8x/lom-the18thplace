@@ -25,22 +25,34 @@ const VIEWPORTS = {
   phone: { width: 390, height: 844, isMobile: true, hasTouch: true },
   tablet: { width: 768, height: 1024, isMobile: true, hasTouch: true },
   desktop: { width: 1280, height: 800 },
+  desktopLg: { width: 1920, height: 1080 },
+  ultrawide: { width: 2560, height: 1440 },
 };
-const ROLES = ['owner', 'location_manager', 'reception', 'housekeeping', 'maintenance', 'accountant'];
-const GLOBAL_TABS = ['today', 'locations', 'calendar', 'bookings', 'tasks', 'maintenance', 'assets', 'inventory', 'people', 'activity'];
-const LOCATION_TABS = ['loc_overview', 'loc_spaces', 'loc_bookings', 'loc_tasks', 'loc_maintenance', 'loc_assets', 'loc_inventory', 'loc_people', 'loc_activity'];
-const GATES = ['signed_out', 'password_change_required', 'no_access', 'error'];
+const ROLES = ['owner', 'admin', 'location_manager', 'reception', 'housekeeping', 'maintenance', 'security', 'accountant', 'collaborator'];
+const ULTRAWIDE_ROLES = new Set(['owner', 'accountant']);
+const GLOBAL_TABS = ['today', 'locations', 'spaces', 'calendar', 'bookings', 'tasks', 'maintenance', 'assets', 'inventory', 'finance', 'people', 'activity'];
+const LOCATION_TABS = ['loc_overview', 'loc_spaces', 'loc_calendar', 'loc_bookings', 'loc_tasks', 'loc_maintenance', 'loc_assets', 'loc_inventory', 'loc_finance', 'loc_people', 'loc_activity'];
+const GATES = ['signed_out', 'password_change_required', 'no_access', 'needs_organization', 'loading', 'error'];
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
+function stopServer(server) {
+  if (!server?.pid) return;
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    server.kill();
+  }
+}
+
 async function startServer() {
-  const server = spawn(resolve('node_modules/.bin/vite'), ['--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+  const server = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
     env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' }, stdio: 'pipe',
   });
   for (let i = 0; i < 60; i++) {
     try { if ((await fetch(BASE)).ok) return server; } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 500));
   }
-  server.kill();
+  stopServer(server);
   throw new Error('audit harness did not start');
 }
 
@@ -72,7 +84,7 @@ async function inspect(page, viewportName) {
   });
   const heading = await page.evaluate(() => document.querySelector('main h1, h1')?.textContent?.trim() ?? '');
   const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-  return { axe, targets: viewportName === 'desktop' ? { ...targets, under44: null } : targets, heading, overflowX };
+  return { axe, targets: (viewportName === 'phone' || viewportName === 'tablet') ? targets : { ...targets, under44: null }, heading, overflowX };
 }
 
 async function main() {
@@ -101,6 +113,7 @@ async function main() {
       };
       for (const gate of GATES) await visit(`gate-${gate}`, { gate });
       for (const role of ROLES) {
+        if ((viewportName === 'desktopLg' || viewportName === 'ultrawide') && !ULTRAWIDE_ROLES.has(role)) continue;
         const seen = new Set();
         for (const tab of GLOBAL_TABS) {
           await visit(`${role}-${tab}`, { role, tab });
@@ -113,7 +126,7 @@ async function main() {
     }
   } finally {
     await browser.close();
-    server.kill();
+    stopServer(server);
   }
   writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
   writeFileSync(join(out, 'summary.md'), summarize(results));
@@ -135,7 +148,7 @@ export function gateProblems(results) {
     for (const v of r.axe) problems.push(`${where}: axe ${v.id} (${v.nodes}) ${v.samples[0]?.target ?? ''}`);
     for (const e of r.errors) problems.push(`${where}: runtime error ${e}`);
     if (r.overflowX) problems.push(`${where}: horizontal overflow`);
-    if (r.viewport !== 'desktop' && r.targets?.under24) problems.push(`${where}: ${r.targets.under24} touch target(s) under 24px`);
+    if ((r.viewport === 'phone' || r.viewport === 'tablet') && r.targets?.under24) problems.push(`${where}: ${r.targets.under24} touch target(s) under 24px`);
   }
   return problems;
 }
@@ -157,7 +170,7 @@ function summarize(results) {
   lines.push('', '### Examples');
   for (const v of rules.values()) lines.push(`- \`${v.id}\`: ${v.examples.join('; ')}`);
   lines.push('', '## Touch targets (phone/tablet)', '', '| Screen | <24px (AA fail) | <44px | Interactive | Samples |', '|---|---|---|---|---|');
-  for (const r of results.filter((x) => x.viewport !== 'desktop' && x.targets.under24)) {
+  for (const r of results.filter((x) => (x.viewport === 'phone' || x.viewport === 'tablet') && x.targets.under24)) {
     lines.push(`| ${r.viewport}/${r.key} | ${r.targets.under24} | ${r.targets.under44} | ${r.targets.total} | ${r.targets.small.map((s) => `${s.tag} ${s.size} "${s.label}"`).join('; ')} |`);
   }
   lines.push('', '## Horizontal overflow', '');

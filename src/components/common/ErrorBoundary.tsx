@@ -27,7 +27,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error(`[LOM] ${this.props.scope} crashed`, error, info.componentStack);
+    if (import.meta.env.DEV) {
+      console.error(`[LOM] ${this.props.scope} crashed`, error, info.componentStack);
+    }
     reportError(error, { boundary: this.props.scope });
   }
 
@@ -63,7 +65,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               <button
                 type="button"
                 onClick={this.retry}
-                className="min-h-11 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                className="min-h-11 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
               >
                 {vi.errors.retry}
               </button>

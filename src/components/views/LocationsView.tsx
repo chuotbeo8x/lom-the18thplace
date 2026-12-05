@@ -1,10 +1,13 @@
 import { useMutation } from '../../hooks/useMutation';
 import { canCreateLocation, canUpdateLocationAtLocation } from '../../services/permissionService';
 import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
+import { sanitizeImageUrl } from '../../services/imageUrl';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
+import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
+import { Notice, type NoticeMessage } from '../common/Notice';
 import { vi } from '../../locales/vi';
 import { Plus, Search, MapPin, Clock, ArrowRight, Edit2, Users, Layers, Building2 } from 'lucide-react';
 import { Location } from '../../types';
@@ -13,12 +16,13 @@ export const LocationsView: React.FC<{
   onOpenWorkspace: (locationId: string) => void;
 }> = ({ onOpenWorkspace }) => {
   const { organization, currentUser, locations, spaces, people, addLocation, updateLocation } = useApp();
-  const { runMutation, mutationPending, mutationError } = useMutation();
+  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<Location | null>(null);
+  const [notice, setNotice] = useState<NoticeMessage | null>(null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -47,6 +51,7 @@ export const LocationsView: React.FC<{
 
   const handleOpenCreateModal = () => {
     if (!canCreateLocation(currentUser)) return;
+    clearError();
     setEditingLocation(null);
     setFormData({
       name: '',
@@ -56,7 +61,7 @@ export const LocationsView: React.FC<{
       address: '',
       contactPhone: '',
       contactEmail: '',
-      coverImage: 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=800&auto=format&fit=crop&q=80',
+      coverImage: '',
       timezone: 'Asia/Ho_Chi_Minh',
       defaultCheckInTime: '14:00',
       defaultCheckOutTime: '12:00',
@@ -68,6 +73,7 @@ export const LocationsView: React.FC<{
 
   const handleOpenEditModal = (loc: Location) => {
     if (!canUpdateLocationAtLocation(currentUser, loc.id)) return;
+    clearError();
     setEditingLocation(loc);
     setFormData({
       name: loc.name,
@@ -87,41 +93,55 @@ export const LocationsView: React.FC<{
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name || !formData.code) return;
+    void (async () => {
+      let submitted = false;
+      const isEdit = Boolean(editingLocation);
+      const ok = await runMutation(async () => {
+        if (!formData.name || !formData.code) return;
+        const safeCoverImage = sanitizeImageUrl(formData.coverImage) || '';
 
-    if (editingLocation) {
-      if (!canUpdateLocationAtLocation(currentUser, editingLocation.id)) return;
-      assertEditSnapshotCurrent(editingLocation, locations.find((location) => location.id === editingLocation.id), vi.screens.locations.diaDiem);
-      await updateLocation({
-        ...editingLocation,
-        ...formData,
+        if (editingLocation) {
+          if (!canUpdateLocationAtLocation(currentUser, editingLocation.id)) return;
+          assertEditSnapshotCurrent(editingLocation, locations.find((location) => location.id === editingLocation.id), vi.screens.locations.diaDiem);
+          await updateLocation({
+            ...editingLocation,
+            ...formData,
+            coverImage: safeCoverImage,
+          });
+        } else {
+          if (!canCreateLocation(currentUser)) return;
+          await addLocation({
+            organizationId: organization.id,
+            ...formData,
+            coverImage: safeCoverImage,
+          });
+        }
+        submitted = true;
+        setIsModalOpen(false);
       });
-    } else {
-      if (!canCreateLocation(currentUser)) return;
-      await addLocation({
-        organizationId: organization.id,
-        ...formData,
-      });
-    }
-    setIsModalOpen(false);
-  });
+      if (ok && submitted) {
+        setNotice({ tone: 'success', text: isEdit ? vi.screens.locations.daCapNhatCoSo : vi.screens.locations.daTaoCoSo });
+      }
+    })();
+  };
 
-  const fieldClass = 'min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs';
+  const fieldClass = 'min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-xs';
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
+    <div className="space-y-6 pb-12">
+      {mutationError && !isModalOpen && <p role="alert" className="break-words text-sm text-rose-700">{mutationError}</p>}
+      <Notice notice={notice} onDismiss={() => setNotice(null)} />
 
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0 font-bold">
-            <Building2 className="w-6 h-6" />
+          <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+            <Building2 aria-hidden="true" className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.locations.title}</h1>
-            <p className="mt-0.5 break-words text-xs text-slate-500">{vi.screens.locations.quanLyCoSoVat}{locations.length}{vi.screens.locations.diaDiem2}</p>
+            <p className="mt-0.5 break-words text-xs tabular-nums text-slate-600">{vi.screens.locations.quanLyCoSoVat}{locations.length}{vi.screens.locations.diaDiem2}</p>
           </div>
         </div>
         {canCreateLocation(currentUser) && (
@@ -163,7 +183,7 @@ export const LocationsView: React.FC<{
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 lg:gap-6">
         {filteredLocations.map((loc) => {
           const locSpaces = spaces.filter((s) => s.locationId === loc.id);
           const managers = people.filter((p) => loc.managerIds.includes(p.id));
@@ -175,11 +195,18 @@ export const LocationsView: React.FC<{
               className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition-all hover:border-slate-300"
             >
               <div className="relative h-40 overflow-hidden bg-slate-100">
-                <img
-                  src={loc.coverImage || 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=800&auto=format&fit=crop&q=80'}
-                  alt={loc.name}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
+                {sanitizeImageUrl(loc.coverImage) ? (
+                  <img
+                    src={sanitizeImageUrl(loc.coverImage)}
+                    alt={loc.name}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-slate-700 text-slate-200">
+                    <Building2 className="h-12 w-12 opacity-60" aria-hidden="true" />
+                  </div>
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/70 via-slate-900/20 to-transparent" />
                 <div className="absolute right-3 top-3 flex max-w-[calc(100%-1.5rem)] items-center gap-2">
                   <Badge status={loc.status} size="sm" />
@@ -195,16 +222,16 @@ export const LocationsView: React.FC<{
               </div>
 
               <div className="min-w-0 flex-1 space-y-3 p-4">
-                <p className="break-words text-xs text-slate-500 line-clamp-2">{loc.description}</p>
+                <p className="break-words text-xs text-slate-600 line-clamp-2">{loc.description}</p>
 
                 <div className="space-y-2 text-xs text-slate-600">
-                  <div className="flex min-w-0 items-start gap-1.5 text-slate-500">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <div className="flex min-w-0 items-start gap-1.5 text-slate-600">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" aria-hidden="true" />
                     <span className="min-w-0 break-words">{loc.address}</span>
                   </div>
-                  <div className="flex min-w-0 items-start gap-1.5 text-slate-500">
-                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-                    <span className="min-w-0 break-words">
+                  <div className="flex min-w-0 items-start gap-1.5 text-slate-600">
+                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" aria-hidden="true" />
+                    <span className="min-w-0 break-words tabular-nums">
                       {vi.locations.checkInTime} {loc.defaultCheckInTime} • {vi.locations.checkOutTime} {loc.defaultCheckOutTime} ({loc.timezone})
                     </span>
                   </div>
@@ -212,15 +239,15 @@ export const LocationsView: React.FC<{
 
                 <div className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-2 text-xs text-slate-600 min-[430px]:grid-cols-2 min-[430px]:items-start">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <Layers className="h-4 w-4 shrink-0 text-indigo-600" />
-                    <span className="font-semibold text-slate-900">{locSpaces.length}</span>
-                    <span className="text-slate-500">{vi.locations.spacesCount}</span>
+                    <Layers className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+                    <span className="font-semibold tabular-nums text-slate-900">{locSpaces.length}</span>
+                    <span className="text-slate-600">{vi.locations.spacesCount}</span>
                   </div>
 
                   <div className="flex min-w-0 items-start gap-1 min-[430px]:justify-end">
-                    <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-                    <span className="min-w-0 break-words text-xs text-slate-500 min-[430px]:text-right">
-                      {managers.length > 0 ? managers.map((m) => m.name.split(' ')[0]).join(', ') : vi.locations.noManager}
+                    <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" aria-hidden="true" />
+                    <span className="min-w-0 break-words text-xs text-slate-600 min-[430px]:text-right">
+                      {managers.length > 0 ? managers.map((m) => m.name).join(', ') : vi.locations.noManager}
                     </span>
                   </div>
                 </div>
@@ -249,20 +276,30 @@ export const LocationsView: React.FC<{
       </div>
 
       {filteredLocations.length === 0 && (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          {vi.empty.noLocations}
-        </div>
+        <EmptyState
+          title={vi.empty.noLocations}
+          isFiltered={locations.length > 0 && Boolean(searchQuery.trim() || filterStatus !== 'all')}
+          onClearFilters={() => {
+            setSearchQuery('');
+            setFilterStatus('all');
+          }}
+          actionLabel={canCreateLocation(currentUser) ? vi.locations.addLocation : undefined}
+          onAction={canCreateLocation(currentUser) ? handleOpenCreateModal : undefined}
+        />
       )}
 
       <Modal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          clearError();
+          setIsModalOpen(false);
+        }}
         title={editingLocation ? vi.locations.modal.editTitle : vi.locations.addLocation}
         subtitle={vi.locations.modal.editSubtitle}
         maxWidth="2xl"
+        error={mutationError}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="locations-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.name}</label>
@@ -382,17 +419,21 @@ export const LocationsView: React.FC<{
           <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm sm:static sm:mx-0 sm:flex-row sm:justify-end sm:bg-white sm:p-0 sm:pt-4 sm:backdrop-blur-none">
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:w-auto"
+              disabled={mutationPending}
+              onClick={() => {
+                clearError();
+                setIsModalOpen(false);
+              }}
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:w-auto"
             >
               {vi.common.cancel}
             </button>
             <button
               disabled={mutationPending}
               type="submit"
-              className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 sm:w-auto"
+              className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50 sm:w-auto"
             >
-              {editingLocation ? vi.common.save : vi.locations.addLocation}
+              {mutationPending ? vi.common.saving : editingLocation ? vi.common.save : vi.locations.addLocation}
             </button>
           </div>
         </form>

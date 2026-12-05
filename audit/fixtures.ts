@@ -2,7 +2,7 @@
 // Dates are relative to "now" so Today/Calendar views always have arrivals, departures
 // and overdue work; the audit script freezes the clock for reproducible screenshots.
 import type {
-  ActivityLog, Asset, Booking, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
+  ActivityLog, Asset, Booking, BookingPayment, InventoryCategory, InventoryItem, Location, LocationInventorySetting,
   MaintenanceIssue, Organization, Person, PersonRole, Space, StockBalance, StockLocation, StockMovement, Task,
 } from '../src/types';
 
@@ -56,12 +56,14 @@ export const people: Person[] = [
   person('p-maintenance', 'Bùi Đức Thắng', ['maintenance'], ['l1', 'l2']),
   person('p-security', 'Ngô Văn Bình', ['security'], ['l1']),
   person('p-accountant', 'Đặng Thị Hồng Nhung', ['accountant'], ['l1', 'l2']),
+  person('p-collaborator', 'Võ Minh Quân', ['collaborator'], ['l1']),
   person('p-multi', 'Nguyễn Thị Phương Thảo Hoàng Gia Bảo Ngọc', ['reception', 'accountant'], ['l1']),
 ];
 
 export const AUDIT_ROLES = {
   owner: 'p-owner', admin: 'p-admin', location_manager: 'p-manager', reception: 'p-reception',
   housekeeping: 'p-housekeeping', maintenance: 'p-maintenance', security: 'p-security', accountant: 'p-accountant',
+  collaborator: 'p-collaborator',
 } as const;
 export type AuditRole = keyof typeof AUDIT_ROLES;
 
@@ -118,6 +120,28 @@ for (let d = -25; d <= -5; d += 2) addBooking('l1', d, 2, d % 7 === 0 ? 'no_show
 addBooking('l2', 0, 2, 'confirmed', 4);
 for (let d = 2; d <= 14; d += 3) addBooking('l2', d, 2, 'confirmed', d % 10);
 export { bookings };
+
+export const bookingPayments: BookingPayment[] = bookings
+  .filter((b) => b.paymentStatus !== 'unpaid')
+  .map((b, i): BookingPayment => {
+    const amount = b.paymentStatus === 'paid' ? b.pricing.totalAmount : (b.depositAmount ?? Math.round(b.pricing.totalAmount * 0.3));
+    return {
+      id: `bp-${i + 1}`,
+      organizationId: ORG,
+      bookingId: b.id,
+      locationId: b.locationId,
+      type: b.paymentStatus === 'paid' ? 'payment' : 'deposit',
+      amount,
+      currency: b.pricing.currency,
+      method: (['bank_transfer', 'cash', 'card', 'ota'] as const)[i % 4],
+      referenceNo: `REF-${1000 + i}`,
+      note: 'Đối soát tự động audit fixture',
+      receivedAt: b.updatedAt,
+      recordedByPersonId: 'p-reception',
+      recordedByName: 'Phạm Ngọc Lan',
+      createdAt: b.updatedAt,
+    };
+  });
 
 const checklist = (prefix: string, items: string[], done = 0) =>
   items.map((text, i) => ({ id: `${prefix}-c${i}`, text, completed: i < done }));

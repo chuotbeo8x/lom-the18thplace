@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { vi, getLocalizedStatus } from '../../locales/vi';
 import { AppViewId, canAccessAppView } from '../../services/permissionService';
+import { sanitizeImageUrl } from '../../services/imageUrl';
 import {
   LayoutDashboard,
   Building2,
@@ -20,6 +21,7 @@ import {
   X,
   Compass,
   BookOpen,
+  Wallet,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -35,24 +37,31 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     currentLocationId,
     setCurrentLocationId,
     currentUser,
+    syncError,
+    retrySync,
+    clearSyncError,
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
+  const [syncRetrying, setSyncRetrying] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
+  const locationDropdownRef = useRef<HTMLDivElement>(null);
 
   const mainTabs: Array<{ id: AppViewId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'today', label: vi.nav.today, icon: LayoutDashboard },
     { id: 'locations', label: vi.nav.locations, icon: Building2 },
+    { id: 'spaces', label: vi.nav.spaces, icon: Layers },
     { id: 'calendar', label: vi.nav.calendar, icon: Calendar },
     { id: 'bookings', label: vi.nav.bookings, icon: BookOpen },
     { id: 'tasks', label: vi.nav.tasks, icon: CheckSquare },
     { id: 'maintenance', label: vi.nav.maintenance, icon: Wrench },
     { id: 'assets', label: vi.nav.assets, icon: Box },
     { id: 'inventory', label: vi.nav.inventory, icon: Package },
+    { id: 'finance', label: vi.nav.finance, icon: Wallet },
     { id: 'people', label: vi.nav.people, icon: Users },
     { id: 'activity', label: vi.nav.activity, icon: History },
   ];
@@ -66,6 +75,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     { id: 'loc_maintenance', label: vi.nav.maintenance, icon: Wrench },
     { id: 'loc_assets', label: vi.nav.assets, icon: Box },
     { id: 'loc_inventory', label: vi.nav.inventory, icon: Package },
+    { id: 'loc_finance', label: vi.nav.finance, icon: Wallet },
     { id: 'loc_people', label: vi.nav.people, icon: Users },
     { id: 'loc_activity', label: vi.nav.activity, icon: History },
   ];
@@ -127,11 +137,11 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         first.focus();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
+    if (typeof window?.addEventListener === 'function') window.addEventListener('keydown', handleKeyDown);
 
     // The drawer only exists below the md breakpoint. If the viewport widens while it
     // is open (tablet rotation, window resize), close it so the desktop UI is usable.
-    const desktop = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 768px)') : null;
+    const desktop = typeof window?.matchMedia === 'function' ? window.matchMedia('(min-width: 768px)') : null;
     const closeOnDesktop = (event: { matches: boolean }) => {
       if (event.matches) setMobileMenuOpen(false);
     };
@@ -140,12 +150,31 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
+      if (typeof window?.removeEventListener === 'function') window.removeEventListener('keydown', handleKeyDown);
       desktop?.removeEventListener('change', closeOnDesktop);
       // Return focus to the control that opened the drawer.
       menuButton?.focus();
     };
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!locationDropdownOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setLocationDropdownOpen(false);
+    };
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (locationDropdownRef.current && target && !locationDropdownRef.current.contains(target)) {
+        setLocationDropdownOpen(false);
+      }
+    };
+    if (typeof window?.addEventListener === 'function') window.addEventListener('keydown', handleKey);
+    if (typeof document?.addEventListener === 'function') document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      if (typeof window?.removeEventListener === 'function') window.removeEventListener('keydown', handleKey);
+      if (typeof document?.removeEventListener === 'function') document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [locationDropdownOpen]);
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col font-sans overflow-x-clip">
@@ -154,7 +183,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-indigo-700 focus:shadow-lg focus:ring-2 focus:ring-indigo-500"
       >{vi.screens.appShell.boQuaToiNoiDung}</a>
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
-        <div className="w-full flex min-h-16 items-center gap-2 px-3 py-2 sm:px-6 sm:py-0 lg:px-8">
+        <div className="w-full max-w-[1920px] mx-auto flex min-h-16 items-center gap-2 px-3 py-2 sm:px-6 sm:py-0 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
             <button
               type="button"
@@ -163,7 +192,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 selectTab('today');
               }}
               aria-label={vi.screens.appShell.veTongQuanHomNay}
-              className="flex shrink-0 items-center gap-2.5 rounded-lg text-left group"
+              className="flex min-h-11 min-w-11 shrink-0 items-center gap-2.5 rounded-lg px-1 text-left group lg:min-h-10 lg:px-0"
             >
               <img
                 src="/logo.svg"
@@ -172,7 +201,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 className="h-9 w-9 shrink-0 object-contain"
               />
               <div className="hidden min-[390px]:block">
-                <span className="hidden sm:block font-bold text-slate-900 text-base tracking-tight block leading-tight">
+                <span className="hidden sm:block font-bold text-slate-900 text-base tracking-tight leading-tight">
                   The 18th Place
                 </span>
                 <span className="hidden sm:block text-xs text-slate-500 font-medium tracking-wide uppercase">
@@ -183,63 +212,71 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
             <div className="h-6 w-px bg-slate-200 hidden sm:block" />
 
-            <div className="relative min-w-0 flex-1 sm:flex-none">
+            <div ref={locationDropdownRef} className="relative min-w-0 flex-1 sm:flex-none">
               <button
                 type="button"
+                aria-haspopup="menu"
+                aria-controls="location-switcher-menu"
                 aria-expanded={locationDropdownOpen}
                 onClick={() => setLocationDropdownOpen(!locationDropdownOpen)}
-                className="flex min-h-10 w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-100 sm:min-h-0 sm:w-auto sm:gap-2 sm:px-3"
+                className="flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-100 lg:min-h-10 sm:w-auto sm:gap-2 sm:px-3"
               >
-                <Compass className="w-4 h-4 shrink-0 text-blue-600" />
-                <span className="min-w-0 flex-1 truncate sm:max-w-[180px]">
+                <Compass className="w-4 h-4 shrink-0 text-indigo-600" />
+                <span className="min-w-0 flex-1 truncate sm:max-w-[200px]">
                   {authorizedActiveLocation ? authorizedActiveLocation.name : vi.app.allLocations}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-600" />
               </button>
 
               {locationDropdownOpen && (
                 <div
-                  className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 animate-in fade-in zoom-in-95 duration-100 sm:left-0 sm:right-auto"
+                  id="location-switcher-menu"
+                  role="menu"
+                  className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 transition-opacity duration-100 sm:left-0 sm:right-auto"
                   onClick={() => setLocationDropdownOpen(false)}
                 >
-                  <div className="px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <div className="px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-600 uppercase tracking-wider">
                     {vi.common.filter} {vi.common.location}
                   </div>
                   <button
                     type="button"
+                    role="menuitem"
+                    aria-current={authorizedCurrentLocationId === null ? 'true' : undefined}
                     onClick={() => {
                       setCurrentLocationId(null);
                       selectTab('today');
                     }}
-                    className={`min-h-10 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 ${
-                      authorizedCurrentLocationId === null ? 'font-semibold text-blue-600 bg-blue-50/50' : 'text-slate-700'
+                    className={`min-h-11 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 lg:min-h-10 ${
+                      authorizedCurrentLocationId === null ? 'font-semibold text-indigo-700 bg-indigo-50/60' : 'text-slate-700'
                     }`}
                   >
                     <span className="min-w-0 break-words">{vi.app.allLocations}</span>
-                    <span className="shrink-0 text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">
+                    <span className="shrink-0 text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 tabular-nums">
                       {locations.length} {vi.common.location.toLowerCase()}
                     </span>
                   </button>
                   <div className="border-t border-slate-100 my-1" />
-                  <div className="px-3 py-1 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <div className="px-3 py-1 text-xs font-semibold text-slate-600 uppercase tracking-wider">
                     {vi.nav.locations}
                   </div>
                   {locations.map((location) => (
                     <button
                       type="button"
+                      role="menuitem"
+                      aria-current={authorizedCurrentLocationId === location.id ? 'true' : undefined}
                       key={location.id}
                       onClick={() => {
                         setCurrentLocationId(location.id);
                         selectTab('loc_overview');
                       }}
-                      className={`min-h-10 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 ${
+                      className={`min-h-11 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 lg:min-h-10 ${
                         authorizedCurrentLocationId === location.id
-                          ? 'font-semibold text-blue-600 bg-blue-50/50'
+                          ? 'font-semibold text-indigo-700 bg-indigo-50/60'
                           : 'text-slate-700'
                       }`}
                     >
                       <span className="min-w-0 truncate">{location.name}</span>
-                      <span className="shrink-0 text-xs text-slate-500">{location.code}</span>
+                      <span className="shrink-0 text-xs text-slate-600">{location.code}</span>
                     </button>
                   ))}
                 </div>
@@ -249,10 +286,11 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
           <div className="hidden md:flex shrink-0 items-center gap-2.5">
             <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800">
-              {currentUser.avatar ? (
+              {sanitizeImageUrl(currentUser.avatar) ? (
                 <img
-                  src={currentUser.avatar}
+                  src={sanitizeImageUrl(currentUser.avatar)}
                   alt={currentUser.name}
+                  referrerPolicy="no-referrer"
                   className="w-5 h-5 rounded-full object-cover"
                 />
               ) : (
@@ -271,8 +309,8 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
               type="button"
               disabled={mutationPending}
               onClick={() => void runMutation(signOutSupabase)}
-              className="px-2 py-2 text-xs text-slate-600 rounded-lg hover:bg-slate-100 disabled:opacity-50"
-            >{vi.shell.logout}</button>
+              className="min-h-11 px-3 py-2 text-xs font-medium text-slate-700 rounded-lg hover:bg-slate-100 disabled:opacity-50 lg:min-h-10"
+            >{mutationPending ? vi.common.signingOut : vi.shell.logout}</button>
           </div>
 
           <button
@@ -290,14 +328,14 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         </div>
 
         {mutationError && (
-          <div role="alert" className="w-full px-3 pb-2 text-xs text-red-600 sm:px-6 lg:px-8">
+          <div role="alert" className="w-full max-w-[1920px] mx-auto px-3 pb-2 text-xs text-rose-700 sm:px-6 lg:px-8">
             {mutationError}
           </div>
         )}
 
-        <div className="hidden w-full border-t border-slate-100 px-3 sm:px-6 lg:px-8 md:block">
-          <nav className="flex w-full flex-col 2xl:flex-row gap-1.5 py-1.5" aria-label={vi.shell.mainNav}>
-            <div className="flex w-full gap-1.5 flex-1" style={{ flex: navRow1.length }}>
+        <div className="hidden w-full border-t border-slate-100 md:block">
+          <nav className="flex w-full max-w-[1920px] mx-auto flex-col gap-1.5 px-3 py-1.5 sm:px-6 lg:px-8" aria-label={vi.shell.mainNav}>
+            <div className="grid w-full grid-cols-3 gap-1.5 lg:flex lg:flex-1" style={{ flex: navRow1.length }}>
               {navRow1.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = currentTab === tab.id;
@@ -305,21 +343,23 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                   <button
                     type="button"
                     key={tab.id}
+                    title={tab.label}
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => selectTab(tab.id)}
-                    className={`flex min-h-10 flex-1 min-w-0 items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                    className={`flex min-h-11 lg:min-h-10 flex-1 min-w-0 items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
                       isActive
-                        ? 'bg-blue-50 text-blue-700 shadow-2xs border border-blue-100/80'
+                        ? 'bg-indigo-50 text-indigo-700 shadow-2xs border border-indigo-200/80'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-500'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-indigo-600' : 'text-slate-500'}`} />
                     <span className="truncate">{tab.label}</span>
                   </button>
                 );
               })}
             </div>
             {navRow2.length > 0 && (
-              <div className="flex w-full gap-1.5 flex-1" style={{ flex: navRow2.length }}>
+              <div className="grid w-full grid-cols-3 gap-1.5 lg:flex lg:flex-1" style={{ flex: navRow2.length }}>
                 {navRow2.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = currentTab === tab.id;
@@ -327,14 +367,16 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                     <button
                       type="button"
                       key={tab.id}
+                      title={tab.label}
+                      aria-current={isActive ? 'page' : undefined}
                       onClick={() => selectTab(tab.id)}
-                      className={`flex min-h-10 flex-1 min-w-0 items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                      className={`flex min-h-11 lg:min-h-10 flex-1 min-w-0 items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
                         isActive
-                          ? 'bg-blue-50 text-blue-700 shadow-2xs border border-blue-100/80'
+                          ? 'bg-indigo-50 text-indigo-700 shadow-2xs border border-indigo-200/80'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-500'}`} />
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-indigo-600' : 'text-slate-500'}`} />
                       <span className="truncate">{tab.label}</span>
                     </button>
                   );
@@ -359,7 +401,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             role="dialog"
             aria-modal="true"
             aria-label={vi.shell.mainMenu}
-            className="absolute inset-y-0 right-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-200"
+            className="absolute inset-y-0 right-0 flex w-[86vw] max-w-sm flex-col bg-white shadow-2xl transition-transform duration-200"
           >
             <div className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 pt-[max(env(safe-area-inset-top),0px)]">
               <div className="flex min-w-0 items-center gap-3">
@@ -371,7 +413,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold text-slate-900">The 18th Place</div>
-                  <div className="truncate text-xs text-slate-500">
+                  <div className="truncate text-xs text-slate-600">
                     {authorizedActiveLocation ? authorizedActiveLocation.name : vi.app.allLocations}
                   </div>
                 </div>
@@ -396,14 +438,15 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                     <button
                       type="button"
                       key={tab.id}
+                      aria-current={isActive ? 'page' : undefined}
                       onClick={() => selectTab(tab.id)}
                       className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                         isActive
-                          ? 'bg-blue-50 text-blue-700'
+                          ? 'bg-indigo-50 text-indigo-700'
                           : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                       }`}
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-500'}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-indigo-600' : 'text-slate-500'}`} />
                       <span className="min-w-0 break-words">{tab.label}</span>
                     </button>
                   );
@@ -413,8 +456,8 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
             <div className="border-t border-slate-200 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
               <div className="flex items-center gap-3">
-                {currentUser.avatar ? (
-                  <img src={currentUser.avatar} alt={currentUser.name} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                {sanitizeImageUrl(currentUser.avatar) ? (
+                  <img src={sanitizeImageUrl(currentUser.avatar)} alt={currentUser.name} referrerPolicy="no-referrer" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                 ) : (
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600">
                     {currentUser.name[0]}
@@ -422,7 +465,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-slate-900">{currentUser.name}</div>
-                  <div className="truncate text-xs text-slate-500">
+                  <div className="truncate text-xs text-slate-600">
                     {currentUser.roles.map((role) => getLocalizedStatus(role)).join(', ')}
                   </div>
                 </div>
@@ -434,19 +477,51 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                   await signOutSupabase();
                   setMobileMenuOpen(false);
                 })}
-                className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
-                {vi.shell.logout}
+                {mutationPending ? vi.common.signingOut : vi.shell.logout}
               </button>
             </div>
           </aside>
         </div>
       )}
 
-      <main id="main-content" tabIndex={-1} className="focus:outline-hidden flex-1 min-w-0 w-full px-3 py-4 sm:px-6 sm:py-6 lg:px-8">{children}</main>
+      {syncError && (
+        <div role="alert" className="border-b border-amber-200 bg-amber-50">
+          <div className="mx-auto flex w-full max-w-[1920px] flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-amber-900 sm:px-6 lg:px-8">
+            <span className="min-w-0 flex-1 break-words">{syncError}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              {retrySync && (
+                <button
+                  type="button"
+                  disabled={syncRetrying}
+                  onClick={() => {
+                    setSyncRetrying(true);
+                    void retrySync().finally(() => setSyncRetrying(false));
+                  }}
+                  className="min-h-11 lg:min-h-8 rounded-lg border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                >
+                  {syncRetrying ? vi.common.retrying : vi.messages.retryNow}
+                </button>
+              )}
+              {clearSyncError && (
+                <button
+                  type="button"
+                  onClick={clearSyncError}
+                  className="min-h-11 lg:min-h-8 rounded-lg px-2 py-1 font-medium text-amber-900 hover:bg-amber-100"
+                >
+                  {vi.common.close}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <main id="main-content" tabIndex={-1} className="focus:outline-hidden flex-1 min-w-0 w-full max-w-[1920px] mx-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8">{children}</main>
 
       <footer className="bg-white border-t border-slate-200 py-4 mt-12 text-xs text-slate-500">
-        <div className="w-full px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <div className="min-w-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
             {vi.shell.copyright}
           </div>

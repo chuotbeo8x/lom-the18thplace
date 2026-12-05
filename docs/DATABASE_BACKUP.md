@@ -56,8 +56,8 @@ there, so restore data only):
    PGOPTIONS='-c session_replication_role=replica' pg_restore --data-only --no-owner \
      --table=users --table=identities -n auth -d "$NEW_DB_URL" lom.dump
    ```
-3. Deploy the Edge Functions, set their secrets, point Vercel at the new project
-   (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) and sign in as the owner.
+3. Deploy the Edge Functions, set their secrets (`STAFF_ACCOUNTS_ALLOWED_ORIGINS` for Vercel origin), point Vercel at the new project
+   (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`), verify `vercel.json` HTTP security headers, and sign in as the owner.
 
 Do a **restore drill** into a scratch database after setup and then periodically; a
 backup that has never been restored is not yet a backup. The scripted path was verified

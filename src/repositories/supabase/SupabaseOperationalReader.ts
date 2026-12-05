@@ -1,8 +1,8 @@
 import { requireSupabase } from '../../lib/supabase';
-import type { ActivityLog, Asset, InventoryCategory, InventoryItem, LocationInventorySetting, MaintenanceIssue, StockBalance, StockLocation, StockMovement, Task } from '../../types';
+import type { ActivityLog, Asset, BookingPayment, InventoryCategory, InventoryItem, LocationInventorySetting, MaintenanceIssue, StockBalance, StockLocation, StockMovement, Task } from '../../types';
 import { fetchAllRows } from './fetchAllRows';
 import { isMissingRpc } from './missingRpc';
-import { mapActivityRow, mapAssetRow, mapInventoryCategoryRow, mapInventoryItemRow, mapLocationInventorySettingRow, mapMaintenanceRow, mapStockBalanceRow, mapStockLocationRow, mapStockMovementRow, mapTaskRow } from './operationalMappers';
+import { mapActivityRow, mapAssetRow, mapBookingPaymentRow, mapInventoryCategoryRow, mapInventoryItemRow, mapLocationInventorySettingRow, mapMaintenanceRow, mapStockBalanceRow, mapStockLocationRow, mapStockMovementRow, mapTaskRow } from './operationalMappers';
 
 const locationSelect = '*, locations!inner(organization_id)';
 
@@ -45,6 +45,15 @@ export const SupabaseOperationalReader = {
     return closedSince ? scoped.or(`status.in.${OPEN_TASK_STATUSES},updated_at.gte.${closedSince}`) : scoped;
   }, [{ column: 'due_at' }, { column: 'id' }], byId, mapTaskRow),
   assets: (orgId: string): Promise<Asset[]> => projectedRows('read_assets_for_app', orgId, mapAssetRow),
+  bookingPayments: async (orgId: string): Promise<BookingPayment[]> => {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('read_booking_payments_for_app', { p_organization_id: orgId });
+    if (error) {
+      if (isMissingRpc(error)) return [];
+      throw error;
+    }
+    return (Array.isArray(data) ? data : []).map(mapBookingPaymentRow);
+  },
   maintenance: (orgId: string): Promise<MaintenanceIssue[]> => projectedRows('read_maintenance_for_app', orgId, mapMaintenanceRow),
   inventoryCategories: (orgId: string): Promise<InventoryCategory[]> => rows('inventory_categories', '*', (q) => q.eq('organization_id', orgId), [{ column: 'name' }, { column: 'id' }], byId, mapInventoryCategoryRow),
   inventoryItems: (orgId: string): Promise<InventoryItem[]> => rows('inventory_items', '*', (q) => q.eq('organization_id', orgId), [{ column: 'name' }, { column: 'id' }], byId, mapInventoryItemRow),

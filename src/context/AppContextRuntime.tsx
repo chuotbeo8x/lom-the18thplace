@@ -3,6 +3,8 @@ import type {
   ActivityLog,
   Asset,
   Booking,
+  BookingPayment,
+  BookingPaymentType,
   BookingStatus,
   InventoryCategory,
   InventoryItem,
@@ -11,6 +13,7 @@ import type {
   LocationInventorySetting,
   MaintenanceIssue,
   Organization,
+  PaymentMethod,
   PaymentStatus,
   Person,
   Space,
@@ -29,6 +32,7 @@ export interface AppContextType {
   locations: Location[];
   spaces: Space[];
   bookings: Booking[];
+  bookingPayments?: BookingPayment[];
   tasks: Task[];
   people: Person[];
   assets: Asset[];
@@ -52,18 +56,30 @@ export interface AppContextType {
   createBooking: (bookingData: Omit<Booking, 'id' | 'createdAt' | 'updatedAt'>) => Promise<{ success: boolean; error?: string; booking?: Booking }>;
   updateBooking: (booking: Booking) => Promise<{ success: boolean; error?: string }>;
   updateBookingStatus: (bookingId: string, newStatus: BookingStatus, paymentStatus?: PaymentStatus) => Promise<{ success: boolean; warnings?: string[]; error?: string }>;
+  recordBookingPayment?: (params: {
+    bookingId: string;
+    type: BookingPaymentType;
+    amount: number;
+    method: PaymentMethod;
+    referenceNo?: string;
+    note?: string;
+    receivedAt?: string;
+  }) => Promise<string>;
   addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateTask: (task: Task) => Promise<void>;
   toggleChecklistItem: (taskId: string, checklistItemId: string) => Promise<void>;
   completeTask: (taskId: string, note?: string) => Promise<void>;
   addIssue: (issue: Omit<MaintenanceIssue, 'id' | 'reportedAt'>) => Promise<void>;
-  updateIssueStatus: (issueId: string, status: IssueStatus, resolution?: string) => Promise<void>;
+  assignIssue?: (issueId: string, personId: string) => Promise<void>;
+  updateIssueStatus: (issueId: string, status: IssueStatus, resolution?: string, cost?: number) => Promise<void>;
+  updateMaintenanceCost?: (issueId: string, cost: number, note?: string) => Promise<void>;
   addAsset: (asset: Omit<Asset, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateAsset: (asset: Asset) => Promise<void>;
   addPerson: (person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updatePerson: (person: Person) => Promise<void>;
   provisionStaff: (person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'> & {id?: string}, password: string) => Promise<void>;
   resetStaffPassword: (person: Person, password: string) => Promise<void>;
+  deactivateStaff?: (person: Person) => Promise<void>;
   addInventoryCategory: (category: Omit<InventoryCategory, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   addInventoryItem: (item: Omit<InventoryItem, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateInventoryItem: (item: InventoryItem) => Promise<void>;
@@ -87,6 +103,10 @@ export interface AppContextType {
   loadMoreActivity?: () => Promise<void>;
   hasMoreStockMovements?: boolean;
   loadMoreStockMovements?: () => Promise<void>;
+  syncError?: string;
+  retrySync?: () => Promise<void>;
+  clearSyncError?: () => void;
+  realtimeStatus?: 'connected' | 'connecting' | 'disconnected';
 }
 
 export const AppRuntimeContext = createContext<AppContextType | undefined>(undefined);
@@ -104,10 +124,13 @@ export function scopeStockMovementsForLocation(
 export const useApp = () => {
   const context = useContext(AppRuntimeContext);
   if (!context) throw new Error('useApp must be used within SupabaseAppProvider');
-  if (!context.currentLocationId) return context;
+  if (!context.currentLocationId) {
+    return context.bookingPayments ? context : { ...context, bookingPayments: [] };
+  }
 
   return {
     ...context,
+    bookingPayments: context.bookingPayments ?? [],
     stockMovements: scopeStockMovementsForLocation(context.stockMovements, context.currentLocationId),
   };
 };

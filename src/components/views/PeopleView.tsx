@@ -1,32 +1,43 @@
 import { useMutation } from '../../hooks/useMutation';
 import { hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
 import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
+import { sanitizeImageUrl } from '../../services/imageUrl';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
+import { ConfirmDialog } from '../common/ConfirmDialog';
+import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
-import { vi, getLocalizedStatus } from '../../locales/vi';
+import { Notice, type NoticeMessage } from '../common/Notice';
+import { vi } from '../../locales/vi';
 import {
   Users,
   Plus,
   Search,
-  Building2,
-  Shield,
   Phone,
-  Mail,
   Edit2,
-  Check,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Person, PersonRole } from '../../types';
 
 export const PeopleView: React.FC = () => {
-  const { organization, currentUser, people, locations, currentLocationId, addPerson, updatePerson, provisionStaff, resetStaffPassword } = useApp();
-  const { runMutation, mutationPending, mutationError } = useMutation();
+  const { organization, currentUser, people, locations, currentLocationId, addPerson, updatePerson, provisionStaff, resetStaffPassword, deactivateStaff } = useApp();
+  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
 
-
+  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [loginEnabled, setLoginEnabled] = useState(false);
   const [temporaryPassword, setTemporaryPassword] = useState('');
-  const closeModal = () => { if (!mutationPending) { setIsModalOpen(false); setTemporaryPassword(''); } };
+  const [showPassword, setShowPassword] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<'deactivate' | 'reset_password' | null>(null);
+  const closeModal = () => {
+    if (!mutationPending) {
+      clearError();
+      setIsModalOpen(false);
+      setTemporaryPassword('');
+      setShowPassword(false);
+    }
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRole, setFilterRole] = useState<string>('all');
@@ -39,7 +50,7 @@ export const PeopleView: React.FC = () => {
     name: '',
     email: '',
     phone: '',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+    avatar: '',
     status: 'active' as Person['status'],
     roles: ['housekeeping'] as PersonRole[],
     assignedLocationIds: [] as string[],
@@ -71,7 +82,11 @@ export const PeopleView: React.FC = () => {
   };
 
   const scopePeople = currentLocationId
-    ? people.filter((p) => p.assignedLocationIds.includes(currentLocationId))
+    ? people.filter((p) =>
+        p.roles.includes('owner') ||
+        p.roles.includes('admin') ||
+        p.assignedLocationIds.includes(currentLocationId)
+      )
     : people;
 
   const filteredPeople = scopePeople.filter((p) => {
@@ -85,23 +100,29 @@ export const PeopleView: React.FC = () => {
   });
 
   const handleOpenCreateModal = () => {
-    setLoginEnabled(false); setTemporaryPassword('');
+    clearError();
+    setLoginEnabled(false);
+    setTemporaryPassword('');
+    setShowPassword(false);
     setEditingPerson(null);
     setFormData({
       name: '',
       email: '',
       phone: '',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+      avatar: '',
       status: 'active',
       roles: ['housekeeping'],
-      assignedLocationIds: currentLocationId ? [currentLocationId] : [locations[0]?.id || ''],
+      assignedLocationIds: currentLocationId ? [currentLocationId] : (locations[0]?.id ? [locations[0].id] : []),
       availabilityNote: vi.screens.people.sanSangTheoCaChuan,
     });
     setIsModalOpen(true);
   };
 
   const handleOpenEditModal = (p: Person) => {
-    setLoginEnabled(false); setTemporaryPassword('');
+    clearError();
+    setLoginEnabled(false);
+    setTemporaryPassword('');
+    setShowPassword(false);
     setEditingPerson(p);
     setFormData({
       name: p.name,
@@ -137,51 +158,172 @@ export const PeopleView: React.FC = () => {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => runMutation(async () => {
+  const executeSave = async () => {
+    let message = vi.screens.people.daCapNhatNhanSu;
+    let saved = false;
+    const ok = await runMutation(async () => {
+      if (!formData.name || (loginEnabled && !formData.email)) return;
+      if (loginEnabled && new TextEncoder().encode(temporaryPassword).length > 72) {
+        throw new Error(vi.screens.auth.matKhauToiDa72Byte);
+      }
+
+      const cleanLocationIds = formData.assignedLocationIds.filter(Boolean);
+      const safeAvatar = sanitizeImageUrl(formData.avatar) || '';
+
+      if (editingPerson) {
+        assertEditSnapshotCurrent(editingPerson, people.find((person) => person.id === editingPerson.id), vi.screens.people.hoSoNhanSu);
+      }
+
+      if (loginEnabled) {
+        const effectiveRoles = formData.roles.length > 0 ? formData.roles : (['housekeeping'] as PersonRole[]);
+        await provisionStaff(
+          {
+            organizationId: organization.id,
+            ...formData,
+            avatar: safeAvatar,
+            roles: effectiveRoles,
+            assignedLocationIds: cleanLocationIds,
+            ...(editingPerson ? { id: editingPerson.id } : {}),
+          },
+          temporaryPassword
+        );
+        message = vi.screens.people.daCapTaiKhoan;
+      } else if (editingPerson) {
+        const isDeactivating = formData.status === 'inactive' && editingPerson.status !== 'inactive';
+        if (isDeactivating && editingPerson.id === currentUser.id) {
+          throw new Error(vi.screens.people.tuNgungTaiKhoanKhongDuoc);
+        }
+        if (isDeactivating && editingPerson.roles.length > 0 && deactivateStaff) {
+          const profileChanged =
+            formData.name !== editingPerson.name ||
+            formData.email !== editingPerson.email ||
+            formData.phone !== editingPerson.phone ||
+            safeAvatar !== (editingPerson.avatar || '') ||
+            formData.availabilityNote !== (editingPerson.availabilityNote || '');
+          if (profileChanged) {
+            await updatePerson({
+              ...editingPerson,
+              ...formData,
+              status: editingPerson.status,
+              avatar: safeAvatar,
+              assignedLocationIds: cleanLocationIds,
+            });
+          }
+          await deactivateStaff(editingPerson);
+          message = vi.screens.people.daKhoaTaiKhoan;
+        } else {
+          await updatePerson({
+            ...editingPerson,
+            ...formData,
+            avatar: safeAvatar,
+            assignedLocationIds: cleanLocationIds,
+          });
+          message = vi.screens.people.daCapNhatNhanSu;
+        }
+      } else {
+        await addPerson({
+          organizationId: organization.id,
+          ...formData,
+          avatar: safeAvatar,
+          assignedLocationIds: cleanLocationIds,
+          roles: [], // Profile only: do not silently create an invitation.
+        });
+        message = vi.screens.people.daThemNhanSu;
+      }
+      saved = true;
+      setPendingConfirm(null);
+      setTemporaryPassword('');
+      setShowPassword(false);
+      setIsModalOpen(false);
+    });
+    if (ok && saved) {
+      setNotice({ tone: 'success', text: message });
+    } else if (!ok) {
+      setPendingConfirm(null);
+    }
+  };
+
+  const executeResetPassword = async () => {
+    if (!editingPerson) return;
+    let saved = false;
+    const ok = await runMutation(async () => {
+      assertEditSnapshotCurrent(
+        editingPerson,
+        people.find((person) => person.id === editingPerson.id),
+        vi.screens.people.hoSoNhanSu,
+      );
+      await resetStaffPassword(editingPerson, temporaryPassword);
+      saved = true;
+      setPendingConfirm(null);
+      setTemporaryPassword('');
+      setShowPassword(false);
+      setIsModalOpen(false);
+    });
+    if (ok && saved) {
+      setNotice({ tone: 'success', text: vi.screens.people.daDatLaiMatKhau });
+    } else if (!ok) {
+      setPendingConfirm(null);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || (loginEnabled && !formData.email)) return;
-
-    if (editingPerson) {
-      assertEditSnapshotCurrent(editingPerson, people.find((person) => person.id === editingPerson.id), vi.screens.people.hoSoNhanSu);
+    if (loginEnabled && new TextEncoder().encode(temporaryPassword).length > 72) {
+      void runMutation(async () => {
+        throw new Error(vi.screens.auth.matKhauToiDa72Byte);
+      });
+      return;
     }
 
-    if (loginEnabled) {
-      await provisionStaff({organizationId: organization.id, ...formData, ...(editingPerson ? {id: editingPerson.id} : {})}, temporaryPassword);
-    } else if (editingPerson) {
-      await updatePerson({
-        ...editingPerson,
-        ...formData,
-      });
-    } else {
-      await addPerson({
-        organizationId: organization.id,
-        ...formData,
-        roles: [], // Profile only: do not silently create an invitation.
-      });
+    const isDeactivating =
+      !loginEnabled &&
+      Boolean(editingPerson) &&
+      formData.status === 'inactive' &&
+      editingPerson?.status !== 'inactive' &&
+      (editingPerson?.roles.length ?? 0) > 0;
+
+    if (isDeactivating) {
+      if (editingPerson?.id === currentUser.id) {
+        void runMutation(async () => {
+          throw new Error(vi.screens.people.tuNgungTaiKhoanKhongDuoc);
+        });
+        return;
+      }
+      clearError();
+      setPendingConfirm('deactivate');
+      return;
     }
-    setTemporaryPassword('');
-    setIsModalOpen(false);
-  });
+
+    void executeSave();
+  };
+
+  const hasOpenModal = isModalOpen || Boolean(pendingConfirm);
+  const canManagePeople = hasCapability(currentUser, 'managePeople');
+  const isFiltered = Boolean(searchQuery.trim() || filterRole !== 'all');
+  const requiresLocation = !formData.roles.some((r) => r === 'owner' || r === 'admin');
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {mutationError && <p role="alert" className="text-sm text-red-600 break-words">{mutationError}</p>}
+    <div className="space-y-6 pb-12">
+      {mutationError && !hasOpenModal && <p role="alert" className="text-sm text-rose-700 break-words">{mutationError}</p>}
+      <Notice notice={notice} onDismiss={() => setNotice(null)} />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-2xs">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0 font-bold">
-            <Users className="w-6 h-6" />
+          <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+            <Users aria-hidden="true" className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{vi.people.title}</h1>
-            <p className="text-xs text-slate-500 mt-0.5 break-words">{vi.screens.people.quanLyDoiNguNhan}{filteredPeople.length}{vi.screens.people.nhanSu}</p>
+            <p className="text-xs tabular-nums text-slate-600 mt-0.5 break-words">{vi.screens.people.quanLyDoiNguNhan}{filteredPeople.length}{vi.screens.people.nhanSu}</p>
           </div>
         </div>
         <button
-          disabled={mutationPending || !(hasCapability(currentUser, 'managePeople'))} onClick={handleOpenCreateModal}
-          className="flex min-h-11 w-full items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0 sm:w-auto"
+          type="button"
+          disabled={mutationPending || !canManagePeople} onClick={handleOpenCreateModal}
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors shrink-0 disabled:opacity-50 sm:w-auto cursor-pointer"
         >
-          <Plus className="w-4 h-4" /> {vi.people.addPerson}
+          <Plus aria-hidden="true" className="w-4 h-4" /> {vi.people.addPerson}
         </button>
       </div>
 
@@ -189,13 +331,13 @@ export const PeopleView: React.FC = () => {
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
             <input aria-label={vi.people.searchPlaceholder}
               type="text"
               placeholder={vi.people.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="min-h-11 w-full pl-9 pr-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-slate-50/50"
+              className="min-h-11 w-full pl-9 pr-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 bg-slate-50/50"
             />
           </div>
 
@@ -204,7 +346,7 @@ export const PeopleView: React.FC = () => {
               aria-label={vi.screens.people.locTheoVaiTro}
               value={filterRole}
               onChange={(e) => setFilterRole(e.target.value)}
-              className="min-h-11 w-full px-3 py-2 text-base sm:w-auto sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden bg-white"
+              className="min-h-11 w-full px-3 py-2 text-base sm:w-auto sm:text-xs border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 bg-white"
             >
               <option value="all">{vi.filters.allRoles}</option>
               {allRoles.map((r) => (
@@ -218,7 +360,19 @@ export const PeopleView: React.FC = () => {
       </div>
 
       {/* People Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+      {filteredPeople.length === 0 ? (
+        <EmptyState
+          title={vi.empty.noPeople}
+          isFiltered={scopePeople.length > 0 && isFiltered}
+          onClearFilters={() => {
+            setSearchQuery('');
+            setFilterRole('all');
+          }}
+          actionLabel={canManagePeople ? vi.people.addPerson : undefined}
+          onAction={canManagePeople ? handleOpenCreateModal : undefined}
+        />
+      ) : (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-6">
         {filteredPeople.map((person) => {
           const assignedLocs = locations.filter((l) => person.assignedLocationIds.includes(l.id));
 
@@ -230,16 +384,16 @@ export const PeopleView: React.FC = () => {
               <div className="min-w-0 space-y-3">
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    {person.avatar ? (
-                      <img src={person.avatar} alt="" className="w-10 h-10 shrink-0 rounded-full object-cover border border-slate-200" />
+                    {sanitizeImageUrl(person.avatar) ? (
+                      <img src={sanitizeImageUrl(person.avatar)} alt="" referrerPolicy="no-referrer" className="w-10 h-10 shrink-0 rounded-full object-cover border border-slate-200" />
                     ) : (
                       <div className="w-10 h-10 shrink-0 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center">
                         {person.name[0]}
                       </div>
                     )}
                     <div className="min-w-0">
-                      <h3 className="font-bold text-slate-900 text-sm leading-tight break-words">{person.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5 break-all">{person.email}</p>
+                      <h2 className="font-bold text-slate-900 text-sm leading-tight break-words">{person.name}</h2>
+                      <p className="text-xs text-slate-600 mt-0.5 break-all">{person.email}</p>
                     </div>
                   </div>
                   <div className="shrink-0"><Badge status={person.status} size="sm" /></div>
@@ -259,11 +413,11 @@ export const PeopleView: React.FC = () => {
 
                 {/* Contact & Availability */}
                 <div className="min-w-0 text-xs text-slate-600 space-y-1 pt-1">
-                  <div className="flex min-w-0 items-start gap-1.5 text-slate-500">
-                    <Phone className="w-3.5 h-3.5 shrink-0 mt-px text-slate-500" /> <span className="min-w-0 break-all">{person.phone}</span>
+                  <div className="flex min-w-0 items-start gap-1.5 text-slate-600">
+                    <Phone aria-hidden="true" className="w-3.5 h-3.5 shrink-0 mt-px text-slate-600" /> <span className="min-w-0 break-all">{person.phone}</span>
                   </div>
                   {person.availabilityNote && (
-                    <div className="text-xs text-slate-500 italic bg-slate-50 p-2 rounded break-words">
+                    <div className="text-xs text-slate-600 italic bg-slate-50 p-2 rounded break-words">
                       "{person.availabilityNote}"
                     </div>
                   )}
@@ -271,7 +425,7 @@ export const PeopleView: React.FC = () => {
 
                 {/* Assigned Locations */}
                 <div className="pt-2 border-t border-slate-100">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <span className="text-xs font-bold tabular-nums text-slate-600 uppercase tracking-wider block mb-1">
                     {vi.people.assignedLocations} ({assignedLocs.length})
                   </span>
                   <div className="flex flex-wrap gap-1">
@@ -285,18 +439,22 @@ export const PeopleView: React.FC = () => {
               </div>
 
               {/* Action Footer */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end">
-                <button
-                  disabled={mutationPending || !(hasCapability(currentUser, 'managePeople') && (currentUser.roles.includes('owner') || !person.roles.some(r => r === 'owner' || r === 'admin')))} onClick={() => handleOpenEditModal(person)}
-                  className="min-h-11 w-full px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-colors sm:w-auto"
-                >
-                  <Edit2 className="w-3.5 h-3.5 shrink-0" /> <span>{vi.people.editProfile}</span>
-                </button>
-              </div>
+              {(canManagePeople && (currentUser.roles.includes('owner') || !person.roles.some(r => r === 'owner' || r === 'admin'))) && (
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-end">
+                  <button
+                    type="button"
+                    disabled={mutationPending} onClick={() => handleOpenEditModal(person)}
+                    className="min-h-11 w-full px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-colors sm:w-auto cursor-pointer"
+                  >
+                    <Edit2 aria-hidden="true" className="w-3.5 h-3.5 shrink-0" /> <span>{vi.people.editProfile}</span>
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
       </div>
+      )}
 
       {/* Modal: Add or Edit Personnel */}
       <Modal
@@ -305,9 +463,9 @@ export const PeopleView: React.FC = () => {
         title={editingPerson ? vi.people.modal.editTitle : vi.people.addPerson}
         subtitle={vi.screens.people.thietLapThongTinLien}
         maxWidth="lg"
+        error={mutationError}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mutationError && <p role="alert" className="text-sm text-red-600 break-words">{mutationError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="people-view-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.people.modal.fullName}</label>
@@ -317,19 +475,19 @@ export const PeopleView: React.FC = () => {
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder={vi.screens.people.viDuNguyenVanA}
-                className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               />
             </div>
 
             <div>
-              <label htmlFor="people-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{loginEnabled ? vi.screens.people.emailDangNhap : vi.people.modal.email}</label>
+              <label htmlFor="people-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{loginEnabled ? vi.screens.people.emailBatBuocKhiDangNhap : vi.screens.people.emailKhongBatBuoc}</label>
               <input id="people-view-field-2"
                 type="email"
                 required={loginEnabled}
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="nguyenvana@nexusops.com"
-                className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                placeholder={vi.screens.people.emailNhanVienPlaceholder}
+                className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               />
             </div>
           </div>
@@ -354,23 +512,81 @@ export const PeopleView: React.FC = () => {
                 className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
               >
                 <option value="active">{vi.statuses.active}</option>
-                <option value="inactive">{vi.statuses.unavailable}</option>
+                <option value="inactive" disabled={editingPerson?.id === currentUser.id}>{vi.statuses.inactive}</option>
                 <option value="on_leave">{vi.screens.people.dangNghiPhep}</option>
               </select>
+              {editingPerson?.id === currentUser.id && (
+                <p className="mt-1 text-xs text-slate-600">{vi.screens.people.tuNgungTaiKhoanKhongDuoc}</p>
+              )}
             </div>
           </div>
 
+          {editingPerson?.status === 'inactive' && formData.status === 'active' && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              {vi.screens.people.kichHoatLaiGoiY}
+            </div>
+          )}
+
           <div className="space-y-2 border border-slate-200 rounded-lg p-3">
             <label className="flex min-h-10 items-center gap-2 text-xs font-semibold cursor-pointer">
-              <input type="checkbox" checked={loginEnabled} disabled={mutationPending} onChange={e => {setLoginEnabled(e.target.checked); setTemporaryPassword('');}} className="h-6 w-6 shrink-0" />
+              <input type="checkbox" checked={loginEnabled} disabled={mutationPending} onChange={e => {
+                const checked = e.target.checked;
+                setLoginEnabled(checked);
+                setTemporaryPassword('');
+                setShowPassword(false);
+                if (checked && formData.roles.length === 0) {
+                  setFormData((prev) => ({
+                    ...prev,
+                    roles: ['housekeeping'],
+                    assignedLocationIds: prev.assignedLocationIds.length > 0
+                      ? prev.assignedLocationIds
+                      : (currentLocationId ? [currentLocationId] : (locations[0]?.id ? [locations[0].id] : [])),
+                  }));
+                }
+              }} className="h-6 w-6 shrink-0" />
               <span className="break-words">{vi.screens.people.choPhepDangNhap}{editingPerson ? vi.screens.people.capMoiKhoiPhucQuyen : ''}</span>
             </label>
             {(loginEnabled || editingPerson) && <>
-              <label htmlFor="staff-password" className="block text-xs">{vi.screens.people.matKhauTam}{!loginEnabled ? vi.screens.people.chiNhapKhiDatLai : ''}</label>
-              <input id="staff-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required={loginEnabled} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden" />
-              <p className="text-xs text-slate-500 break-words">{vi.screens.people.tu12KyTuBan}</p>
+              <label htmlFor="staff-password" className="block text-xs font-semibold text-slate-700">{vi.screens.people.matKhauTam}{!loginEnabled ? vi.screens.people.chiNhapKhiDatLai : ''}</label>
+              <div className="relative">
+                <input
+                  id="staff-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  required={loginEnabled}
+                  value={temporaryPassword}
+                  onChange={e => setTemporaryPassword(e.target.value)}
+                  className="min-h-11 w-full pl-3 pr-11 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? vi.screens.auth.anMatKhau : vi.screens.auth.hienMatKhau}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="text-xs text-slate-600 break-words">{vi.screens.people.tu12KyTuBan}</p>
+              {new TextEncoder().encode(temporaryPassword).length > 72 && (
+                <p role="alert" className="text-xs text-rose-700">{vi.screens.auth.matKhauToiDa72Byte}</p>
+              )}
             </>}
-            {editingPerson && <button type="button" disabled={mutationPending || temporaryPassword.length < 12} onClick={() => runMutation(async () => { await resetStaffPassword(editingPerson, temporaryPassword); setTemporaryPassword(''); setIsModalOpen(false); })} className="min-h-11 w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-indigo-700 disabled:opacity-50 sm:w-auto">{vi.screens.people.datLaiMatKhauTai}</button>}
+            {editingPerson && (
+              <button
+                type="button"
+                disabled={mutationPending || temporaryPassword.length < 12 || new TextEncoder().encode(temporaryPassword).length > 72}
+                onClick={() => {
+                  clearError();
+                  setPendingConfirm('reset_password');
+                }}
+                className="min-h-11 w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 sm:w-auto cursor-pointer"
+              >
+                {vi.screens.people.datLaiMatKhauTai}
+              </button>
+            )}
           </div>
 
           {(editingPerson || loginEnabled) && <>
@@ -401,7 +617,9 @@ export const PeopleView: React.FC = () => {
 
           {/* Assigned Locations Selector */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">{vi.people.modal.assignedLocations}</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              {requiresLocation ? vi.screens.people.coSoPhuTrachBatBuoc : vi.screens.people.coSoPhuTrachTuyChon}
+            </label>
             <div className="space-y-1.5 p-2 border border-slate-200 rounded-lg max-h-40 overflow-y-auto overscroll-contain bg-slate-50/50">
               {locations.map((loc) => {
                 const isAssigned = formData.assignedLocationIds.includes(loc.id);
@@ -436,20 +654,55 @@ export const PeopleView: React.FC = () => {
           <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 pb-1 pt-3 backdrop-blur-sm sm:static sm:mx-0 sm:flex-row sm:justify-end sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4 sm:backdrop-blur-none">
             <button
               type="button"
+              disabled={mutationPending}
               onClick={closeModal}
-              className="min-h-11 w-full px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 sm:w-auto"
+              className="min-h-11 w-full px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:w-auto"
             >
               {vi.common.cancel}
             </button>
             <button
-              disabled={mutationPending} type="submit"
+              disabled={mutationPending || (loginEnabled && new TextEncoder().encode(temporaryPassword).length > 72)} type="submit"
               className="min-h-11 w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-2xs disabled:opacity-50 sm:w-auto"
             >
-              {vi.common.save}
+              {mutationPending ? vi.common.saving : vi.common.save}
             </button>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => {
+          if (!mutationPending) {
+            clearError();
+            setPendingConfirm(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (pendingConfirm === 'reset_password') {
+            await executeResetPassword();
+          } else if (pendingConfirm === 'deactivate') {
+            await executeSave();
+          }
+        }}
+        title={
+          pendingConfirm === 'reset_password'
+            ? vi.confirmActions.resetPasswordTitle
+            : vi.confirmActions.deactivateStaffTitle
+        }
+        message={
+          editingPerson
+            ? pendingConfirm === 'reset_password'
+              ? vi.confirmActions.resetPasswordMessage(editingPerson.name)
+              : vi.confirmActions.deactivateStaffMessage(editingPerson.name)
+            : ''
+        }
+        tone={pendingConfirm === 'reset_password' ? 'warning' : 'danger'}
+        pending={mutationPending}
+        error={mutationError}
+      />
+
+      <Notice notice={notice} onDismiss={() => setNotice(null)} />
     </div>
   );
 };

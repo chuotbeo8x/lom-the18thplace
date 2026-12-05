@@ -3,7 +3,10 @@ import { Search, SlidersHorizontal, Layers } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useMutation } from '../../hooks/useMutation';
 import { Badge } from '../common/Badge';
+import { EmptyState } from '../common/EmptyState';
+import { Notice, type NoticeMessage } from '../common/Notice';
 import { getLocalizedStatus, vi } from '../../locales/vi';
+import { sanitizeImageUrl } from '../../services/imageUrl';
 import { canSetSpaceHousekeepingStatus } from '../../services/permissionService';
 import { effectiveHousekeepingStatus, getPendingBookingTurnoverForSpace } from '../../services/bookingTurnoverPresentation';
 import type { SpaceHousekeepingStatus } from '../../types';
@@ -18,6 +21,7 @@ export const OperationalSpacesView: React.FC = () => {
   const { currentUser, spaces, bookings, tasks, locations, currentLocationId, updateSpaceStatuses, closedTasksSince } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [notice, setNotice] = React.useState<NoticeMessage | null>(null);
 
   const scopeSpaces = currentLocationId
     ? spaces.filter((space) => space.locationId === currentLocationId)
@@ -27,24 +31,31 @@ export const OperationalSpacesView: React.FC = () => {
     !query || space.name.toLowerCase().includes(query) || space.code.toLowerCase().includes(query)
   );
 
-  const updateHousekeeping = (spaceId: string, status: SpaceHousekeepingStatus) => runMutation(async () => {
-    const space = spaces.find((candidate) => candidate.id === spaceId);
-    if (!space || !canSetSpaceHousekeepingStatus(currentUser, space.locationId)) return;
-    await updateSpaceStatuses(space.id, undefined, undefined, status);
-  });
+  const updateHousekeeping = (spaceId: string, status: SpaceHousekeepingStatus) =>
+    void (async () => {
+      let submitted = false;
+      const ok = await runMutation(async () => {
+        const space = spaces.find((candidate) => candidate.id === spaceId);
+        if (!space || !canSetSpaceHousekeepingStatus(currentUser, space.locationId)) return;
+        await updateSpaceStatuses(space.id, undefined, undefined, status);
+        submitted = true;
+      });
+      if (ok && submitted) setNotice({ tone: 'success', text: vi.messages.saveSuccess });
+    })();
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {mutationError && <p role="alert" className="break-words text-sm text-red-600">{mutationError}</p>}
+    <div className="space-y-6 pb-12">
+      {mutationError && <p role="alert" className="break-words text-sm text-rose-700">{mutationError}</p>}
+      <Notice notice={notice} onDismiss={() => setNotice(null)} />
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-6">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0 font-bold">
-            <Layers className="w-6 h-6" />
+          <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+            <Layers aria-hidden="true" className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{vi.spaces.title}</h1>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs tabular-nums text-slate-600">
               {vi.spaces.operationalSubtitle} ({filteredSpaces.length} {vi.spaces.spacesCountUnit})
             </p>
           </div>
@@ -53,19 +64,19 @@ export const OperationalSpacesView: React.FC = () => {
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
+          <Search aria-hidden="true" className="absolute left-3 top-3.5 h-4 w-4 text-slate-600" />
           <input
             aria-label={vi.spaces.searchPlaceholder}
             type="text"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder={vi.spaces.searchPlaceholder}
-            className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-3 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+            className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-xs"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {filteredSpaces.map((space) => {
           const location = locations.find((candidate) => candidate.id === space.locationId);
           const mayUpdateHousekeeping = canSetSpaceHousekeepingStatus(currentUser, space.locationId);
@@ -74,9 +85,9 @@ export const OperationalSpacesView: React.FC = () => {
           return (
             <article key={space.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
               {/* Only rooms with a photo get the image strip; an empty grey block wasted ~120px per card on phones. */}
-              {space.images[0] && (
+              {sanitizeImageUrl(space.images[0]) && (
                 <div className="h-24 bg-slate-100 sm:h-32">
-                  <img src={space.images[0]} alt="" className="h-full w-full object-cover" />
+                  <img src={sanitizeImageUrl(space.images[0])} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
                 </div>
               )}
 
@@ -127,8 +138,12 @@ export const OperationalSpacesView: React.FC = () => {
         })}
 
         {filteredSpaces.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 md:col-span-2 lg:col-span-3">
-            {vi.empty.noSpaces}
+          <div className="md:col-span-2 lg:col-span-3 2xl:col-span-4">
+            <EmptyState
+              title={vi.empty.noSpaces}
+              isFiltered={scopeSpaces.length > 0 && Boolean(query)}
+              onClearFilters={() => setSearchQuery('')}
+            />
           </div>
         )}
       </div>

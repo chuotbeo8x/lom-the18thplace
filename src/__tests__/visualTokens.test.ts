@@ -10,6 +10,10 @@ const FORBIDDEN: Array<[RegExp, string]> = [
   [/(?<![\w-])text-\[(8|9|10|11)px\]/, 'text must be at least 12px (text-xs)'],
   [/(?<![\w:-])text-(emerald|amber)-[56]00\b/, 'emerald/amber text must be the -700 shade'],
   [/(?<![\w:-])bg-(emerald|amber)-600\b[^"'`]*text-white|text-white[^"'`]*(?<![\w:-])bg-(emerald|amber)-600\b/, 'white text needs the -700 background'],
+  [/focus:ring-blue-500\/20/, 'use focus-visible:ring-indigo-500 instead of focus:ring-blue-500/20'],
+  [/(?<![\w:-])animate-in\b/, 'dead Tailwind v3 animate-in utility has no effect in Tailwind v4'],
+  [/(?<![\w:-])text-(rose|red)-600\b/, 'error/rose text on light surfaces must be text-rose-700 for WCAG contrast'],
+  [/(?<![\w:-])bg-rose-600\b[^"'`]*text-white|text-white[^"'`]*(?<![\w:-])bg-rose-600\b/, 'white text on rose needs bg-rose-700'],
 ];
 
 function sourceFiles(dir: string): string[] {

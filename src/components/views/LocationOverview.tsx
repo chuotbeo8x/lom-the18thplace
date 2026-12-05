@@ -2,13 +2,19 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatCard } from '../common/StatCard';
 import { Badge } from '../common/Badge';
-import { vi } from '../../locales/vi';
+import { EmptyState } from '../common/EmptyState';
+import { vi, getLocalizedStatus } from '../../locales/vi';
 import {
   formatOperationalDate,
   isBookingArrivalForOperationalDay,
   isBookingDepartureForOperationalDay,
   isOpenMaintenanceIssue,
 } from '../../services/operationalPresentation';
+import {
+  effectiveHousekeepingStatus,
+  getPendingBookingTurnoverForSpace,
+} from '../../services/bookingTurnoverPresentation';
+import { sanitizeImageUrl } from '../../services/imageUrl';
 import {
   Building2,
   LogIn,
@@ -25,7 +31,7 @@ import {
 export const LocationOverview: React.FC<{
   onNavigate: (tab: string) => void;
 }> = ({ onNavigate }) => {
-  const { activeLocation, spaces, bookings, tasks, maintenanceIssues, people } = useApp();
+  const { activeLocation, spaces, bookings, tasks, maintenanceIssues, people, closedTasksSince } = useApp();
 
   if (!activeLocation) return null;
 
@@ -43,22 +49,27 @@ export const LocationOverview: React.FC<{
     isBookingDepartureForOperationalDay(booking, now, activeLocation.timezone)
   );
 
-  const dirtySpaces = locSpaces.filter((s) => s.housekeepingStatus === 'dirty');
+  const effectiveSpaceHousekeeping = (space: (typeof locSpaces)[number]) =>
+    effectiveHousekeepingStatus(
+      space.housekeepingStatus,
+      getPendingBookingTurnoverForSpace(space.id, bookings, tasks, closedTasksSince)
+    );
+  const dirtySpaces = locSpaces.filter((s) => effectiveSpaceHousekeeping(s).status === 'dirty');
   const openTasks = locTasks.filter((t) => t.status !== 'completed' && t.status !== 'cancelled');
   const activeIssues = locIssues.filter(isOpenMaintenanceIssue);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6 pb-12">
       {/* Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-slate-900 text-white shadow-md">
-        <img
-          src={
-            activeLocation.coverImage ||
-            'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=800&auto=format&fit=crop&q=80'
-          }
-          alt={activeLocation.name}
-          className="absolute inset-0 h-full w-full object-cover opacity-35"
-        />
+        {sanitizeImageUrl(activeLocation.coverImage) && (
+          <img
+            src={sanitizeImageUrl(activeLocation.coverImage)}
+            alt={activeLocation.name}
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 h-full w-full object-cover opacity-35"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/60 to-transparent" />
 
         <div className="relative flex min-h-52 flex-col justify-end gap-4 p-4 sm:p-6 md:flex-row md:items-end md:justify-between">
@@ -147,20 +158,31 @@ export const LocationOverview: React.FC<{
           </div>
 
           <div className="space-y-2">
-            {locSpaces.map((sp) => (
+            {locSpaces.length === 0 ? (
+              <EmptyState compact title={vi.empty.noSpaces} />
+            ) : locSpaces.map((sp) => (
               <div
                 key={sp.id}
                 className="flex min-w-0 flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/80 p-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between"
               >
                 <div className="min-w-0">
                   <div className="break-words text-xs font-bold text-slate-900">{sp.name}</div>
-                  <div className="break-words text-xs capitalize text-slate-500">{sp.type.replace('_', ' ')} • {vi.spaces.capacity}: {sp.capacity}</div>
+                  <div className="break-words text-xs tabular-nums text-slate-600">{getLocalizedStatus(sp.type)} • {vi.spaces.capacity}: {sp.capacity}</div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1 min-[430px]:shrink-0 min-[430px]:justify-end">
                   <Badge status={sp.operationalStatus} size="sm" />
                   <Badge status={sp.occupancyStatus} size="sm" />
-                  <Badge status={sp.housekeepingStatus} size="sm" />
+                  {(() => {
+                    const hk = effectiveSpaceHousekeeping(sp);
+                    return (
+                      <Badge
+                        status={hk.status}
+                        label={hk.awaitingTurnover ? vi.spaces.awaitingTurnover : undefined}
+                        size="sm"
+                      />
+                    );
+                  })()}
                 </div>
               </div>
             ))}
@@ -180,14 +202,16 @@ export const LocationOverview: React.FC<{
           </div>
 
           <div className="space-y-2">
-            {openTasks.slice(0, 5).map((t) => (
+            {openTasks.length === 0 ? (
+              <EmptyState compact title={vi.dashboard.noOpenTasks} />
+            ) : openTasks.slice(0, 5).map((t) => (
               <div
                 key={t.id}
                 className="flex min-w-0 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between"
               >
                 <div className="min-w-0">
                   <div className="break-words text-xs font-semibold text-slate-900">{t.title}</div>
-                  <div className="text-xs text-slate-500">{vi.tasks.dueAt}: {formatOperationalDate(t.dueAt, activeLocation.timezone)}</div>
+                  <div className="text-xs tabular-nums text-slate-600">{vi.tasks.dueAt}: {formatOperationalDate(t.dueAt, activeLocation.timezone)}</div>
                 </div>
                 <div className="self-start min-[430px]:shrink-0 min-[430px]:self-auto"><Badge status={t.priority} size="sm" /></div>
               </div>

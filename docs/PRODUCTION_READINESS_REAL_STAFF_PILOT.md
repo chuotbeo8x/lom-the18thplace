@@ -387,3 +387,9 @@ Blocking/open items:
 6. Complete controlled real-staff pilot and remediate only reproduced operational defects.
 
 No product-code change is justified by the evidence collected in this readiness gate so far.
+
+## Post-gate hardening updates (Vercel & Accounting)
+
+- Added `vercel.json` enforcing SPA rewrites alongside `Content-Security-Policy: frame-ancestors 'none'`, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
+- Pinned production build CSP `connect-src` in `vite.config.ts` to the configured `VITE_SUPABASE_URL` origin (omitting `*.supabase.co` wildcards whenever `VITE_SUPABASE_URL` is provided at build time) and `VITE_SENTRY_DSN` origin when configured.
+- Hardened `booking_payments` ledger, `staff-accounts` Auth session ban/password controls, operational state guards, and error scrubbing (`errorReporting.ts` redacts JWTs/Bearer tokens/tags/transactions).

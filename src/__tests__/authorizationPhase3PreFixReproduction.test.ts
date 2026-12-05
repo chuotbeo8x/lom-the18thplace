@@ -35,7 +35,7 @@ beforeAll(async () => {
   `);
 
   const dir = resolve('supabase/migrations');
-  for (const file of readdirSync(dir).filter((file) => file.endsWith('.sql') && file !== PHASE3_MIGRATION).sort()) {
+  for (const file of readdirSync(dir).filter((file) => file.endsWith('.sql') && file < PHASE3_MIGRATION).sort()) {
     await db.exec(readFileSync(resolve(dir, file), 'utf8'));
   }
 

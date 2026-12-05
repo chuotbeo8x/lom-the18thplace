@@ -61,6 +61,10 @@ const FLOWS = [
   // Single-Location reception starts in its Location; check-out happens from Bookings.
   { id: 'R3-reception-checkout', device: DESKTOP, query: { role: 'reception', tab: 'bookings' }, steps: [
     ['check-out', async (p) => button(p, 'Trả phòng').click()],
+    ['confirm checkout', async (p) => {
+      const dialogConfirm = p.locator('[role=dialog] button:has-text("Xác nhận")');
+      if (await dialogConfirm.count()) await dialogConfirm.first().click();
+    }],
   ] },
   { id: 'R4-reception-bookings-list', device: DESKTOP, query: { role: 'reception', tab: 'bookings' }, steps: [
     ['search', async (p) => p.getByRole('textbox').first().fill('Nguyễn')],
@@ -77,11 +81,26 @@ const FLOWS = [
   { id: 'O1-owner-people', device: DESKTOP, query: { role: 'owner', tab: 'people' }, steps: [
     ['open first person', async (p) => p.locator('main button').filter({ hasText: /Sửa|Chỉnh|Xem/ }).first().click()],
   ] },
+  { id: 'F1-accountant-finance', device: DESKTOP, query: { role: 'accountant', tab: 'finance' }, steps: [
+    ['open payment modal', async (p) => button(p, 'Ghi nhận thu / hoàn tiền').click()],
+    ['close payment modal', async (p) => button(p, 'Hủy bỏ').click()],
+    ['ledger tab', async (p) => p.getByRole('tab', { name: 'Sổ thu chi' }).click()],
+    ['costs tab', async (p) => p.getByRole('tab', { name: 'Bảo trì & Tài sản' }).click()],
+  ] },
 ];
+
+function stopServer(server) {
+  if (!server?.pid) return;
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    server.kill();
+  }
+}
 
 async function main() {
   mkdirSync(out, { recursive: true });
-  const server = spawn(resolve('node_modules/.bin/vite'), ['--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe' });
+  const server = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe' });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 500)); }
   const browser = await chromium.launch();
   const notes = [];
@@ -106,7 +125,7 @@ async function main() {
       if (dialogs.length) notes.push(`${flow.id} native dialogs: ${dialogs.join(' | ')}`);
       await context.close();
     }
-  } finally { await browser.close(); server.kill(); }
+  } finally { await browser.close(); stopServer(server); }
   writeFileSync(join(out, 'notes.txt'), notes.join('\n') + '\n');
   console.log(notes.join('\n'));
   const problems = notes.filter((note) => note.includes(': FAILED') || note.includes(' native dialogs: '));

@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { localizeAppError } from '../services/errorLocalization';
 
 // Keep the current form open on rejection and ignore repeated submissions while
 // the same mutation is pending. Canonical integrity still belongs to the RPC/RLS.
@@ -6,14 +7,27 @@ export function useMutation() {
   const pending = useRef(false);
   const [mutationPending, setPending] = useState(false);
   const [mutationError, setError] = useState<string>();
-  const runMutation = async (action: () => Promise<void>) => {
-    if (pending.current) return;
+
+  const clearError = useCallback(() => {
+    setError(undefined);
+  }, []);
+
+  const runMutation = async (action: () => Promise<void>): Promise<boolean> => {
+    if (pending.current) return false;
     pending.current = true;
     setPending(true);
     setError(undefined);
-    try { await action(); }
-    catch (error) { setError(error instanceof Error ? error.message : String((error as { message?: string })?.message || 'Thao tác thất bại.')); }
-    finally { pending.current = false; setPending(false); }
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      setError(localizeAppError(error));
+      return false;
+    } finally {
+      pending.current = false;
+      setPending(false);
+    }
   };
-  return { runMutation, mutationPending, mutationError };
+
+  return { runMutation, mutationPending, mutationError, clearError };
 }

@@ -26,7 +26,7 @@ export function getPendingBookingTurnoverForSpace(
     const task = tasks.find(
       (candidate) => candidate.bookingId === booking.id && candidate.systemKey === 'booking_post_checkout'
     );
-    if (!task && closedTasksSince && new Date(booking.startDateTime).getTime() < new Date(closedTasksSince).getTime()) continue;
+    if (!task && closedTasksSince && new Date(booking.endDateTime).getTime() < new Date(closedTasksSince).getTime()) continue;
     if (!task || task.status !== 'completed') {
       return { bookingId: booking.id, task };
     }

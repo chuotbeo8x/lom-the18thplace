@@ -138,6 +138,7 @@ export function isBookingArrivalForOperationalDay(
   reference: DateInput,
   timeZone?: string
 ): boolean {
+  if (booking.type === 'internal' || booking.type === 'maintenance_block') return false;
   if (!ARRIVAL_STATUSES.has(booking.bookingStatus)) return false;
   const bookingDay = getOperationalDateKey(booking.startDateTime, timeZone);
   const referenceDay = getOperationalDateKey(reference, timeZone);
@@ -149,6 +150,7 @@ export function isBookingDepartureForOperationalDay(
   reference: DateInput,
   timeZone?: string
 ): boolean {
+  if (booking.type === 'internal' || booking.type === 'maintenance_block') return false;
   if (booking.bookingStatus !== 'checked_in') return false;
   const bookingDay = getOperationalDateKey(booking.endDateTime, timeZone);
   const referenceDay = getOperationalDateKey(reference, timeZone);

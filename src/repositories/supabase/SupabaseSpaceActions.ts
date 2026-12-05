@@ -1,6 +1,7 @@
 import type { Space } from '../../types';
 import { requireSupabase } from '../../lib/supabase';
 import { mapSpaceRow } from './mappers';
+import { localizeTaskCompletionError } from '../../services/supabaseTaskService';
 
 export type CreateSpaceInput = Omit<Space, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>;
 export type UpdateSpaceInput = Omit<Space, 'organizationId' | 'createdAt' | 'updatedAt'>;
@@ -62,9 +63,6 @@ export class SupabaseSpaceActions {
     if (current.locationId !== input.locationId) {
       throw new Error('Space Location cannot be changed through the Space update boundary.');
     }
-    if (current.occupancyStatus !== input.occupancyStatus) {
-      throw new Error('Space occupancy is controlled by the Booking lifecycle.');
-    }
 
     if (definitionChanged(current, input)) {
       const { error } = await client.rpc('update_space_definition', {
@@ -101,6 +99,46 @@ export class SupabaseSpaceActions {
       .from('spaces')
       .select(SPACE_SELECT)
       .eq('id', input.id)
+      .single();
+    if (error) throw error;
+    return mapSpaceRow(data);
+  }
+
+  /**
+   * Update only the requested operational/housekeeping statuses via their dedicated
+   * trusted RPCs without reading or diffing a stale full-row Space snapshot.
+   */
+  async updateStatuses(
+    spaceId: string,
+    operational?: Space['operationalStatus'],
+    occupancy?: Space['occupancyStatus'],
+    housekeeping?: Space['housekeepingStatus']
+  ): Promise<Space> {
+    if (occupancy !== undefined) {
+      throw new Error('Space occupancy is controlled by the Booking lifecycle.');
+    }
+
+    const client = requireSupabase();
+    if (operational !== undefined) {
+      const { error } = await client.rpc('set_space_operational_status', {
+        p_space_id: spaceId,
+        p_status: operational,
+      });
+      if (error) throw error;
+    }
+
+    if (housekeeping !== undefined) {
+      const { error } = await client.rpc('set_space_housekeeping_status', {
+        p_space_id: spaceId,
+        p_status: housekeeping,
+      });
+      if (error) throw new Error(localizeTaskCompletionError(error.message));
+    }
+
+    const { data, error } = await client
+      .from('spaces')
+      .select(SPACE_SELECT)
+      .eq('id', spaceId)
       .single();
     if (error) throw error;
     return mapSpaceRow(data);

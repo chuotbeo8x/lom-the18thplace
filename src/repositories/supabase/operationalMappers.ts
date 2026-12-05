@@ -1,6 +1,7 @@
 import type {
   ActivityLog,
   Asset,
+  BookingPayment,
   InventoryCategory,
   InventoryItem,
   LocationInventorySetting,
@@ -55,8 +56,28 @@ export function mapMaintenanceRow(row: Row): MaintenanceIssue {
     description: row.description, images: row.images ?? [], status: row.status,
     resolution: row.resolution ?? undefined, cost: row.cost == null ? undefined : Number(row.cost),
     reportedAt: row.reported_at, resolvedAt: row.resolved_at ?? undefined, closedAt: row.closed_at ?? undefined,
+    updatedAt: row.updated_at ?? undefined,
   };
   return Object.assign(issue, { readAccess: row.read_scope ?? 'full' });
+}
+
+export function mapBookingPaymentRow(row: Row): BookingPayment {
+  return {
+    id: row.id,
+    organizationId: locationOrg(row),
+    locationId: row.location_id,
+    bookingId: row.booking_id,
+    type: row.type,
+    amount: Number(row.amount ?? 0),
+    currency: String(row.currency ?? 'VND').trim() || 'VND',
+    method: row.method,
+    referenceNo: row.reference_no ?? undefined,
+    note: row.note ?? undefined,
+    receivedAt: row.received_at,
+    recordedByPersonId: row.recorded_by_person_id ?? undefined,
+    recordedByName: row.recorded_by_name ?? '',
+    createdAt: row.created_at,
+  };
 }
 
 export const mapInventoryCategoryRow = (row: Row): InventoryCategory => ({
@@ -118,7 +139,7 @@ export function mapActivityRow(row: Row): ActivityLog {
   return {
     id: row.id, organizationId: row.organization_id, locationId: row.location_id ?? undefined,
     actorId: row.actor_person_id ?? row.actor_user_id ?? '', actorName: row.actor_name ?? '',
-    entityType: row.entity_type, entityId: row.entity_id, action: row.action, description: row.description,
+    entityType: row.entity_type, entityId: row.entity_id, action: row.action, description: row.description ?? '',
     previousData: row.previous_data ?? undefined, newData: row.new_data ?? undefined, createdAt: row.created_at,
   };
 }

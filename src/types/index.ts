@@ -68,6 +68,25 @@ export type BookingStatus =
   | 'no_show';
 
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid' | 'refunded';
+export type BookingPaymentType = 'deposit' | 'payment' | 'refund' | 'adjustment';
+export type PaymentMethod = 'cash' | 'bank_transfer' | 'card' | 'ota' | 'other';
+
+export interface BookingPayment {
+  id: string;
+  organizationId: string;
+  locationId: string;
+  bookingId: string;
+  type: BookingPaymentType;
+  amount: number;
+  currency: string;
+  method: PaymentMethod;
+  referenceNo?: string;
+  note?: string;
+  receivedAt: string;
+  recordedByPersonId?: string;
+  recordedByName: string;
+  createdAt: string;
+}
 
 export interface CustomerGuest {
   name: string;
@@ -229,6 +248,7 @@ export interface MaintenanceIssue {
   reportedAt: string;
   resolvedAt?: string;
   closedAt?: string;
+  updatedAt?: string;
 }
 
 export interface ActivityLog {

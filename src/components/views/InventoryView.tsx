@@ -5,7 +5,7 @@ import {
   canManageStockLocationsAtLocation,
   canRecordStockMovementType,
 } from '../../services/permissionService';
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { InventoryItem, StockMovementType } from '../../types';
 import { InventoryService } from '../../services/inventoryService';
@@ -13,6 +13,8 @@ import {
   getActiveInventoryCategories,
   getActiveInventoryItems,
 } from '../../services/inventoryAggregatePresentation';
+import { Notice, type NoticeMessage } from '../common/Notice';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { InventoryHeader } from './inventory/InventoryHeader';
 import { InventoryMetrics } from './inventory/InventoryMetrics';
 import { InventoryTabs } from './inventory/InventoryTabs';
@@ -59,7 +61,7 @@ export const InventoryView: React.FC = () => {
     recordStockMovement,
     updateLocationInventorySetting,
   } = useApp();
-  const { runMutation, mutationPending, mutationError } = useMutation();
+  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
 
   const activeInventoryCategories = useMemo(
     () => getActiveInventoryCategories(inventoryCategories),
@@ -123,8 +125,25 @@ export const InventoryView: React.FC = () => {
 
   const [movementError, setMovementError] = useState<string | null>(null);
   const [movementSuccess, setMovementSuccess] = useState<string | null>(null);
-  const [isSubmittingMovement, setIsSubmittingMovement] = useState(false);
+  const [notice, setNotice] = useState<NoticeMessage | null>(null);
+  const [savedSettingKey, setSavedSettingKey] = useState<string | null>(null);
   const [minimumStockDrafts, setMinimumStockDrafts] = useState<MinimumStockDrafts>({});
+  const [pendingWriteOffConfirm, setPendingWriteOffConfirm] = useState<{
+    item: InventoryItem;
+    type: StockMovementType;
+    locId: string;
+    fromStockLocationId?: string;
+    toStockLocationId?: string;
+    qty: number;
+    reason?: string;
+    note?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!savedSettingKey) return;
+    const timer = setTimeout(() => setSavedSettingKey(null), 2500);
+    return () => clearTimeout(timer);
+  }, [savedSettingKey]);
 
   // Active Locations List
   const activeLocationsList = useMemo(() => {
@@ -141,6 +160,13 @@ export const InventoryView: React.FC = () => {
     }
     return stockLocations.filter((sl) => sl.active);
   }, [stockLocations, currentLocationId]);
+
+  const scopedStockMovements = useMemo(() => {
+    if (currentLocationId) {
+      return stockMovements.filter((movement) => movement.locationId === currentLocationId);
+    }
+    return stockMovements;
+  }, [stockMovements, currentLocationId]);
 
   // Compute Item Summaries for the active operational catalog only. The full
   // catalog remains in provider state for historical relationship resolution.
@@ -244,32 +270,46 @@ export const InventoryView: React.FC = () => {
       return;
     }
 
-    void runMutation(async () => {
-      await updateLocationInventorySetting({
-        organizationId: organization.id,
-        locationId,
-        inventoryItemId,
-        minimumStock: nextValue,
-        active: true,
+    void (async () => {
+      const ok = await runMutation(async () => {
+        await updateLocationInventorySetting({
+          organizationId: organization.id,
+          locationId,
+          inventoryItemId,
+          minimumStock: nextValue,
+          active: true,
+        });
+        clearMinimumStockDraft(key);
       });
-      clearMinimumStockDraft(key);
-    });
+      if (ok) {
+        setSavedSettingKey(key);
+        setNotice({ tone: 'success', text: vi.screens.inventory.daLuuDinhMuc });
+      }
+    })();
   };
 
   // Open Movement Modal handler
   const handleOpenMovementModal = (item?: InventoryItem, requestedType?: StockMovementType) => {
+    clearError();
     const targetItem = item || activeInventoryItems[0];
     const defaultType = requestedType && allowedMovementOptions.some((option) => option.value === requestedType)
       ? requestedType
       : allowedMovementOptions[0]?.value;
-    if (!targetItem || !defaultType || !movementLocationId) return;
+    if (!targetItem || !defaultType || !movementLocationId) {
+      setNotice({ tone: 'warning', text: vi.screens.inventory.chuaCoVatTuDeGiaoDich });
+      return;
+    }
 
     setSelectedMovementItem(targetItem);
+    const defaultFrom = relevantStockLocations[0];
+    const sameLocTarget = defaultFrom
+      ? relevantStockLocations.find((sl) => sl.locationId === defaultFrom.locationId && sl.id !== defaultFrom.id)
+      : undefined;
     setMovementForm({
       inventoryItemId: targetItem.id,
       type: defaultType,
-      fromStockLocationId: relevantStockLocations[0]?.id || '',
-      toStockLocationId: relevantStockLocations[1]?.id || relevantStockLocations[0]?.id || '',
+      fromStockLocationId: defaultFrom?.id || '',
+      toStockLocationId: defaultType === 'transfer' ? (sameLocTarget?.id || '') : (defaultFrom?.id || ''),
       quantity: 1,
       reason: '',
       note: '',
@@ -279,122 +319,225 @@ export const InventoryView: React.FC = () => {
     setIsMovementModalOpen(true);
   };
 
+  const executeMovement = async (payload: {
+    locId: string;
+    inventoryItemId: string;
+    type: StockMovementType;
+    fromStockLocationId?: string;
+    toStockLocationId?: string;
+    qty: number;
+    unit: string;
+    reason?: string;
+    note?: string;
+  }) => {
+    const ok = await runMutation(async () => {
+      setMovementError(null);
+      setMovementSuccess(null);
+
+      const result = await recordStockMovement({
+        locationId: payload.locId,
+        inventoryItemId: payload.inventoryItemId,
+        type: payload.type,
+        fromStockLocationId: payload.fromStockLocationId,
+        toStockLocationId: payload.toStockLocationId,
+        quantity: payload.qty,
+        unit: payload.unit,
+        reason: payload.reason,
+        note: payload.note,
+        referenceType: 'manual',
+      });
+
+      if (result.success) {
+        setPendingWriteOffConfirm(null);
+        setIsMovementModalOpen(false);
+        setMovementSuccess(null);
+        setNotice({ tone: 'success', text: vi.screens.inventory.thucHienGiaoDichKho });
+      } else {
+        setMovementError(result.error || vi.screens.inventory.thaoTacThatBai);
+      }
+    });
+    if (!ok) {
+      setPendingWriteOffConfirm(null);
+    }
+  };
+
   // Submit Stock Movement
-  const handleSubmitMovement = (e: React.FormEvent) => runMutation(async () => {
+  const handleSubmitMovement = (e: React.FormEvent) => {
     e.preventDefault();
+    clearError();
     setMovementError(null);
     setMovementSuccess(null);
-    setIsSubmittingMovement(true);
 
     const targetItem = activeInventoryItems.find((i) => i.id === movementForm.inventoryItemId);
     if (!targetItem) {
       setMovementError(vi.screens.inventory.khongTimThayVatTu);
-      setIsSubmittingMovement(false);
       return;
     }
 
-    const locId = currentLocationId || locations[0]?.id || '';
+    const incoming = movementForm.type === 'stock_in' || movementForm.type === 'adjustment_in';
+    const outgoing =
+      movementForm.type === 'stock_out' ||
+      movementForm.type === 'consumption' ||
+      movementForm.type === 'adjustment_out' ||
+      movementForm.type === 'damaged' ||
+      movementForm.type === 'lost';
+    const fromStockLoc = incoming ? undefined : relevantStockLocations.find((sl) => sl.id === movementForm.fromStockLocationId);
+    const toStockLoc = outgoing ? undefined : relevantStockLocations.find((sl) => sl.id === movementForm.toStockLocationId);
+
+    const locId = currentLocationId || fromStockLoc?.locationId || toStockLoc?.locationId || locations[0]?.id || '';
     if (!locId || !canRecordStockMovementType(currentUser, locId, movementForm.type)) {
       setMovementError(vi.screens.inventory.banKhongCoQuyenThuc);
-      setIsSubmittingMovement(false);
       return;
     }
 
-    const result = await recordStockMovement({
-      locationId: locId,
-      inventoryItemId: movementForm.inventoryItemId,
-      type: movementForm.type,
-      fromStockLocationId: movementForm.type === 'stock_in' || movementForm.type === 'adjustment_in' ? undefined : movementForm.fromStockLocationId,
-      toStockLocationId: movementForm.type === 'stock_out' || movementForm.type === 'consumption' || movementForm.type === 'adjustment_out' || movementForm.type === 'damaged' || movementForm.type === 'lost' ? undefined : movementForm.toStockLocationId,
-      quantity: Number(movementForm.quantity),
-      unit: targetItem.baseUnit,
-      reason: movementForm.reason.trim() || undefined,
-      note: movementForm.note.trim() || undefined,
-      referenceType: 'manual',
-    });
-
-    setIsSubmittingMovement(false);
-
-    if (result.success) {
-      setMovementSuccess(vi.screens.inventory.thucHienGiaoDichKho);
-      setTimeout(() => {
-        setIsMovementModalOpen(false);
-        setMovementSuccess(null);
-      }, 1000);
-    } else {
-      setMovementError(result.error || vi.screens.inventory.thaoTacThatBai);
+    if (movementForm.type === 'transfer' && (!fromStockLoc || !toStockLoc || fromStockLoc.id === toStockLoc.id || fromStockLoc.locationId !== toStockLoc.locationId)) {
+      setMovementError(vi.screens.inventory.thaoTacThatBai);
+      return;
     }
-  });
+
+    const qty = Number(movementForm.quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setMovementError(vi.screens.inventory.thaoTacThatBai);
+      return;
+    }
+
+    const reasonRequired = ['adjustment_in', 'adjustment_out', 'damaged', 'lost'].includes(movementForm.type);
+    if (reasonRequired && !movementForm.reason.trim()) {
+      setMovementError(vi.screens.inventory.lyDoBatBuocChoLoaiNay);
+      return;
+    }
+
+    const fromStockLocationId = incoming ? undefined : movementForm.fromStockLocationId;
+    const toStockLocationId = outgoing ? undefined : movementForm.toStockLocationId;
+    const reason = movementForm.reason.trim() || undefined;
+    const note = movementForm.note.trim() || undefined;
+
+    if (['adjustment_out', 'damaged', 'lost'].includes(movementForm.type)) {
+      setPendingWriteOffConfirm({
+        item: targetItem,
+        type: movementForm.type,
+        locId,
+        fromStockLocationId,
+        toStockLocationId,
+        qty,
+        reason,
+        note,
+      });
+      return;
+    }
+
+    void executeMovement({
+      locId,
+      inventoryItemId: targetItem.id,
+      type: movementForm.type,
+      fromStockLocationId,
+      toStockLocationId,
+      qty,
+      unit: targetItem.baseUnit,
+      reason,
+      note,
+    });
+  };
 
   // Submit New Item
-  const handleCreateItem = (e: React.FormEvent) => runMutation(async () => {
+  const handleCreateItem = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newItemData.name || !newItemData.code) return;
+    void (async () => {
+      let submitted = false;
+      const ok = await runMutation(async () => {
+        const categoryId = newItemData.categoryId || activeInventoryCategories[0]?.id;
+        if (!newItemData.name || !newItemData.code || !categoryId) return;
 
-    await addInventoryItem({
-      organizationId: organization.id,
-      categoryId: newItemData.categoryId || activeInventoryCategories[0]?.id || 'cat-other',
-      name: newItemData.name.trim(),
-      code: newItemData.code.trim().toUpperCase(),
-      description: newItemData.description.trim(),
-      baseUnit: newItemData.baseUnit.trim(),
-      minimumStock: Number(newItemData.minimumStock) || 0,
-      active: true,
-    });
+        await addInventoryItem({
+          organizationId: organization.id,
+          categoryId,
+          name: newItemData.name.trim(),
+          code: newItemData.code.trim().toUpperCase(),
+          description: newItemData.description.trim(),
+          baseUnit: newItemData.baseUnit.trim(),
+          minimumStock: Number.isFinite(Number(newItemData.minimumStock)) ? Math.max(0, Number(newItemData.minimumStock)) : 0,
+          active: true,
+        });
 
-    setIsNewItemModalOpen(false);
-    setNewItemData({
-      categoryId: activeInventoryCategories[0]?.id || '',
-      name: '',
-      code: '',
-      description: '',
-      baseUnit: 'chai',
-      minimumStock: 10,
-    });
-  });
+        submitted = true;
+        setIsNewItemModalOpen(false);
+        setNewItemData({
+          categoryId: activeInventoryCategories[0]?.id || '',
+          name: '',
+          code: '',
+          description: '',
+          baseUnit: 'chai',
+          minimumStock: 10,
+        });
+      });
+      if (ok && submitted) {
+        setNotice({ tone: 'success', text: vi.screens.inventory.daTaoVatTu });
+      }
+    })();
+  };
 
   // Submit New Category
-  const handleCreateCategory = (e: React.FormEvent) => runMutation(async () => {
+  const handleCreateCategory = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCatData.name) return;
+    void (async () => {
+      let submitted = false;
+      const ok = await runMutation(async () => {
+        if (!newCatData.name) return;
 
-    await addInventoryCategory({
-      organizationId: organization.id,
-      name: newCatData.name.trim(),
-      description: newCatData.description.trim(),
-      active: true,
-    });
+        await addInventoryCategory({
+          organizationId: organization.id,
+          name: newCatData.name.trim(),
+          description: newCatData.description.trim(),
+          active: true,
+        });
 
-    setIsNewCategoryModalOpen(false);
-    setNewCatData({ name: '', description: '' });
-  });
+        submitted = true;
+        setIsNewCategoryModalOpen(false);
+        setNewCatData({ name: '', description: '' });
+      });
+      if (ok && submitted) {
+        setNotice({ tone: 'success', text: vi.screens.inventory.daTaoDanhMuc });
+      }
+    })();
+  };
 
   // Submit New Stock Location
-  const handleCreateStockLocation = (e: React.FormEvent) => runMutation(async () => {
+  const handleCreateStockLocation = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStockLocData.name || !newStockLocData.code) return;
+    void (async () => {
+      let submitted = false;
+      const ok = await runMutation(async () => {
+        if (!newStockLocData.name || !newStockLocData.code) return;
 
-    await addStockLocation({
-      organizationId: organization.id,
-      locationId: newStockLocData.locationId,
-      name: newStockLocData.name.trim(),
-      code: newStockLocData.code.trim().toUpperCase(),
-      description: newStockLocData.description.trim(),
-      active: true,
-    });
+        await addStockLocation({
+          organizationId: organization.id,
+          locationId: newStockLocData.locationId,
+          name: newStockLocData.name.trim(),
+          code: newStockLocData.code.trim().toUpperCase(),
+          description: newStockLocData.description.trim(),
+          active: true,
+        });
 
-    setIsNewStockLocationModalOpen(false);
-    setNewStockLocData({
-      locationId: currentLocationId || locations[0]?.id || '',
-      name: '',
-      code: '',
-      description: '',
-    });
-  });
+        submitted = true;
+        setIsNewStockLocationModalOpen(false);
+        setNewStockLocData({
+          locationId: currentLocationId || locations[0]?.id || '',
+          name: '',
+          code: '',
+          description: '',
+        });
+      });
+      if (ok && submitted) {
+        setNotice({ tone: 'success', text: vi.screens.inventory.daTaoKho });
+      }
+    })();
+  };
+
+  const hasOpenModal = isMovementModalOpen || isNewItemModalOpen || isNewCategoryModalOpen || isNewStockLocationModalOpen || Boolean(pendingWriteOffConfirm);
 
   return (
     <div className="space-y-6 pb-12">
-      {mutationError && <p role="alert" className="text-sm text-red-600">{mutationError}</p>}
+      {mutationError && !hasOpenModal && <p role="alert" className="text-sm text-rose-700">{mutationError}</p>}
       {/* Top Header */}
       <InventoryHeader
         currentLocationId={currentLocationId}
@@ -402,8 +545,12 @@ export const InventoryView: React.FC = () => {
         canRecordMovement={canRecordMovement}
         canRecordPrivilegedMovement={canRecordPrivilegedMovement}
         canManageItems={canManageItems}
+        mutationPending={mutationPending}
         handleOpenMovementModal={handleOpenMovementModal}
-        setIsNewItemModalOpen={setIsNewItemModalOpen}
+        setIsNewItemModalOpen={(value) => {
+          clearError();
+          setIsNewItemModalOpen(value);
+        }}
       />
 
       {/* Metric Cards */}
@@ -415,7 +562,7 @@ export const InventoryView: React.FC = () => {
         setActiveTab={setActiveTab}
         filteredItemSummaries={filteredItemSummaries}
         relevantStockLocations={relevantStockLocations}
-        stockMovements={stockMovements}
+        stockMovements={scopedStockMovements}
       />
 
       {/* TAB 1: OVERVIEW & ITEMS LIST */}
@@ -429,13 +576,23 @@ export const InventoryView: React.FC = () => {
           selectedStatusFilter={selectedStatusFilter}
           setSelectedStatusFilter={setSelectedStatusFilter}
           currentUser={currentUser}
-          setIsNewCategoryModalOpen={setIsNewCategoryModalOpen}
+          setIsNewCategoryModalOpen={(value) => {
+            clearError();
+            setIsNewCategoryModalOpen(value);
+          }}
           filteredItemSummaries={filteredItemSummaries}
           inventoryCategories={inventoryCategories}
           stockBalances={stockBalances}
           relevantStockLocations={relevantStockLocations}
           canRecordMovement={canRecordMovement}
           movementLocationId={movementLocationId}
+          mutationPending={mutationPending}
+          hasAnyItems={activeInventoryItems.length > 0}
+          onClearFilters={() => {
+            setSearchQuery('');
+            setSelectedCategoryId('all');
+            setSelectedStatusFilter('all');
+          }}
           handleOpenMovementModal={handleOpenMovementModal}
         />
       )}
@@ -444,7 +601,11 @@ export const InventoryView: React.FC = () => {
       {activeTab === 'locations' && (
         <StockLocationsTab
           canManageStockLocs={canManageStockLocs}
-          setIsNewStockLocationModalOpen={setIsNewStockLocationModalOpen}
+          mutationPending={mutationPending}
+          setIsNewStockLocationModalOpen={(value) => {
+            clearError();
+            setIsNewStockLocationModalOpen(value);
+          }}
           relevantStockLocations={relevantStockLocations}
           locations={locations}
           stockBalances={stockBalances}
@@ -455,7 +616,7 @@ export const InventoryView: React.FC = () => {
       {/* TAB 3: STOCK MOVEMENTS LEDGER */}
       {activeTab === 'movements' && (
         <StockMovementsTab
-          stockMovements={stockMovements}
+          stockMovements={scopedStockMovements}
           inventoryItems={inventoryItems}
           stockLocations={stockLocations}
           locations={locations}
@@ -473,6 +634,7 @@ export const InventoryView: React.FC = () => {
           minimumStockDrafts={minimumStockDrafts}
           setMinimumStockDrafts={setMinimumStockDrafts}
           mutationPending={mutationPending}
+          savedSettingKey={savedSettingKey}
           currentUser={currentUser}
           commitMinimumStockDraft={commitMinimumStockDraft}
         />
@@ -481,7 +643,11 @@ export const InventoryView: React.FC = () => {
       {/* MODAL 1: STOCK MOVEMENT */}
       {isMovementModalOpen && (
         <StockMovementModal
-          setIsMovementModalOpen={setIsMovementModalOpen}
+          setIsMovementModalOpen={(value) => {
+            clearError();
+            setMovementError(null);
+            setIsMovementModalOpen(value);
+          }}
           handleSubmitMovement={handleSubmitMovement}
           mutationError={mutationError}
           movementError={movementError}
@@ -495,14 +661,17 @@ export const InventoryView: React.FC = () => {
           stockBalances={stockBalances}
           selectedMovementItem={selectedMovementItem}
           mutationPending={mutationPending}
-          isSubmittingMovement={isSubmittingMovement}
+          isSubmittingMovement={mutationPending}
         />
       )}
 
       {/* MODAL 2: NEW ITEM */}
       {isNewItemModalOpen && (
         <NewItemModal
-          setIsNewItemModalOpen={setIsNewItemModalOpen}
+          setIsNewItemModalOpen={(value) => {
+            clearError();
+            setIsNewItemModalOpen(value);
+          }}
           handleCreateItem={handleCreateItem}
           mutationError={mutationError}
           newItemData={newItemData}
@@ -515,7 +684,10 @@ export const InventoryView: React.FC = () => {
       {/* MODAL 3: NEW CATEGORY */}
       {isNewCategoryModalOpen && (
         <NewCategoryModal
-          setIsNewCategoryModalOpen={setIsNewCategoryModalOpen}
+          setIsNewCategoryModalOpen={(value) => {
+            clearError();
+            setIsNewCategoryModalOpen(value);
+          }}
           handleCreateCategory={handleCreateCategory}
           mutationError={mutationError}
           newCatData={newCatData}
@@ -527,7 +699,10 @@ export const InventoryView: React.FC = () => {
       {/* MODAL 4: NEW STOCK LOCATION */}
       {isNewStockLocationModalOpen && (
         <NewStockLocationModal
-          setIsNewStockLocationModalOpen={setIsNewStockLocationModalOpen}
+          setIsNewStockLocationModalOpen={(value) => {
+            clearError();
+            setIsNewStockLocationModalOpen(value);
+          }}
           handleCreateStockLocation={handleCreateStockLocation}
           mutationError={mutationError}
           newStockLocData={newStockLocData}
@@ -537,6 +712,43 @@ export const InventoryView: React.FC = () => {
           mutationPending={mutationPending}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingWriteOffConfirm)}
+        onClose={() => {
+          if (!mutationPending) setPendingWriteOffConfirm(null);
+        }}
+        onConfirm={async () => {
+          if (!pendingWriteOffConfirm) return;
+          await executeMovement({
+            locId: pendingWriteOffConfirm.locId,
+            inventoryItemId: pendingWriteOffConfirm.item.id,
+            type: pendingWriteOffConfirm.type,
+            fromStockLocationId: pendingWriteOffConfirm.fromStockLocationId,
+            toStockLocationId: pendingWriteOffConfirm.toStockLocationId,
+            qty: pendingWriteOffConfirm.qty,
+            unit: pendingWriteOffConfirm.item.baseUnit,
+            reason: pendingWriteOffConfirm.reason,
+            note: pendingWriteOffConfirm.note,
+          });
+        }}
+        title={vi.confirmActions.writeOffStockTitle}
+        message={
+          pendingWriteOffConfirm
+            ? vi.confirmActions.writeOffStockMessage(
+                pendingWriteOffConfirm.qty,
+                pendingWriteOffConfirm.item.baseUnit,
+                pendingWriteOffConfirm.item.name,
+                vi.inventory.movementTypes[pendingWriteOffConfirm.type]
+              )
+            : ''
+        }
+        tone="warning"
+        pending={mutationPending}
+        error={movementError || mutationError}
+      />
+
+      <Notice notice={notice} onDismiss={() => setNotice(null)} />
     </div>
   );
 };

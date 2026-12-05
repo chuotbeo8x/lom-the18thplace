@@ -12,6 +12,7 @@ type SliceLoader<K extends DataSlice> = (organizationId: string, options: ReadOp
 export const SLICE_LOADERS: { [K in DataSlice]: SliceLoader<K> } = {
   spaces: (orgId) => spaceReader.getAll(orgId),
   bookings: (orgId, options) => bookingRepository.getWindow(orgId, options.bookingFrom, options.bookingTo),
+  bookingPayments: SupabaseOperationalReader.bookingPayments,
   tasks: (orgId, options) => SupabaseOperationalReader.tasks(orgId, options.closedTasksSince),
   assets: SupabaseOperationalReader.assets,
   maintenanceIssues: SupabaseOperationalReader.maintenance,

@@ -59,7 +59,7 @@ describe('Supabase mutation UI regressions',()=>{
   it('awaits async success before closing the flow',async()=>{
     let api!:ReturnType<typeof useMutation>;let resolve!:()=>void;let closed=false;
     function Harness(){api=useMutation();return null;}
-    const tree=await render(<Harness/>);let request!:Promise<void>;
+    const tree=await render(<Harness/>);let request!:Promise<boolean>;
     await act(async()=>{request=api.runMutation(async()=>{await new Promise<void>(r=>resolve=r);closed=true})});
     expect(closed).toBe(false);expect(api.mutationPending).toBe(true);
     await act(async()=>{resolve();await request});expect(closed).toBe(true);expect(api.mutationPending).toBe(false);await act(async()=>tree.unmount());

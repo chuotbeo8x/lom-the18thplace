@@ -22,6 +22,7 @@ export const vi = {
     maintenance: 'Bảo trì & Sự cố',
     assets: 'Tài sản & Thiết bị',
     inventory: 'Vật tư tiêu hao',
+    finance: 'Tài chính',
     people: 'Nhân sự & Phân công',
     activity: 'Nhật ký hoạt động',
   },
@@ -167,7 +168,13 @@ export const vi = {
     none: 'Không có',
     required: 'Bắt buộc',
     loading: 'Đang xử lý...',
+    saving: 'Đang lưu…',
+    retrying: 'Đang thử lại…',
+    signingOut: 'Đang đăng xuất…',
     description: 'Mô tả',
+    noLocationAccessTitle: 'Tài khoản chưa được phân quyền cơ sở',
+    noLocationAccessBody: 'Phiên đăng nhập vẫn hợp lệ nhưng hiện không có cơ sở nào được cấp quyền cho tài khoản này.',
+    unsavedDiscardWarning: 'Bạn có thay đổi chưa lưu. Bạn chắc chắn muốn đóng hộp thoại này?',
   },
 
   // Today View
@@ -214,7 +221,7 @@ export const vi = {
       editTitle: 'Cập nhật thông tin đặt chỗ',
       customerName: 'Họ và tên khách hàng *',
       email: 'Email liên hệ (không bắt buộc)',
-      phone: 'Số điện thoại *',
+      phone: 'Số điện thoại',
       bookingType: 'Loại hình đặt chỗ',
       guestsCount: 'Số lượng khách',
       startDate: 'Ngày & Giờ nhận phòng *',
@@ -578,6 +585,8 @@ export const vi = {
   empty: {
     noData: 'Không có dữ liệu phù hợp',
     noResults: 'Không tìm thấy kết quả nào',
+    noDataDescription: 'Chưa có mục nào được tạo trong phạm vi hiện tại.',
+    filteredDescription: 'Không có mục nào khớp với từ khóa hoặc bộ lọc đang chọn.',
     noLocations: 'Không tìm thấy cơ sở nào phù hợp',
     noSpaces: 'Không có không gian nào phù hợp',
     noBookings: 'Không tìm thấy đơn đặt chỗ nào',
@@ -592,6 +601,9 @@ export const vi = {
   // Operational Dashboard / Today
   dashboard: {
     liveStatus: 'Trực tiếp (Thời gian thực)',
+    liveConnected: 'Trực tiếp (Đã kết nối)',
+    liveConnecting: 'Đang kết nối lại…',
+    liveDisconnected: 'Mất kết nối thời gian thực',
     criticalAlertTitle: 'Cảnh báo vận hành cần xử lý ngay',
     overdueTasks: 'nhiệm vụ trễ hạn',
     criticalIssues: 'sự cố bảo trì nghiêm trọng',
@@ -616,7 +628,7 @@ export const vi = {
     full: ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'],
   },
 
-  // System Messages
+  // System Messages & Error Localization
   messages: {
     staleEditConflict: (entityName: string) => `${entityName} đã thay đổi trong lúc bạn chỉnh sửa. Dữ liệu mới nhất đã được giữ lại; hãy mở lại biểu mẫu trước khi lưu.`,
     unavailableRecord: (entityName: string) => `${entityName} không còn khả dụng. Dữ liệu hiện tại đã được giữ nguyên.`,
@@ -624,7 +636,84 @@ export const vi = {
     networkError: 'Không thể kết nối với máy chủ. Vui lòng kiểm tra đường truyền.',
     saveSuccess: 'Lưu thay đổi thành công!',
     deleteSuccess: 'Xóa thành công!',
+    operationFailed: 'Thao tác thất bại. Vui lòng thử lại.',
+    syncErrorNotice: 'Không thể đồng bộ dữ liệu mới nhất lúc này. Dữ liệu đang hiển thị vẫn được giữ nguyên.',
+    retryNow: 'Thử đồng bộ lại',
+    bookingIntervalInvalid: 'Thời gian trả phòng phải sau thời gian nhận phòng.',
+    bookingConflict: 'Không gian đã được đặt hoặc bị khóa bảo trì trong khoảng thời gian này.',
+    bookingClosedLocked: 'Đơn đặt chỗ đã đóng nên không thể sửa thông tin hoặc số tiền.',
+    bookingDiscountLimit: 'Giảm giá không được vượt quá tổng tiền tạm tính.',
+    bookingDepositLimit: 'Tiền đặt cọc không được vượt quá tổng chi phí đơn.',
+    refundExceedsPaid: 'Số tiền hoàn lại vượt quá số tiền thực thu hiện tại.',
+    insufficientStock: 'Số lượng tồn kho tại điểm lưu trữ không đủ.',
+    duplicateRecord: 'Dữ liệu (mã hoặc email) đã tồn tại trong hệ thống.',
+    invalidInputData: 'Dữ liệu nhập không hợp lệ. Vui lòng kiểm tra lại.',
+    locationInactive: 'Cơ sở đang ngưng hoạt động hoặc bảo trì nên chưa thể tạo đặt chỗ.',
+    spaceUnavailable: 'Không gian đang tạm ngưng phục vụ hoặc bảo trì.',
+    lastOwnerLocked: 'Không thể xóa hoặc ngưng hoạt động chủ sở hữu cuối cùng của tổ chức.',
+    passwordChangeRequired: 'Tài khoản cần đổi mật khẩu tạm trước khi tiếp tục thao tác.',
+    paymentAmountInvalid: 'Số tiền giao dịch phải lớn hơn 0.',
+    maintenanceCostInvalid: 'Chi phí sửa chữa phải là số không âm hợp lệ.',
+    assetPriceInvalid: 'Giá trị tài sản phải là số không âm hợp lệ.',
   },
+  confirmActions: {
+    cancelBookingTitle: 'Xác nhận hủy đơn đặt chỗ',
+    cancelBookingMessage: (name: string, hasPaid: boolean) => hasPaid
+      ? `Bạn chắc chắn muốn hủy đơn của "${name}"? Đơn này đã phát sinh thu tiền/cọc — sau khi hủy, cần tạo giao dịch Hoàn tiền tương ứng nếu hoàn trả cho khách.`
+      : `Bạn chắc chắn muốn hủy đơn đặt chỗ của "${name}"? Thao tác này không thể hoàn tác.`,
+    noShowTitle: 'Xác nhận khách không đến',
+    noShowMessage: (name: string) => `Đánh dấu đơn của "${name}" là khách không đến? Phòng sẽ được giải phóng và đơn sẽ đóng lại.`,
+    checkoutUnpaidTitle: 'Xác nhận trả phòng khi còn dư nợ',
+    checkoutUnpaidMessage: (name: string, due: string) => `Đơn của "${name}" vẫn còn công nợ ${due}. Bạn vẫn muốn xác nhận trả phòng ngay?`,
+    deactivateStaffTitle: 'Ngưng hoạt động tài khoản nhân sự',
+    deactivateStaffMessage: (name: string) => `Tài khoản của "${name}" sẽ bị khóa đăng nhập và thu hồi quyền truy cập ngay lập tức. Bạn chắc chắn muốn lưu thay đổi?`,
+    resetPasswordTitle: 'Xác nhận đặt lại mật khẩu tạm',
+    resetPasswordMessage: (name: string) => `Hệ thống sẽ đổi mật khẩu của "${name}" sang mật khẩu tạm mới và buộc đăng nhập lại. Bạn chắc chắn muốn thực hiện?`,
+    disposeAssetTitle: (status: string) => `Xác nhận cập nhật tài sản (${status})`,
+    disposeAssetMessage: (name: string) => `Đánh dấu "${name}" là hư hỏng nặng/thất lạc/thanh lý có thể khóa chỉnh sửa tài chính về sau. Bạn chắc chắn muốn tiếp tục?`,
+    writeOffStockTitle: 'Xác nhận xuất giảm / hao hụt kho',
+    writeOffStockMessage: (qty: number, unit: string, item: string, typeLabel: string) => `Bạn sắp ghi nhận ${typeLabel} (${qty} ${unit}) cho "${item}". Số dư kho sẽ bị trừ ngay lập tức.`,
+    cancelTaskTitle: 'Xác nhận hủy công việc',
+    cancelTaskMessage: (title: string) => `Bạn chắc chắn muốn hủy công việc "${title}"? Thao tác này không thể hoàn tác.`,
+  },
+  activityActions: {
+    BOOKING_CREATED: 'Tạo đặt chỗ',
+    BOOKING_UPDATED: 'Cập nhật đặt chỗ',
+    BOOKING_STATUS_CHANGED: 'Đổi trạng thái đặt chỗ',
+    PAYMENT_RECORDED: 'Ghi nhận thanh toán',
+    TASK_CREATED: 'Tạo công việc',
+    TASK_UPDATED: 'Cập nhật công việc',
+    TASK_COMPLETED: 'Hoàn thành công việc',
+    ISSUE_REPORTED: 'Báo cáo sự cố',
+    ISSUE_ASSIGNED: 'Phân công bảo trì',
+    ISSUE_STATUS_CHANGED: 'Đổi trạng thái sự cố',
+    ISSUE_COST_UPDATED: 'Cập nhật chi phí bảo trì',
+    ASSET_CREATED: 'Đăng ký tài sản',
+    ASSET_UPDATED: 'Cập nhật tài sản',
+    PERSON_ADDED: 'Thêm nhân sự',
+    PERSON_UPDATED: 'Cập nhật nhân sự',
+    STAFF_ACCOUNT_PROVISIONED: 'Cấp tài khoản đăng nhập',
+    STAFF_PASSWORD_RESET: 'Đặt lại mật khẩu nhân sự',
+    STAFF_DEACTIVATED: 'Khóa tài khoản nhân sự',
+    LOCATION_CREATED: 'Tạo cơ sở mới',
+    LOCATION_UPDATED: 'Cập nhật cơ sở',
+    SPACE_CREATED: 'Tạo không gian mới',
+    SPACE_UPDATED: 'Cập nhật không gian',
+    INVENTORY_CATEGORY_CREATED: 'Tạo nhóm vật tư',
+    INVENTORY_ITEM_CREATED: 'Tạo vật tư tiêu hao',
+    INVENTORY_ITEM_UPDATED: 'Cập nhật vật tư',
+    STOCK_LOCATION_CREATED: 'Tạo vị trí kho',
+    STOCK_LOCATION_UPDATED: 'Cập nhật vị trí kho',
+    INVENTORY_SETTING_UPDATED: 'Cập nhật định mức tồn kho',
+    STOCK_MOVEMENT_STOCK_IN: 'Nhập kho',
+    STOCK_MOVEMENT_STOCK_OUT: 'Xuất kho',
+    STOCK_MOVEMENT_TRANSFER: 'Chuyển kho',
+    STOCK_MOVEMENT_CONSUMPTION: 'Tiêu hao vận hành',
+    STOCK_MOVEMENT_ADJUSTMENT_IN: 'Điều chỉnh tăng kho',
+    STOCK_MOVEMENT_ADJUSTMENT_OUT: 'Điều chỉnh giảm kho',
+    STOCK_MOVEMENT_DAMAGED: 'Ghi nhận hàng hỏng',
+    STOCK_MOVEMENT_LOST: 'Ghi nhận thất thoát kho',
+  } as Record<string, string>,
 
   // Operational home for staff without the booking workspace
   myWork: {
@@ -673,14 +762,19 @@ export const vi = {
 export type TranslationKeys = typeof vi;
 
 /**
- * Utility to format currency in Vietnamese dong / USD standard
+ * Utility to format currency safely across supported ISO currency codes
  */
 export function formatCurrency(amount: number, currency: string = 'VND'): string {
-  if (currency === 'USD') {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'USD' }).format(amount);
+  const normalized = (currency || 'VND').trim().toUpperCase();
+  if (!Number.isFinite(amount)) return `0 ${normalized === 'VND' ? '₫' : normalized}`;
+  if (normalized === 'VND') {
+    return `${Math.round(amount).toLocaleString('vi-VN')} ₫`;
   }
-  // Default format VND e.g. 1.500.000 ₫
-  return `${amount.toLocaleString('vi-VN')} ₫`;
+  try {
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: normalized }).format(amount);
+  } catch {
+    return `${amount.toLocaleString('vi-VN')} ${normalized}`;
+  }
 }
 
 /**

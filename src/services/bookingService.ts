@@ -29,13 +29,40 @@ export function validateBookingConflict(
     endDateTime: string;
   },
   existingBookings: Booking[],
-  maintenanceIssues: MaintenanceIssue[] = []
+  maintenanceIssues: MaintenanceIssue[] = [],
+  originalBooking?: Booking
 ): ConflictCheckResult {
   if (!newOrUpdatedBooking.spaceIds || newOrUpdatedBooking.spaceIds.length === 0) {
     return { hasConflict: false };
   }
 
   const activeBookingStatuses = ['pending', 'confirmed', 'checked_in'];
+  // Inactive/terminal bookings do not hold active reservations.
+  if (
+    newOrUpdatedBooking.bookingStatus &&
+    !activeBookingStatuses.includes(newOrUpdatedBooking.bookingStatus)
+  ) {
+    return { hasConflict: false };
+  }
+
+  // Metadata-only edits (guest contact, payment, notes) preserve the existing commitment
+  // and must remain allowed even if a critical maintenance incident is open on the room.
+  if (originalBooking) {
+    const sameSpaces =
+      originalBooking.spaceIds.length === newOrUpdatedBooking.spaceIds.length &&
+      [...originalBooking.spaceIds].sort().every(
+        (spaceId, idx) => spaceId === [...newOrUpdatedBooking.spaceIds].sort()[idx]
+      );
+    const sameStart =
+      new Date(originalBooking.startDateTime).getTime() ===
+      new Date(newOrUpdatedBooking.startDateTime).getTime();
+    const sameEnd =
+      new Date(originalBooking.endDateTime).getTime() ===
+      new Date(newOrUpdatedBooking.endDateTime).getTime();
+    if (sameSpaces && sameStart && sameEnd) {
+      return { hasConflict: false };
+    }
+  }
 
   // Check overlap with active bookings
   for (const booking of existingBookings) {

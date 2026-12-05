@@ -213,7 +213,7 @@ describe('Authorization Phase 1 read visibility', () => {
     expect((await rows('select id from public.bookings')).map((row) => row.id)).toEqual([id(203)]);
   });
 
-  it('gives Security presence identity only, while Accountant/Collaborator receive no Booking rows', async () => {
+  it('gives Security presence identity only and Accountant finance-only projection, while Collaborator receives no Booking rows', async () => {
     await asUser(6);
     const security = await projection('read_bookings_for_app');
     expect(security).toHaveLength(1);
@@ -221,11 +221,24 @@ describe('Authorization Phase 1 read visibility', () => {
     expect(security[0].customer_email).toBeNull();
     expect(security[0].customer_identification).toBeNull();
     expect(security[0].total_amount).toBeNull();
-    for (const user of [7, 8]) {
-      await asUser(user);
-      expect(await rows('select * from public.bookings')).toEqual([]);
-      expect(await projection('read_bookings_for_app')).toEqual([]);
-    }
+
+    await asUser(7); // Accountant: receives financial reconciliation fields, never guest contact/ID/notes
+    expect(await rows('select * from public.bookings')).toEqual([]);
+    const accountantBookings = await projection('read_bookings_for_app');
+    expect(accountantBookings).toHaveLength(1);
+    expect(accountantBookings[0].read_scope).toBe('finance');
+    expect(accountantBookings[0].total_amount).toBe(1150);
+    expect(accountantBookings[0].deposit_amount).toBe(500);
+    expect(accountantBookings[0].payment_status).toBe('partial');
+    expect(accountantBookings[0].customer_email).toBeNull();
+    expect(accountantBookings[0].customer_phone).toBeNull();
+    expect(accountantBookings[0].customer_identification).toBeNull();
+    expect(accountantBookings[0].notes).toBeNull();
+    expect(accountantBookings[0].special_requests).toBeNull();
+
+    await asUser(8); // Collaborator: receives no Booking rows
+    expect(await rows('select * from public.bookings')).toEqual([]);
+    expect(await projection('read_bookings_for_app')).toEqual([]);
   });
 
   it('preserves additive multi-role semantics without expanding Location scope', async () => {
@@ -263,6 +276,13 @@ describe('Authorization Phase 1 read visibility', () => {
     await asUser(5);
     expect(Number((await rows('select purchase_price from public.assets'))[0]?.purchase_price)).toBe(999999);
     expect(Number((await rows('select cost from public.maintenance_issues'))[0]?.cost)).toBe(777777);
+
+    await asUser(7); // Accountant reads full Asset/Maintenance/Stock financials & location Activity audit logs
+    expect((await projection('read_assets_for_app'))[0]?.purchase_price).toBe(999999);
+    expect((await projection('read_maintenance_for_app'))[0]?.cost).toBe(777777);
+    expect((await projection('read_stock_movements_for_app'))[0]?.read_scope).toBe('full');
+    expect(await rows('select id,location_id from public.activity_logs order by id')).toEqual([{ id: id(251), location_id: id(21) }]);
+
     await asUser(2);
     expect(await rows('select id,location_id from public.activity_logs order by id')).toEqual([{ id: id(251), location_id: id(21) }]);
   });

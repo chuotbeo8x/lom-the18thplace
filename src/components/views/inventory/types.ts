@@ -41,7 +41,7 @@ export interface MovementFormState {
   type: StockMovementType;
   fromStockLocationId: string;
   toStockLocationId: string;
-  quantity: number;
+  quantity: number | string;
   reason: string;
   note: string;
 }
@@ -52,7 +52,7 @@ export interface NewItemFormState {
   code: string;
   description: string;
   baseUnit: string;
-  minimumStock: number;
+  minimumStock: number | string;
 }
 
 export interface NewCategoryFormState {

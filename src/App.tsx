@@ -3,6 +3,7 @@ import { useApp } from './context/AppContext';
 import { SupabaseAppProvider } from './context/SupabaseAppProvider';
 import { AppShell } from './components/layout/AppShell';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { PageSkeleton } from './components/common/Skeleton';
 import { vi } from './locales/vi';
 import { TodayView } from './components/views/TodayView';
 import { OperationalTodayView } from './components/views/OperationalTodayView';
@@ -28,7 +29,13 @@ type LazyView = React.FC<any> & { preload: () => Promise<unknown> };
 function lazyView<K extends string>(load: () => Promise<Record<K, React.ComponentType<any>>>, name: K): LazyView {
   let Loaded: React.ComponentType<any> | null = null;
   let pending: Promise<React.ComponentType<any>> | null = null;
-  const preload = () => (pending ??= load().then((module) => (Loaded = module[name])));
+  const preload = () => (pending ??= load().then(
+    (module) => (Loaded = module[name]),
+    (err) => {
+      pending = null;
+      throw err;
+    },
+  ));
   const Suspending = React.lazy(() => preload().then((component) => ({ default: component })));
   const View = ((props: any) => (Loaded ? <Loaded {...props} /> : <Suspending {...props} />)) as LazyView;
   View.displayName = name;
@@ -48,10 +55,11 @@ const InventoryView = lazyView(() => import('./components/views/InventoryView'),
 const OperationalInventoryView = lazyView(() => import('./components/views/OperationalInventoryView'), 'OperationalInventoryView');
 const PeopleView = lazyView(() => import('./components/views/PeopleView'), 'PeopleView');
 const PeopleDirectoryView = lazyView(() => import('./components/views/PeopleDirectoryView'), 'PeopleDirectoryView');
+const FinanceReportsView = lazyView(() => import('./components/views/FinanceReportsView'), 'FinanceReportsView');
 const ActivityView = lazyView(() => import('./components/views/ActivityView'), 'ActivityView');
 const LocationOverview = lazyView(() => import('./components/views/LocationOverview'), 'LocationOverview');
 
-const LAZY_VIEWS = [LocationsView, SpacesView, OperationalSpacesView, BookingsView, CalendarView, TasksView, MaintenanceView, AssetsView, InventoryView, OperationalInventoryView, PeopleView, PeopleDirectoryView, ActivityView, LocationOverview];
+const LAZY_VIEWS = [LocationsView, SpacesView, OperationalSpacesView, BookingsView, CalendarView, TasksView, MaintenanceView, AssetsView, InventoryView, OperationalInventoryView, FinanceReportsView, PeopleView, PeopleDirectoryView, ActivityView, LocationOverview];
 
 /** Load every screen chunk (used on idle in the browser and by tests). */
 export function preloadViews(): Promise<unknown> {
@@ -59,27 +67,27 @@ export function preloadViews(): Promise<unknown> {
 }
 
 function ViewLoading() {
-  return <div role="status" className="px-4 py-12 text-center text-sm text-slate-500">{vi.app.loadingView}</div>;
+  return <PageSkeleton />;
 }
 
 function NoLocationAccess() {
   const { runMutation, mutationPending, mutationError } = useMutation();
 
   return (
-    <div className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
+    <div className="min-h-dvh grid place-items-center bg-slate-50 p-6 text-center">
       <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-bold text-slate-900">Tài khoản chưa được phân quyền cơ sở</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Phiên đăng nhập vẫn hợp lệ nhưng hiện không có cơ sở nào được cấp quyền cho tài khoản này.
+        <h1 className="text-lg font-bold text-slate-900">{vi.common.noLocationAccessTitle}</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          {vi.common.noLocationAccessBody}
         </p>
-        {mutationError && <p role="alert" className="mt-3 text-xs text-red-600">{mutationError}</p>}
+        {mutationError && <p role="alert" className="mt-3 text-xs text-rose-700">{mutationError}</p>}
         <button
           type="button"
           disabled={mutationPending}
           onClick={() => void runMutation(signOutSupabase)}
-          className="mt-5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+          className="mt-5 min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
-          Đăng xuất
+          {mutationPending ? vi.common.signingOut : vi.shell.logout}
         </button>
       </div>
     </div>
@@ -88,7 +96,7 @@ function NoLocationAccess() {
 
 const GLOBAL_TO_LOCATION_VIEW: Partial<Record<AppViewId, AppViewId>> = {
   today: 'loc_overview', locations: 'loc_overview', spaces: 'loc_spaces', bookings: 'loc_bookings', calendar: 'loc_calendar', tasks: 'loc_tasks',
-  maintenance: 'loc_maintenance', assets: 'loc_assets', inventory: 'loc_inventory', people: 'loc_people', activity: 'loc_activity',
+  maintenance: 'loc_maintenance', assets: 'loc_assets', inventory: 'loc_inventory', finance: 'loc_finance', people: 'loc_people', activity: 'loc_activity',
 };
 
 export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } = {}) {
@@ -107,27 +115,30 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
   // if a stale selected Location survives for one render while authorization is
   // revalidating, so old Location tabs/content never flash before provider state
   // finishes converging.
+  const autoSelectedForRef = React.useRef<string | null>(null);
+
   const authorizedLocationId = currentLocationId && locations.some((location) => location.id === currentLocationId)
     ? currentLocationId
     : null;
-  const effectiveTab = resolveAuthorizedAppView(currentUser, currentTab, authorizedLocationId);
+  const isInitialSingleLocationAuto = locations.length === 1 && autoSelectedForRef.current !== currentUser.id && !authorizedLocationId;
+  const effectiveLocationId = authorizedLocationId ?? (isInitialSingleLocationAuto ? locations[0].id : null);
+  const requestedOrLocationTab = isInitialSingleLocationAuto ? (GLOBAL_TO_LOCATION_VIEW[currentTab] ?? currentTab) : currentTab;
+  const effectiveTab = resolveAuthorizedAppView(currentUser, requestedOrLocationTab, effectiveLocationId);
   const canAdministerSpaces = locations.some((location) => canManageSpaceDefinition(currentUser, location.id));
   const canAdministerInventory = canManageInventoryCatalog(currentUser) || locations.some(
     (location) => canManageStockLocationsAtLocation(currentUser, location.id)
   );
   const hasBookingWorkspace = canAccessAppView(currentUser, 'bookings');
 
-  // A Realtime bootstrap can change authority while the same view stays mounted.
-  // Discard entity/editor state from the previous authority, including in the
-  // global workspace. Stable sets preserve unsaved work on ordinary refreshes.
+  // Discard entity/editor state only when the caller's organization, identity, roles,
+  // assigned locations, or selected workspace change — never on org-wide location adds.
   const authorizationScopeKey = JSON.stringify([
     organization.id,
     currentUser.id,
     currentUser.status,
     [...currentUser.roles].sort(),
     [...(currentUser.assignedLocationIds ?? [])].sort(),
-    locations.map((location) => location.id).sort(),
-    authorizedLocationId,
+    effectiveLocationId,
   ]);
 
   React.useEffect(() => {
@@ -139,10 +150,6 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
     }
   }, [authorizedLocationId, currentLocationId, currentTab, effectiveTab, setCurrentLocationId]);
 
-  // Staff assigned to exactly one Location start in that Location's workspace (where
-  // its rooms board lives) instead of the all-Locations scope. Done once per account,
-  // so choosing "all Locations" afterwards is respected.
-  const autoSelectedForRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (locations.length !== 1 || autoSelectedForRef.current === currentUser.id) return;
     autoSelectedForRef.current = currentUser.id;
@@ -159,7 +166,7 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
   }
 
   const selectAuthorizedTab = (requested: string) => {
-    setCurrentTab(resolveAuthorizedAppView(currentUser, requested, authorizedLocationId));
+    setCurrentTab(resolveAuthorizedAppView(currentUser, requested, effectiveLocationId));
   };
 
   const handleOpenWorkspace = (locId: string) => {
@@ -197,6 +204,9 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
       case 'inventory':
       case 'loc_inventory':
         return canAdministerInventory ? <InventoryView /> : <OperationalInventoryView />;
+      case 'finance':
+      case 'loc_finance':
+        return <FinanceReportsView />;
       case 'people':
       case 'loc_people':
         return canManagePeopleAccess(currentUser) ? <PeopleView /> : <PeopleDirectoryView />;
