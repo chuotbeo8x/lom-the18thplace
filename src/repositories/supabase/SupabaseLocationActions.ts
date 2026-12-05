@@ -1,9 +1,23 @@
 import type { Location } from '../../types';
 import { requireSupabase } from '../../lib/supabase';
 import { mapLocationRow } from './mappers';
+import { isMissingRpc } from './missingRpc';
 
 export type CreateLocationInput = Omit<Location, 'id' | 'managerIds' | 'createdAt' | 'updatedAt'>;
 export type UpdateLocationInput = Omit<Location, 'organizationId' | 'managerIds' | 'createdAt' | 'updatedAt'>;
+
+const DEFAULT_WEEKEND_DAYS = [5, 6];
+
+function normalizeWeekendDays(days?: number[]): number[] {
+  if (!Array.isArray(days)) return [...DEFAULT_WEEKEND_DAYS];
+  return [...new Set(days.map(Number))].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort((a, b) => a - b);
+}
+
+function weekendDaysEqual(a?: number[], b?: number[]): boolean {
+  const left = normalizeWeekendDays(a);
+  const right = normalizeWeekendDays(b);
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
 
 function locationPayload(input: CreateLocationInput | UpdateLocationInput) {
   return {
@@ -35,6 +49,28 @@ export class SupabaseLocationActions {
       .single();
 
     if (error) throw error;
+
+    const needsBookingSettings =
+      input.publicBookable === true ||
+      (input.weekendDays !== undefined && !weekendDaysEqual(input.weekendDays, DEFAULT_WEEKEND_DAYS));
+
+    if (needsBookingSettings) {
+      const { error: settingsError } = await client.rpc('update_location_booking_settings', {
+        p_location_id: data.id,
+        p_public_bookable: Boolean(input.publicBookable),
+        p_weekend_days: normalizeWeekendDays(input.weekendDays),
+      });
+      if (settingsError) throw settingsError;
+
+      const { data: reloaded, error: reloadError } = await client
+        .from('locations')
+        .select('*')
+        .eq('id', data.id)
+        .single();
+      if (reloadError) throw reloadError;
+      return mapLocationRow(reloaded);
+    }
+
     return mapLocationRow(data);
   }
 
@@ -57,6 +93,21 @@ export class SupabaseLocationActions {
       p_status: payload.status,
     });
     if (error) throw error;
+
+    if (input.publicBookable !== undefined || input.weekendDays !== undefined) {
+      const weekendDays = normalizeWeekendDays(input.weekendDays);
+      const { error: bookingError } = await client.rpc('update_location_booking_settings', {
+        p_location_id: input.id,
+        p_public_bookable: Boolean(input.publicBookable),
+        p_weekend_days: weekendDays,
+      });
+      if (bookingError) {
+        const isDefaultOnly = !input.publicBookable && weekendDaysEqual(weekendDays, DEFAULT_WEEKEND_DAYS);
+        if (!(isMissingRpc(bookingError) && isDefaultOnly)) {
+          throw bookingError;
+        }
+      }
+    }
 
     const { data, error: reloadError } = await client
       .from('locations')

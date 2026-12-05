@@ -23,6 +23,29 @@ function definitionChanged(current: Space, input: UpdateSpaceInput): boolean {
     || !arraysEqual(current.amenities, input.amenities);
 }
 
+function hasExplicitSpacePricing(input: CreateSpaceInput): boolean {
+  const currency = (input.currency ?? 'VND').trim().toUpperCase();
+  return input.publicBookable === true
+    || input.nightlyRate != null
+    || input.weekendRate != null
+    || (input.cleaningFee ?? 0) > 0
+    || input.includedGuests != null
+    || (input.extraGuestFee ?? 0) > 0
+    || currency !== 'VND';
+}
+
+function pricingChanged(current: Space, input: UpdateSpaceInput): boolean {
+  const publicBookable = input.publicBookable !== undefined && Boolean(current.publicBookable) !== Boolean(input.publicBookable);
+  const nightlyRate = input.nightlyRate !== undefined && (current.nightlyRate ?? null) !== (input.nightlyRate ?? null);
+  const weekendRate = input.weekendRate !== undefined && (current.weekendRate ?? null) !== (input.weekendRate ?? null);
+  const cleaningFee = input.cleaningFee !== undefined && Number(current.cleaningFee ?? 0) !== Number(input.cleaningFee ?? 0);
+  const includedGuests = input.includedGuests !== undefined && (current.includedGuests ?? null) !== (input.includedGuests ?? null);
+  const extraGuestFee = input.extraGuestFee !== undefined && Number(current.extraGuestFee ?? 0) !== Number(input.extraGuestFee ?? 0);
+  const currency = input.currency !== undefined
+    && (current.currency ?? 'VND').trim().toUpperCase() !== input.currency.trim().toUpperCase();
+  return publicBookable || nightlyRate || weekendRate || cleaningFee || includedGuests || extraGuestFee || currency;
+}
+
 export class SupabaseSpaceActions {
   async create(input: CreateSpaceInput): Promise<Space> {
     const client = requireSupabase();
@@ -41,10 +64,25 @@ export class SupabaseSpaceActions {
     });
     if (error) throw error;
 
+    const spaceId = String(id);
+    if (hasExplicitSpacePricing(input)) {
+      const { error: pricingError } = await client.rpc('update_space_pricing', {
+        p_space_id: spaceId,
+        p_public_bookable: Boolean(input.publicBookable),
+        p_nightly_rate: input.nightlyRate ?? null,
+        p_weekend_rate: input.weekendRate ?? null,
+        p_cleaning_fee: input.cleaningFee ?? 0,
+        p_included_guests: input.includedGuests ?? null,
+        p_extra_guest_fee: input.extraGuestFee ?? 0,
+        p_currency: (input.currency ?? 'VND').trim().toUpperCase() || 'VND',
+      });
+      if (pricingError) throw pricingError;
+    }
+
     const { data, error: readError } = await client
       .from('spaces')
       .select(SPACE_SELECT)
-      .eq('id', String(id))
+      .eq('id', spaceId)
       .single();
     if (readError) throw readError;
     return mapSpaceRow(data);
@@ -77,6 +115,20 @@ export class SupabaseSpaceActions {
         p_amenities: input.amenities,
       });
       if (error) throw error;
+    }
+
+    if (pricingChanged(current, input)) {
+      const { error: pricingError } = await client.rpc('update_space_pricing', {
+        p_space_id: input.id,
+        p_public_bookable: input.publicBookable !== undefined ? Boolean(input.publicBookable) : Boolean(current.publicBookable),
+        p_nightly_rate: input.nightlyRate !== undefined ? (input.nightlyRate ?? null) : (current.nightlyRate ?? null),
+        p_weekend_rate: input.weekendRate !== undefined ? (input.weekendRate ?? null) : (current.weekendRate ?? null),
+        p_cleaning_fee: input.cleaningFee !== undefined ? (input.cleaningFee ?? 0) : (current.cleaningFee ?? 0),
+        p_included_guests: input.includedGuests !== undefined ? (input.includedGuests ?? null) : (current.includedGuests ?? null),
+        p_extra_guest_fee: input.extraGuestFee !== undefined ? (input.extraGuestFee ?? 0) : (current.extraGuestFee ?? 0),
+        p_currency: (input.currency ?? current.currency ?? 'VND').trim().toUpperCase() || 'VND',
+      });
+      if (pricingError) throw pricingError;
     }
 
     if (current.operationalStatus !== input.operationalStatus) {

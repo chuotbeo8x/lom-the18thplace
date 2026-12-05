@@ -1,8 +1,8 @@
 import { requireSupabase } from '../../lib/supabase';
-import type { ActivityLog, Asset, BookingPayment, InventoryCategory, InventoryItem, LocationInventorySetting, MaintenanceIssue, StockBalance, StockLocation, StockMovement, Task } from '../../types';
+import type { ActivityLog, Asset, BookingPayment, BookingVoucher, InventoryCategory, InventoryItem, LocationInventorySetting, MaintenanceIssue, SpaceRateRule, StockBalance, StockLocation, StockMovement, Task } from '../../types';
 import { fetchAllRows } from './fetchAllRows';
 import { isMissingRpc } from './missingRpc';
-import { mapActivityRow, mapAssetRow, mapBookingPaymentRow, mapInventoryCategoryRow, mapInventoryItemRow, mapLocationInventorySettingRow, mapMaintenanceRow, mapStockBalanceRow, mapStockLocationRow, mapStockMovementRow, mapTaskRow } from './operationalMappers';
+import { mapActivityRow, mapAssetRow, mapBookingPaymentRow, mapBookingVoucherRow, mapInventoryCategoryRow, mapInventoryItemRow, mapLocationInventorySettingRow, mapMaintenanceRow, mapSpaceRateRuleRow, mapStockBalanceRow, mapStockLocationRow, mapStockMovementRow, mapTaskRow } from './operationalMappers';
 
 const locationSelect = '*, locations!inner(organization_id)';
 
@@ -53,6 +53,24 @@ export const SupabaseOperationalReader = {
       throw error;
     }
     return (Array.isArray(data) ? data : []).map(mapBookingPaymentRow);
+  },
+  spaceRateRules: async (orgId: string): Promise<SpaceRateRule[]> => {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('read_space_rate_rules_for_app', { p_organization_id: orgId });
+    if (error) {
+      if (isMissingRpc(error)) return [];
+      throw error;
+    }
+    return (Array.isArray(data) ? data : []).map(mapSpaceRateRuleRow);
+  },
+  bookingVouchers: async (orgId: string): Promise<BookingVoucher[]> => {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('read_booking_vouchers_for_app', { p_organization_id: orgId });
+    if (error) {
+      if (isMissingRpc(error)) return [];
+      throw error;
+    }
+    return (Array.isArray(data) ? data : []).map(mapBookingVoucherRow);
   },
   maintenance: (orgId: string): Promise<MaintenanceIssue[]> => projectedRows('read_maintenance_for_app', orgId, mapMaintenanceRow),
   inventoryCategories: (orgId: string): Promise<InventoryCategory[]> => rows('inventory_categories', '*', (q) => q.eq('organization_id', orgId), [{ column: 'name' }, { column: 'id' }], byId, mapInventoryCategoryRow),

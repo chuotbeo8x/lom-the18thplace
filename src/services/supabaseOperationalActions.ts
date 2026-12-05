@@ -1,6 +1,7 @@
 import type {
   Asset,
   BookingPaymentType,
+  BookingQuoteResult,
   InventoryCategory,
   InventoryItem,
   IssueStatus,
@@ -8,8 +9,11 @@ import type {
   MaintenanceIssue,
   PaymentMethod,
   Person,
+  RateAdjustmentType,
+  SpaceRateRuleType,
   StockLocation,
   Task,
+  VoucherDiscountType,
 } from '../types';
 import { requireSupabase } from '../lib/supabase';
 
@@ -368,4 +372,130 @@ export async function logActivity(input: {
     console.warn('Activity log append failed after a canonical mutation:', error);
     return '';
   }
+}
+
+export interface UpsertSpaceRateRuleInput {
+  id?: string | null;
+  locationId: string;
+  spaceId?: string | null;
+  name: string;
+  ruleType: SpaceRateRuleType;
+  startDate: string;
+  endDate: string;
+  daysOfWeek?: number[] | null;
+  adjustmentType: RateAdjustmentType;
+  adjustmentValue: number;
+  minNights?: number;
+  allowPromotion?: boolean;
+  priority?: number;
+  active?: boolean;
+}
+
+export async function upsertSpaceRateRule(input: UpsertSpaceRateRuleInput): Promise<string> {
+  const client = requireSupabase();
+  const days =
+    input.daysOfWeek && input.daysOfWeek.length > 0
+      ? [...new Set(input.daysOfWeek.map(Number))].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort((a, b) => a - b)
+      : null;
+
+  const { data, error } = await client.rpc('upsert_space_rate_rule', {
+    p_id: input.id ?? null,
+    p_location_id: input.locationId,
+    p_space_id: input.spaceId || null,
+    p_name: input.name.trim(),
+    p_rule_type: input.ruleType,
+    p_start_date: input.startDate,
+    p_end_date: input.endDate,
+    p_days_of_week: days,
+    p_adjustment_type: input.adjustmentType,
+    p_adjustment_value: input.adjustmentValue,
+    p_min_nights: input.minNights ?? 1,
+    p_allow_promotion: input.allowPromotion ?? false,
+    p_priority: input.priority ?? 0,
+    p_active: input.active ?? true,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function deleteSpaceRateRule(ruleId: string): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('delete_space_rate_rule', {
+    p_rule_id: ruleId,
+  });
+  if (error) throw error;
+}
+
+export interface UpsertBookingVoucherInput {
+  id?: string | null;
+  locationId: string;
+  spaceId?: string | null;
+  code: string;
+  name: string;
+  discountType: VoucherDiscountType;
+  discountValue: number;
+  maxDiscountAmount?: number | null;
+  minSubtotal?: number;
+  minNights?: number;
+  validFrom?: string | null;
+  validTo?: string | null;
+  maxUses?: number | null;
+  allowOnHoliday?: boolean;
+  stackableWithPromotion?: boolean;
+  active?: boolean;
+}
+
+export async function upsertBookingVoucher(input: UpsertBookingVoucherInput): Promise<string> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('upsert_booking_voucher', {
+    p_id: input.id ?? null,
+    p_location_id: input.locationId,
+    p_space_id: input.spaceId || null,
+    p_code: input.code.trim().toUpperCase(),
+    p_name: input.name.trim(),
+    p_discount_type: input.discountType,
+    p_discount_value: input.discountValue,
+    p_max_discount_amount: input.maxDiscountAmount ?? null,
+    p_min_subtotal: input.minSubtotal ?? 0,
+    p_min_nights: input.minNights ?? 1,
+    p_valid_from: input.validFrom || null,
+    p_valid_to: input.validTo || null,
+    p_max_uses: input.maxUses ?? null,
+    p_allow_on_holiday: input.allowOnHoliday ?? false,
+    p_stackable_with_promotion: input.stackableWithPromotion ?? false,
+    p_active: input.active ?? true,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function deleteBookingVoucher(voucherId: string): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('delete_booking_voucher', {
+    p_voucher_id: voucherId,
+  });
+  if (error) throw error;
+}
+
+export interface QuoteBookingPricingParams {
+  locationId: string;
+  spaceIds: string[];
+  checkIn: string;
+  checkOut: string;
+  guestCount?: number;
+  voucherCode?: string | null;
+}
+
+export async function quoteBookingPricing(params: QuoteBookingPricingParams): Promise<BookingQuoteResult> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('quote_booking_pricing', {
+    p_location_id: params.locationId,
+    p_space_ids: params.spaceIds,
+    p_check_in: params.checkIn,
+    p_check_out: params.checkOut,
+    p_guest_count: params.guestCount ?? 1,
+    p_voucher_code: params.voucherCode?.trim() || null,
+  });
+  if (error) throw error;
+  return data as BookingQuoteResult;
 }

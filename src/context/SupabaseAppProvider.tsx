@@ -36,7 +36,10 @@ import {
   createPerson,
   createStockLocation,
   createTask,
+  deleteBookingVoucher,
+  deleteSpaceRateRule,
   logActivity as logSupabaseActivity,
+  quoteBookingPricing as quoteBookingPricingAction,
   recordBookingPayment as recordBookingPaymentAction,
   setChecklistItemCompleted,
   setMaintenanceIssueCost,
@@ -46,7 +49,9 @@ import {
   updatePerson,
   updateStockLocation,
   updateTask,
+  upsertBookingVoucher,
   upsertLocationInventorySetting,
+  upsertSpaceRateRule,
 } from '../services/supabaseOperationalActions';
 import { hasCapabilityWithLocation } from '../services/permissionService';
 import { validateBookingConflict } from '../services/bookingService';
@@ -842,6 +847,8 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     spaces: data.spaces,
     bookings: data.bookings,
     bookingPayments: data.bookingPayments ?? [],
+    spaceRateRules: data.spaceRateRules ?? [],
+    bookingVouchers: data.bookingVouchers ?? [],
     tasks: data.tasks,
     people: data.people,
     assets: data.assets,
@@ -862,6 +869,25 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     addSpace,
     updateSpace,
     updateSpaceStatuses,
+    saveSpaceRateRule: async (input) => {
+      const id = await upsertSpaceRateRule(input);
+      await refresh();
+      return id;
+    },
+    removeSpaceRateRule: async (ruleId) => {
+      await deleteSpaceRateRule(ruleId);
+      await refresh();
+    },
+    saveBookingVoucher: async (input) => {
+      const id = await upsertBookingVoucher(input);
+      await refresh();
+      return id;
+    },
+    removeBookingVoucher: async (voucherId) => {
+      await deleteBookingVoucher(voucherId);
+      await refresh();
+    },
+    quoteBookingPricing: quoteBookingPricingAction,
     createBooking,
     updateBooking,
     updateBookingStatus,

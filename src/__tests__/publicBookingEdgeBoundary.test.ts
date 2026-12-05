@@ -1,0 +1,219 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  handler,
+  PublicBookingError,
+  type PublicBookingDependencies,
+} from '../../supabase/functions/public-booking/handler';
+import { createPublicBooking, searchPublicAvailability } from '../../supabase/functions/public-booking/execute';
+
+function makeDeps(overrides: Partial<PublicBookingDependencies> = {}): PublicBookingDependencies {
+  return {
+    listLocations: vi.fn(async () => [{ id: '11111111-1111-1111-1111-111111111111', name: 'Villa HN' }]),
+    searchAvailability: vi.fn(async () => ({ spaces: [] })),
+    quoteBooking: vi.fn(async () => ({ totalAmount: 1000000 })),
+    createBooking: vi.fn(async () => ({ bookingId: 'b-1', bookingCode: 'ABC123', bookingStatus: 'pending' })),
+    consumeRateLimit: vi.fn(async () => true),
+    verifyTurnstile: vi.fn(async () => true),
+    ...overrides,
+  };
+}
+
+const VALID_BODY = {
+  locationId: '11111111-1111-1111-1111-111111111111',
+  spaceIds: ['22222222-2222-2222-2222-222222222222'],
+  checkIn: '2028-05-10',
+  checkOut: '2028-05-12',
+  guestCount: 2,
+  customerName: 'Nguyễn Văn A',
+  customerPhone: '0901234567',
+  customerEmail: 'a@example.com',
+  voucherCode: 'WELCOME10',
+  turnstileToken: 'valid-turnstile-token',
+};
+
+describe('public-booking Edge Function HTTP & security boundaries', () => {
+  it('enforces CORS allow-list and fails closed when requireAllowedOrigins is true', async () => {
+    const fnClosed = handler(makeDeps(), { allowedOrigins: [], requireAllowedOrigins: true });
+    const deniedNoList = await fnClosed(
+      new Request('https://edge.test/public-booking/locations', { headers: { Origin: 'https://booking.the18thplace.vn' } }),
+    );
+    expect(deniedNoList.status).toBe(403);
+    expect(await deniedNoList.json()).toMatchObject({ error: 'origin_not_allowed' });
+
+    const fnAllow = handler(makeDeps(), { allowedOrigins: ['https://booking.the18thplace.vn'], requireAllowedOrigins: true });
+    const deniedOther = await fnAllow(
+      new Request('https://edge.test/public-booking/locations', { headers: { Origin: 'https://evil.example' } }),
+    );
+    expect(deniedOther.status).toBe(403);
+
+    const allowed = await fnAllow(
+      new Request('https://edge.test/public-booking/locations', { headers: { Origin: 'https://booking.the18thplace.vn' } }),
+    );
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe('https://booking.the18thplace.vn');
+    expect(allowed.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('rate limits callers before Turnstile verification or DB execution', async () => {
+    const verifyTurnstile = vi.fn(async () => true);
+    const createBooking = vi.fn();
+    const fn = handler(
+      makeDeps({
+        consumeRateLimit: vi.fn(async () => false),
+        verifyTurnstile,
+        createBooking,
+      }),
+      { requireTurnstile: true },
+    );
+
+    const res = await fn(
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-key-12345678' },
+        body: JSON.stringify(VALID_BODY),
+      }),
+    );
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ error: 'rate_limited' });
+    expect(verifyTurnstile).not.toHaveBeenCalled();
+    expect(createBooking).not.toHaveBeenCalled();
+  });
+
+  it('requires valid Turnstile, Idempotency-Key, and rejects honeypot spam', async () => {
+    const createBooking = vi.fn();
+    const fn = handler(
+      makeDeps({
+        verifyTurnstile: vi.fn(async (token) => token === 'good-token'),
+        createBooking,
+      }),
+      { requireTurnstile: true },
+    );
+
+    const missingIdem = await fn(
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...VALID_BODY, turnstileToken: 'good-token' }),
+      }),
+    );
+    expect(missingIdem.status).toBe(400);
+    expect(await missingIdem.json()).toMatchObject({ error: 'invalid_idempotency_key' });
+
+    const botHoneypot = await fn(
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-key-12345678' },
+        body: JSON.stringify({ ...VALID_BODY, website: 'https://spam.invalid', turnstileToken: 'good-token' }),
+      }),
+    );
+    expect(botHoneypot.status).toBe(400);
+    expect(createBooking).not.toHaveBeenCalled();
+
+    const missingTurnstile = await fn(
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-key-12345678' },
+        body: JSON.stringify({ ...VALID_BODY, turnstileToken: '' }),
+      }),
+    );
+    expect(missingTurnstile.status).toBe(400);
+    expect(await missingTurnstile.json()).toMatchObject({ error: 'turnstile_required' });
+
+    const badTurnstile = await fn(
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-key-12345678' },
+        body: JSON.stringify({ ...VALID_BODY, turnstileToken: 'bad-token' }),
+      }),
+    );
+    expect(badTurnstile.status).toBe(403);
+    expect(await badTurnstile.json()).toMatchObject({ error: 'turnstile_verification_failed' });
+    expect(createBooking).not.toHaveBeenCalled();
+  });
+
+  it('ignores client-supplied price/status fields and builds deterministic requestHash', async () => {
+    const createBooking = vi.fn(async (input) => ({ id: 'b-1', hash: input.requestHash }));
+    const fn = handler(makeDeps({ createBooking }), { requireTurnstile: false });
+
+    const res1 = await fn(
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-key-12345678' },
+        body: JSON.stringify({ ...VALID_BODY, totalAmount: 1, discountAmount: 99999999, bookingStatus: 'confirmed' }),
+      }),
+    );
+    const res2 = await fn(
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-key-12345678' },
+        body: JSON.stringify(VALID_BODY),
+      }),
+    );
+    expect(res1.status).toBe(201);
+    expect(res2.status).toBe(201);
+    const call1 = createBooking.mock.calls[0][0];
+    const call2 = createBooking.mock.calls[1][0];
+    expect(call1).not.toHaveProperty('totalAmount');
+    expect(call1).not.toHaveProperty('discountAmount');
+    expect(call1).not.toHaveProperty('bookingStatus');
+    expect(call1.requestHash).toBe(call2.requestHash);
+  });
+
+  it('maps SQLSTATE 23P01 and domain errors cleanly without leaking raw SQL errors', async () => {
+    const sqlOverlap: any = {
+      begin: async (cb: any) =>
+        cb(async () => {
+          throw Object.assign(new Error('conflicting key value violates exclusion constraint'), { code: '23P01' });
+        }),
+    };
+    await expect(
+      createPublicBooking(sqlOverlap, {
+        idempotencyKey: 'idem-key-12345678',
+        requestHash: 'hash',
+        locationId: VALID_BODY.locationId,
+        spaceIds: VALID_BODY.spaceIds,
+        checkIn: VALID_BODY.checkIn,
+        checkOut: VALID_BODY.checkOut,
+        guestCount: 2,
+        customerName: 'A',
+        customerPhone: '0901234567',
+        customerEmail: null,
+        specialRequests: null,
+        voucherCode: null,
+      }),
+    ).rejects.toMatchObject({ code: 'space_not_available', status: 409 });
+
+    const sqlSecretCrash: any = async () => {
+      throw new Error('postgres://secret-connection-string/db failed');
+    };
+    await expect(
+      searchPublicAvailability(sqlSecretCrash, {
+        locationId: VALID_BODY.locationId,
+        checkIn: VALID_BODY.checkIn,
+        checkOut: VALID_BODY.checkOut,
+        guestCount: 2,
+        voucherCode: null,
+      }),
+    ).rejects.toMatchObject({ code: 'public_booking_operation_failed', status: 503 });
+
+    const fn = handler(
+      makeDeps({
+        createBooking: vi.fn(async () => {
+          throw new PublicBookingError('phone_pending_limit_reached', 429);
+        }),
+      }),
+      { requireTurnstile: false },
+    );
+    const phoneCapRes = await fn(
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-key-12345678' },
+        body: JSON.stringify(VALID_BODY),
+      }),
+    );
+    expect(phoneCapRes.status).toBe(429);
+    const json = await phoneCapRes.json();
+    expect(json.error).toBe('phone_pending_limit_reached');
+    expect(json.message).toContain('chờ xác nhận');
+  });
+});

@@ -16,6 +16,8 @@ export interface Location {
   defaultCheckOutTime: string;
   status: LocationStatus;
   managerIds: string[];
+  publicBookable?: boolean;
+  weekendDays?: number[];
   createdAt: string;
   updatedAt: string;
 }
@@ -52,6 +54,13 @@ export interface Space {
   operationalStatus: SpaceOperationalStatus;
   occupancyStatus: SpaceOccupancyStatus;
   housekeepingStatus: SpaceHousekeepingStatus;
+  publicBookable?: boolean;
+  nightlyRate?: number | null;
+  weekendRate?: number | null;
+  cleaningFee?: number;
+  includedGuests?: number | null;
+  extraGuestFee?: number;
+  currency?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -111,12 +120,15 @@ export interface Booking {
   pricing: {
     baseAmount: number;
     cleaningFee?: number;
+    extraGuestFeeTotal?: number;
     taxAmount?: number;
     discountAmount?: number;
     totalAmount: number;
     currency: string;
   };
   depositAmount?: number;
+  voucherId?: string;
+  voucherCode?: string;
   notes?: string;
   specialRequests?: string;
   createdBy: string;
@@ -378,4 +390,99 @@ export interface ItemStockSummary {
   totalQuantity: number;
   minimumStock: number;
   status: LowStockStatus;
+}
+
+export type SpaceRateRuleType = 'holiday' | 'promotion' | 'custom';
+export type RateAdjustmentType = 'fixed_price' | 'percent' | 'fixed_delta';
+
+export interface SpaceRateRule {
+  id: string;
+  organizationId: string;
+  locationId: string;
+  spaceId?: string;
+  name: string;
+  ruleType: SpaceRateRuleType;
+  startDate: string;
+  endDate: string;
+  daysOfWeek?: number[];
+  adjustmentType: RateAdjustmentType;
+  adjustmentValue: number;
+  minNights: number;
+  allowPromotion: boolean;
+  priority: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type VoucherDiscountType = 'percent' | 'fixed_amount';
+
+export interface BookingVoucher {
+  id: string;
+  organizationId: string;
+  locationId: string;
+  spaceId?: string;
+  code: string;
+  name: string;
+  discountType: VoucherDiscountType;
+  discountValue: number;
+  maxDiscountAmount?: number;
+  minSubtotal: number;
+  minNights: number;
+  validFrom?: string;
+  validTo?: string;
+  maxUses?: number;
+  usedCount: number;
+  allowOnHoliday: boolean;
+  stackableWithPromotion: boolean;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingQuoteAppliedRule {
+  id: string;
+  name: string;
+  ruleType: SpaceRateRuleType;
+  adjustmentType: RateAdjustmentType;
+  adjustmentValue: number;
+}
+
+export interface BookingQuoteNightlyItem {
+  date: string;
+  spaceId: string;
+  spaceName: string;
+  dayOfWeek: number;
+  baseKind: 'weekday' | 'weekend';
+  baseRate: number;
+  afterOverride: number;
+  promotionDiscount: number;
+  finalRate: number;
+  overrideRule: string | null;
+  promotionRule: string | null;
+}
+
+export interface BookingQuoteResult {
+  locationId: string;
+  checkIn: string;
+  checkOut: string;
+  startAt: string;
+  endAt: string;
+  nights: number;
+  guestCount: number;
+  includedGuests: number;
+  extraGuests: number;
+  roomSubtotal: number;
+  extraGuestFeeTotal: number;
+  baseAmount: number;
+  cleaningFee: number;
+  promotionDiscount: number;
+  voucherDiscount: number;
+  discountAmount: number;
+  totalAmount: number;
+  currency: string;
+  voucherId: string | null;
+  voucherCode: string | null;
+  appliedRules: BookingQuoteAppliedRule[];
+  nightlyBreakdown: BookingQuoteNightlyItem[];
 }

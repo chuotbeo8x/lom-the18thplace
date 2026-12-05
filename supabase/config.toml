@@ -4,3 +4,7 @@ project_id = "lom-the18thplace"
 # Authentication is mandatory in handler.ts via Auth getUser(token), compatible
 # with current asymmetric signing keys as well as legacy JWTs.
 verify_jwt = false
+
+[functions.public-booking]
+# Public booking gateway validates Origin, rate limits, idempotency, and Cloudflare Turnstile itself.
+verify_jwt = false
