@@ -407,7 +407,90 @@ describe('Public booking pricing, rules, extra guests, vouchers & security', () 
     // authenticated & anon cannot execute private.public_* or touch private.* tables
     await asUser(1); // even owner
     await expectSqlReject(`select private.public_list_locations()`, /permission denied/);
+    await expectSqlReject(`select private.public_get_catalog()`, /permission denied/);
+    await expectSqlReject(
+      `select private.public_space_calendar(${q(21)}, ${q(31)}, '${isoDateOffset(1)}', '${isoDateOffset(10)}')`,
+      /permission denied/,
+    );
     await expectSqlReject(`select private.consume_public_rate_limit('k', 'b', 5, 60)`, /permission denied/);
     await expectSqlReject(`select * from private.public_booking_idempotency`, /permission denied/);
+  });
+
+  it('serves authoritative public_get_catalog without vouchers and public_space_calendar without PII', async () => {
+    // Seed a future active rule and an active secret voucher (voucher must NEVER leak in catalog)
+    await asUser(1);
+    const ruleStart = isoDateOffset(3);
+    const ruleEnd = isoDateOffset(15);
+    await db.exec(`
+      select public.upsert_space_rate_rule(
+        null, ${q(21)}, null, 'Ưu đãi mùa mới', 'promotion',
+        '${ruleStart}', '${ruleEnd}', null, 'percent', -15, 2, false, 5, true
+      );
+      select public.upsert_booking_voucher(
+        null, ${q(21)}, null, 'SECRET50', 'Mã bí mật', 'fixed_amount',
+        500000, null, 0, 1, '${ruleStart}', '${ruleEnd}', 10, true, true, true
+      );
+    `);
+    await db.exec('reset role');
+
+    const [cat1] = await rows(`select private.public_get_catalog('  hn ', null, null) as d`);
+    expect(cat1.d.locations).toHaveLength(1);
+    const loc = cat1.d.locations[0];
+    expect(loc.id).toBe(id(21));
+    expect(loc.spaces.map((s: any) => s.id)).toEqual([id(32), id(31)]);
+    expect(loc.activeRateRules).toHaveLength(1);
+    expect(loc.activeRateRules[0].name).toBe('Ưu đãi mùa mới');
+    expect(JSON.stringify(cat1.d)).not.toContain('SECRET50');
+    expect(cat1.d.catalogVersion).toMatch(/^[0-9a-f]{32}$/);
+
+    // Single-space filter narrows catalog to that active public space only
+    const [catSingle] = await rows(`select private.public_get_catalog(null, null, ${q(31)}) as d`);
+    expect(catSingle.d.locations).toHaveLength(1);
+    expect(catSingle.d.locations[0].spaces.map((s: any) => s.id)).toEqual([id(31)]);
+
+    // Updating a space rate updates catalogVersion
+    await asUser(1);
+    await db.exec(`select public.update_space_pricing(${q(31)}, true, 1200000, 1500000, 150000, 2, 200000, 'VND')`);
+    await db.exec('reset role');
+    const [catUpdated] = await rows(`select private.public_get_catalog('HN', null, null) as d`);
+    expect(catUpdated.d.catalogVersion).not.toBe(cat1.d.catalogVersion);
+
+    // Rejects blank code, private locations, and maintenance/non-bookable spaces
+    await expectSqlReject(`select private.public_get_catalog('   ', null, null)`, /invalid_location_code/);
+    await expectSqlReject(`select private.public_get_catalog('priv', null, null)`, /location_not_available/);
+    await expectSqlReject(`select private.public_get_catalog(null, null, ${q(33)})`, /space_not_bookable/);
+    await expectSqlReject(`select private.public_get_catalog(null, null, ${q(34)})`, /space_not_bookable/);
+
+    // Booking Room 101 for nights +5..+7 marks exactly those 3 nights unavailable in calendar (checkout morning +8 stays free)
+    const d5 = isoDateOffset(5);
+    const d8 = isoDateOffset(8);
+    await db.exec(`
+      select private.public_create_booking(
+        'idem-cal-11111111', 'hash-cal-1', ${q(21)}, array[${q(31)}]::uuid[],
+        '${d5}', '${d8}', 2, 'Trần Bình Bí Mật', '0911222333', 'secret@example.com', 'Yêu cầu riêng tư', null, 3
+      )
+    `);
+    const fromDate = isoDateOffset(4);
+    const toDate = isoDateOffset(10);
+    const [cal] = await rows(`select private.public_space_calendar(${q(21)}, ${q(31)}, '${fromDate}', '${toDate}') as d`);
+    expect(cal.d.unavailableDates).toEqual([isoDateOffset(5), isoDateOffset(6), isoDateOffset(7)]);
+    const calText = JSON.stringify(cal.d);
+    expect(calText).not.toContain('Trần Bình');
+    expect(calText).not.toContain('0911222333');
+    expect(calText).not.toContain('secret@example.com');
+
+    // Calendar validation guards
+    await expectSqlReject(
+      `select private.public_space_calendar(${q(21)}, ${q(31)}, '${isoDateOffset(-1)}', '${isoDateOffset(5)}')`,
+      /check_in_in_past/,
+    );
+    await expectSqlReject(
+      `select private.public_space_calendar(${q(21)}, ${q(31)}, '${isoDateOffset(1)}', '${isoDateOffset(95)}')`,
+      /calendar_range_too_long/,
+    );
+    await expectSqlReject(
+      `select private.public_space_calendar(${q(21)}, ${q(33)}, '${isoDateOffset(1)}', '${isoDateOffset(10)}')`,
+      /space_not_bookable/,
+    );
   });
 });

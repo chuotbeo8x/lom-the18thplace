@@ -3,6 +3,8 @@ import postgres from 'npm:postgres@3.4.7';
 import {
   consumePublicRateLimit,
   createPublicBooking,
+  getPublicCatalog,
+  getPublicSpaceCalendar,
   listPublicLocations,
   quotePublicBooking,
   searchPublicAvailability,
@@ -53,6 +55,8 @@ Deno.serve(
   handler(
     {
       listLocations: () => listPublicLocations(sql),
+      getCatalog: (params) => getPublicCatalog(sql, params),
+      getSpaceCalendar: (params) => getPublicSpaceCalendar(sql, params),
       searchAvailability: (params) => searchPublicAvailability(sql, params),
       quoteBooking: (input) => quotePublicBooking(sql, input),
       createBooking: (input) => createPublicBooking(sql, input, maxPendingPerPhone),

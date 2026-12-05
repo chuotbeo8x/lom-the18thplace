@@ -80,6 +80,77 @@ Lấy danh sách cơ sở đang hoạt động (`status = 'active'`) và đã b�
 
 ---
 
+### `GET /catalog` *(tự sinh cơ sở & phòng cho CMS ngoài)*
+
+Trả về danh mục chuẩn toàn bộ cơ sở đang mở bán trực tuyến (`status = 'active'`, `public_bookable = true`), danh sách phòng thật đang hoạt động có giá (`public_bookable = true`, `nightly_rate` khác rỗng) và các quy tắc giá Lễ / Khuyến mãi đang còn hiệu lực (`activeRateRules`). **Không bao giờ** trả mã voucher hay thông tin khách hàng.
+
+**Query params *(tùy chọn)*:**
+- `locationCode` *(chuỗi 1–32 ký tự `[A-Za-z0-9_-]`, không phân biệt hoa thường)*
+- `locationId` *(UUID)*
+- `spaceId` *(UUID)*
+
+**Response `200 OK`:**
+```json
+{
+  "generatedAt": "2026-12-05T10:00:00Z",
+  "catalogVersion": "9b74c9897bac770ffc029102a200c5de",
+  "locations": [
+    {
+      "id": "uuid",
+      "code": "HN",
+      "name": "The 18th Place Hà Nội",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "defaultCheckInTime": "14:00",
+      "defaultCheckOutTime": "12:00",
+      "weekendDays": [5, 6],
+      "spaces": [
+        {
+          "id": "uuid",
+          "locationId": "uuid",
+          "code": "P101",
+          "name": "Phòng Deluxe 101",
+          "type": "bedroom",
+          "capacity": 4,
+          "includedGuests": 2,
+          "extraGuestFee": 200000,
+          "nightlyRate": 1000000,
+          "weekendRate": 1400000,
+          "cleaningFee": 150000,
+          "currency": "VND"
+        }
+      ],
+      "activeRateRules": []
+    }
+  ]
+}
+```
+
+---
+
+### `GET /calendar` *(lịch ngày bận theo từng phòng, không PII)*
+
+Lấy danh sách các ngày không còn trống (`unavailableDates`) của một phòng trong khoảng tối đa 90 ngày (tính từ hôm nay đến tối đa +210 ngày) để CMS ngoài hiển thị lịch ngày trống/kín trực quan.
+
+**Query params *(bắt buộc)*:**
+- `locationId` *(UUID)*
+- `spaceId` *(UUID)*
+- `from` *(`YYYY-MM-DD`)*
+- `to` *(`YYYY-MM-DD`, sau `from`, chênh tối đa 90 ngày)*
+
+**Response `200 OK`:**
+```json
+{
+  "locationId": "uuid",
+  "spaceId": "uuid",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "from": "2026-12-20",
+  "to": "2027-01-20",
+  "unavailableDates": ["2026-12-24", "2026-12-25"]
+}
+```
+
+---
+
 ### `GET /availability`
 
 Lấy danh sách phòng còn trống trong khoảng ngày và tính sẵn báo giá chi tiết từ LOM.
@@ -250,7 +321,8 @@ Mọi lỗi đều trả JSON dạng `{ "error": "<code_tieng_anh>", "message": 
 
 | HTTP | Mã `error` | Ý nghĩa |
 |---|---|---|
-| `400` | `invalid_dates` / `check_in_in_past` / `stay_too_long` / `booking_too_far_ahead` | Ngày nhận/trả không hợp lệ hoặc ngoài phạm vi cho phép |
+| `400` | `invalid_dates` / `check_in_in_past` / `stay_too_long` / `booking_too_far_ahead` / `calendar_range_too_long` | Ngày nhận/trả hoặc khoảng xem lịch trống không hợp lệ / vượt phạm vi cho phép |
+| `400` | `invalid_location_id` / `invalid_location_code` / `invalid_space_id` / `space_not_bookable` | Mã cơ sở hoặc mã phòng không hợp lệ hoặc phòng chưa mở bán trực tuyến |
 | `400` | `guest_count_exceeds_capacity` | Số khách vượt tổng sức chứa các phòng đã chọn |
 | `400` | `voucher_invalid` / `voucher_expired` / `voucher_exhausted` / `voucher_min_nights` / `voucher_min_subtotal` / `voucher_not_allowed_on_holiday` / `voucher_not_stackable` / `voucher_space_mismatch` | Mã voucher không hợp lệ hoặc chưa thỏa điều kiện |
 | `400` | `invalid_idempotency_key` / `turnstile_required` / `invalid_customer_*` | Thiếu header hoặc dữ liệu đầu vào chưa hợp lệ |

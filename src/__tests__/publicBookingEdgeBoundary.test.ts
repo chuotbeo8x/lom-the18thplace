@@ -4,11 +4,18 @@ import {
   PublicBookingError,
   type PublicBookingDependencies,
 } from '../../supabase/functions/public-booking/handler';
-import { createPublicBooking, searchPublicAvailability } from '../../supabase/functions/public-booking/execute';
+import {
+  createPublicBooking,
+  getPublicCatalog,
+  getPublicSpaceCalendar,
+  searchPublicAvailability,
+} from '../../supabase/functions/public-booking/execute';
 
 function makeDeps(overrides: Partial<PublicBookingDependencies> = {}): PublicBookingDependencies {
   return {
     listLocations: vi.fn(async () => [{ id: '11111111-1111-1111-1111-111111111111', name: 'Villa HN' }]),
+    getCatalog: vi.fn(async () => ({ catalogVersion: 'abc123', locations: [] })),
+    getSpaceCalendar: vi.fn(async () => ({ unavailableDates: [] })),
     searchAvailability: vi.fn(async () => ({ spaces: [] })),
     quoteBooking: vi.fn(async () => ({ totalAmount: 1000000 })),
     createBooking: vi.fn(async () => ({ bookingId: 'b-1', bookingCode: 'ABC123', bookingStatus: 'pending' })),
@@ -215,5 +222,96 @@ describe('public-booking Edge Function HTTP & security boundaries', () => {
     const json = await phoneCapRes.json();
     expect(json.error).toBe('phone_pending_limit_reached');
     expect(json.message).toContain('chờ xác nhận');
+  });
+
+  it('serves GET /catalog and GET /calendar with strict param validation, CORS, rate limit, and 405 enforcement', async () => {
+    const getCatalog = vi.fn(async () => ({ catalogVersion: 'v1', locations: [] }));
+    const getSpaceCalendar = vi.fn(async () => ({ unavailableDates: ['2028-05-10'] }));
+    const fn = handler(makeDeps({ getCatalog, getSpaceCalendar }), {
+      allowedOrigins: ['https://cms.the18thplace.vn'],
+      requireAllowedOrigins: true,
+    });
+
+    const deniedOrigin = await fn(
+      new Request('https://edge.test/public-booking/catalog', {
+        headers: { Origin: 'https://evil.example' },
+      }),
+    );
+    expect(deniedOrigin.status).toBe(403);
+
+    const badCode = await fn(
+      new Request('https://edge.test/public-booking/catalog?locationCode=hn%20bad', {
+        headers: { Origin: 'https://cms.the18thplace.vn' },
+      }),
+    );
+    expect(badCode.status).toBe(400);
+    expect(await badCode.json()).toMatchObject({ error: 'invalid_location_code' });
+
+    const okCatalog = await fn(
+      new Request(
+        `https://edge.test/public-booking/catalog?locationCode=hn&spaceId=${VALID_BODY.spaceIds[0]}`,
+        { headers: { Origin: 'https://cms.the18thplace.vn' } },
+      ),
+    );
+    expect(okCatalog.status).toBe(200);
+    expect(okCatalog.headers.get('Access-Control-Allow-Origin')).toBe('https://cms.the18thplace.vn');
+    expect(getCatalog).toHaveBeenCalledWith({
+      locationCode: 'HN',
+      locationId: null,
+      spaceId: VALID_BODY.spaceIds[0],
+    });
+
+    const badCalDates = await fn(
+      new Request(
+        `https://edge.test/public-booking/calendar?locationId=${VALID_BODY.locationId}&spaceId=${VALID_BODY.spaceIds[0]}&from=2028-05-12&to=2028-05-10`,
+      ),
+    );
+    expect(badCalDates.status).toBe(400);
+    expect(await badCalDates.json()).toMatchObject({ error: 'invalid_dates' });
+
+    const okCal = await fn(
+      new Request(
+        `https://edge.test/public-booking/calendar?locationId=${VALID_BODY.locationId}&spaceId=${VALID_BODY.spaceIds[0]}&from=2028-05-01&to=2028-05-31`,
+      ),
+    );
+    expect(okCal.status).toBe(200);
+    expect(getSpaceCalendar).toHaveBeenCalledWith({
+      locationId: VALID_BODY.locationId,
+      spaceId: VALID_BODY.spaceIds[0],
+      from: '2028-05-01',
+      to: '2028-05-31',
+    });
+
+    const postCatalog = await fn(
+      new Request('https://edge.test/public-booking/catalog', { method: 'POST' }),
+    );
+    expect(postCatalog.status).toBe(405);
+    const postCalendar = await fn(
+      new Request('https://edge.test/public-booking/calendar', { method: 'POST' }),
+    );
+    expect(postCalendar.status).toBe(405);
+
+    const rateLimitedFn = handler(makeDeps({ consumeRateLimit: vi.fn(async () => false) }));
+    const limitedCatalog = await rateLimitedFn(new Request('https://edge.test/public-booking/catalog'));
+    expect(limitedCatalog.status).toBe(429);
+
+    const sqlError: any = async () => {
+      throw new Error('calendar_range_too_long');
+    };
+    await expect(
+      getPublicSpaceCalendar(sqlError, {
+        locationId: VALID_BODY.locationId,
+        spaceId: VALID_BODY.spaceIds[0],
+        from: '2028-05-01',
+        to: '2028-09-01',
+      }),
+    ).rejects.toMatchObject({ code: 'calendar_range_too_long', status: 400 });
+
+    const sqlMissingLoc: any = async () => {
+      throw new Error('location_not_available');
+    };
+    await expect(
+      getPublicCatalog(sqlMissingLoc, { locationCode: 'MISSING', locationId: null, spaceId: null }),
+    ).rejects.toMatchObject({ code: 'location_not_available', status: 404 });
   });
 });

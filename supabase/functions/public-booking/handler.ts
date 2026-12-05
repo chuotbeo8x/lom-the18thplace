@@ -34,6 +34,17 @@ export interface QuotePublicBookingInput {
 
 export interface PublicBookingDependencies {
   listLocations(): Promise<unknown[]>;
+  getCatalog?(params: {
+    locationCode: string | null;
+    locationId: string | null;
+    spaceId: string | null;
+  }): Promise<unknown>;
+  getSpaceCalendar?(params: {
+    locationId: string;
+    spaceId: string;
+    from: string;
+    to: string;
+  }): Promise<unknown>;
   searchAvailability(params: {
     locationId: string;
     checkIn: string;
@@ -56,6 +67,7 @@ export interface PublicBookingHandlerOptions {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LOCATION_CODE_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -70,7 +82,10 @@ const ERROR_CATALOG: Record<string, { status: number; message: string }> = {
   idempotency_conflict: { status: 409, message: 'Mã Idempotency-Key đã được dùng cho nội dung đặt phòng khác.' },
   invalid_booking_request: { status: 400, message: 'Dữ liệu đặt phòng chưa hợp lệ.' },
   invalid_location_id: { status: 400, message: 'Mã cơ sở không hợp lệ.' },
+  invalid_location_code: { status: 400, message: 'Mã cơ sở (code) không hợp lệ.' },
+  invalid_space_id: { status: 400, message: 'Mã phòng không hợp lệ.' },
   invalid_dates: { status: 400, message: 'Ngày nhận phòng và trả phòng không hợp lệ.' },
+  calendar_range_too_long: { status: 400, message: 'Khoảng xem lịch trống tối đa 90 ngày.' },
   'invalid booking interval': { status: 400, message: 'Ngày trả phòng phải sau ngày nhận phòng.' },
   check_in_in_past: { status: 400, message: 'Ngày nhận phòng không thể ở quá khứ.' },
   stay_too_long: { status: 400, message: 'Đặt phòng trực tuyến hỗ trợ tối đa 30 đêm mỗi đơn.' },
@@ -301,6 +316,51 @@ export function handler(deps: PublicBookingDependencies, options: PublicBookingH
         return new Response(JSON.stringify({ locations }), { status: 200, headers });
       }
 
+      if (req.method === 'GET' && route === '/catalog') {
+        if (!(await deps.consumeRateLimit(rateKey, 'public_read', readLimit.requests, readLimit.windowSeconds))) {
+          throw new PublicBookingError('rate_limited', 429);
+        }
+        let locationCode: string | null = null;
+        if (url.searchParams.has('locationCode')) {
+          const rawCode = url.searchParams.get('locationCode')?.trim() ?? '';
+          if (!LOCATION_CODE_RE.test(rawCode)) throw new PublicBookingError('invalid_location_code', 400);
+          locationCode = rawCode.toUpperCase();
+        }
+        let locationId: string | null = null;
+        if (url.searchParams.has('locationId')) {
+          const rawLocationId = url.searchParams.get('locationId')?.trim() ?? '';
+          if (!UUID_RE.test(rawLocationId)) throw new PublicBookingError('invalid_location_id', 400);
+          locationId = rawLocationId;
+        }
+        let spaceId: string | null = null;
+        if (url.searchParams.has('spaceId')) {
+          const rawSpaceId = url.searchParams.get('spaceId')?.trim() ?? '';
+          if (!UUID_RE.test(rawSpaceId)) throw new PublicBookingError('invalid_space_id', 400);
+          spaceId = rawSpaceId;
+        }
+        if (!deps.getCatalog) throw new PublicBookingError('public_booking_operation_failed', 503);
+        const catalog = await deps.getCatalog({ locationCode, locationId, spaceId });
+        return new Response(JSON.stringify(catalog), { status: 200, headers });
+      }
+
+      if (req.method === 'GET' && route === '/calendar') {
+        if (!(await deps.consumeRateLimit(rateKey, 'public_read', readLimit.requests, readLimit.windowSeconds))) {
+          throw new PublicBookingError('rate_limited', 429);
+        }
+        const locationId = url.searchParams.get('locationId')?.trim() ?? '';
+        if (!UUID_RE.test(locationId)) throw new PublicBookingError('invalid_location_id', 400);
+        const spaceId = url.searchParams.get('spaceId')?.trim() ?? '';
+        if (!UUID_RE.test(spaceId)) throw new PublicBookingError('invalid_space_id', 400);
+        const from = url.searchParams.get('from')?.trim() ?? '';
+        const to = url.searchParams.get('to')?.trim() ?? '';
+        if (!isValidIsoDate(from) || !isValidIsoDate(to) || from >= to) {
+          throw new PublicBookingError('invalid_dates', 400);
+        }
+        if (!deps.getSpaceCalendar) throw new PublicBookingError('public_booking_operation_failed', 503);
+        const calendar = await deps.getSpaceCalendar({ locationId, spaceId, from, to });
+        return new Response(JSON.stringify(calendar), { status: 200, headers });
+      }
+
       if (req.method === 'GET' && route === '/availability') {
         if (!(await deps.consumeRateLimit(rateKey, 'public_read', readLimit.requests, readLimit.windowSeconds))) {
           throw new PublicBookingError('rate_limited', 429);
@@ -411,6 +471,8 @@ export function handler(deps: PublicBookingDependencies, options: PublicBookingH
 
       if (
         route === '/locations' ||
+        route === '/catalog' ||
+        route === '/calendar' ||
         route === '/availability' ||
         route === '/quote' ||
         route === '/bookings'
