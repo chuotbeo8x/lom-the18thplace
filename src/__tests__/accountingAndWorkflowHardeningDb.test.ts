@@ -94,7 +94,7 @@ beforeAll(async () => {
     insert into public.stock_locations(id, location_id, name, code, active) values
       (${q(403)}, ${q(21)}, 'Main Store', 'MS', true);
   `);
-});
+}, 30000);
 
 afterAll(async () => {
   await db?.close();

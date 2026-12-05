@@ -9,7 +9,7 @@ import { requireSupabase } from '../lib/supabase';
 import { useApp } from '../context/AppContext';
 
 vi.mock('../services/supabaseBootstrapService', () => ({ loadSupabaseBootstrap: vi.fn(), bootstrapFirstOrganization: vi.fn() }));
-vi.mock('../services/supabaseAuthService', () => ({ subscribeSupabaseAuth: vi.fn(), signInWithPassword: vi.fn(), signOutSupabase: vi.fn() }));
+vi.mock('../services/supabaseAuthService', () => ({ subscribeSupabaseAuth: vi.fn(), signInWithPassword: vi.fn(), signOutSupabase: vi.fn(), isTransientAuthNetworkError: vi.fn(() => false) }));
 vi.mock('../lib/supabase', () => ({ requireSupabase: vi.fn() }));
 vi.mock('../services/dataSliceLoader', () => ({ loadDataSlices: vi.fn() }));
 
