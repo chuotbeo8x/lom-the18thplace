@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../common/ConfirmDialog';
 import { EmptyState } from '../../common/EmptyState';
 import { Modal } from '../../common/Modal';
 import type { NoticeMessage } from '../../common/Notice';
+import { SearchableSelect } from '../../common/SearchableSelect';
 
 const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -270,17 +271,18 @@ export const RateRulesTab: React.FC<RateRulesTabProps> = ({
             className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-3 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
           />
         </div>
-        <select
+        <SearchableSelect
           aria-label={vi.screens.pricing.loaiQuyTacLabel}
           value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-          className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
-        >
-          <option value="all">{vi.screens.pricing.tatCaLoaiQuyTac}</option>
-          <option value="holiday">{vi.screens.pricing.loaiHoliday}</option>
-          <option value="promotion">{vi.screens.pricing.loaiPromotion}</option>
-          <option value="custom">{vi.screens.pricing.loaiCustom}</option>
-        </select>
+          onChange={(val) => setFilterType(val)}
+          options={[
+            { value: 'all', label: vi.screens.pricing.tatCaLoaiQuyTac },
+            { value: 'holiday', label: vi.screens.pricing.loaiHoliday },
+            { value: 'promotion', label: vi.screens.pricing.loaiPromotion },
+            { value: 'custom', label: vi.screens.pricing.loaiCustom },
+          ]}
+          className="min-h-11 w-full sm:w-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+        />
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
@@ -494,38 +496,38 @@ export const RateRulesTab: React.FC<RateRulesTabProps> = ({
               <label htmlFor="rate-rule-location" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.common.location} *
               </label>
-              <select
+              <SearchableSelect
                 id="rate-rule-location"
                 required
                 disabled={Boolean(editingRule || currentLocationId)}
                 value={form.locationId}
-                onChange={(e) => setForm((prev) => ({ ...prev, locationId: e.target.value, spaceId: '' }))}
+                onChange={(locationId) => setForm((prev) => ({ ...prev, locationId, spaceId: '' }))}
+                options={(editingRule ? locations : manageableLocations).map((loc) => ({
+                  value: loc.id,
+                  label: `${loc.name} (${loc.code})`,
+                  keywords: loc.code,
+                }))}
                 className={fieldClass}
-              >
-                {(editingRule ? locations : manageableLocations).map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name} ({loc.code})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div>
               <label htmlFor="rate-rule-space" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.screens.pricing.phamViApDung}
               </label>
-              <select
+              <SearchableSelect
                 id="rate-rule-space"
                 value={form.spaceId}
-                onChange={(e) => setForm((prev) => ({ ...prev, spaceId: e.target.value }))}
+                onChange={(spaceId) => setForm((prev) => ({ ...prev, spaceId }))}
+                options={[
+                  { value: '', label: vi.screens.pricing.tatCaPhongCoSo },
+                  ...formSpaces.map((sp) => ({
+                    value: sp.id,
+                    label: `${sp.name} (${sp.code})`,
+                    keywords: sp.code,
+                  })),
+                ]}
                 className={fieldClass}
-              >
-                <option value="">{vi.screens.pricing.tatCaPhongCoSo}</option>
-                {formSpaces.map((sp) => (
-                  <option key={sp.id} value={sp.id}>
-                    {sp.name} ({sp.code})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
@@ -548,16 +550,17 @@ export const RateRulesTab: React.FC<RateRulesTabProps> = ({
               <label htmlFor="rate-rule-type" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.screens.pricing.loaiQuyTacLabel}
               </label>
-              <select
+              <SearchableSelect
                 id="rate-rule-type"
                 value={form.ruleType}
-                onChange={(e) => setForm((prev) => ({ ...prev, ruleType: e.target.value as SpaceRateRuleType }))}
+                onChange={(val) => setForm((prev) => ({ ...prev, ruleType: val as SpaceRateRuleType }))}
+                options={[
+                  { value: 'holiday', label: vi.screens.pricing.loaiHoliday },
+                  { value: 'promotion', label: vi.screens.pricing.loaiPromotion },
+                  { value: 'custom', label: vi.screens.pricing.loaiCustom },
+                ]}
                 className={fieldClass}
-              >
-                <option value="holiday">{vi.screens.pricing.loaiHoliday}</option>
-                <option value="promotion">{vi.screens.pricing.loaiPromotion}</option>
-                <option value="custom">{vi.screens.pricing.loaiCustom}</option>
-              </select>
+              />
             </div>
           </div>
 
@@ -620,16 +623,17 @@ export const RateRulesTab: React.FC<RateRulesTabProps> = ({
               <label htmlFor="rate-rule-adj-type" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.screens.pricing.kieuDieuChinh}
               </label>
-              <select
+              <SearchableSelect
                 id="rate-rule-adj-type"
                 value={form.adjustmentType}
-                onChange={(e) => setForm((prev) => ({ ...prev, adjustmentType: e.target.value as RateAdjustmentType }))}
+                onChange={(val) => setForm((prev) => ({ ...prev, adjustmentType: val as RateAdjustmentType }))}
+                options={[
+                  { value: 'fixed_price', label: vi.screens.pricing.dieuChinhFixedPrice },
+                  { value: 'percent', label: vi.screens.pricing.dieuChinhPercent },
+                  { value: 'fixed_delta', label: vi.screens.pricing.dieuChinhFixedDelta },
+                ]}
                 className={fieldClass}
-              >
-                <option value="fixed_price">{vi.screens.pricing.dieuChinhFixedPrice}</option>
-                <option value="percent">{vi.screens.pricing.dieuChinhPercent}</option>
-                <option value="fixed_delta">{vi.screens.pricing.dieuChinhFixedDelta}</option>
-              </select>
+              />
             </div>
             <div>
               <label htmlFor="rate-rule-adj-value" className="mb-1 block text-xs font-semibold text-slate-700">

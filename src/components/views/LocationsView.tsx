@@ -8,6 +8,7 @@ import { Badge } from '../common/Badge';
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { vi } from '../../locales/vi';
 import { Plus, Search, MapPin, Clock, ArrowRight, Edit2, Users, Layers, Building2, Globe } from 'lucide-react';
 import { Location } from '../../types';
@@ -195,17 +196,18 @@ export const LocationsView: React.FC<{
 
         <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
           <span className="text-xs font-medium text-slate-500">{vi.locations.status}:</span>
-          <select
+          <SearchableSelect
             aria-label={vi.screens.locations.locTheoTrangThai}
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
+            onChange={(val) => setFilterStatus(val)}
+            options={[
+              { value: 'all', label: vi.filters.allStatuses },
+              { value: 'active', label: vi.statuses.active },
+              { value: 'maintenance', label: vi.statuses.maintenance },
+              { value: 'inactive', label: vi.statuses.inactive },
+            ]}
             className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
-          >
-            <option value="all">{vi.filters.allStatuses}</option>
-            <option value="active">{vi.statuses.active}</option>
-            <option value="maintenance">{vi.statuses.maintenance}</option>
-            <option value="inactive">{vi.statuses.inactive}</option>
-          </select>
+          />
         </div>
       </div>
 
@@ -364,29 +366,33 @@ export const LocationsView: React.FC<{
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="locations-view-field-3" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.type}</label>
-              <select id="locations-view-field-3"
+              <SearchableSelect
+                id="locations-view-field-3"
                 value={formData.type}
-                onChange={(e) => setFormData((prev) => ({ ...prev, type: e.target.value }))}
+                onChange={(val) => setFormData((prev) => ({ ...prev, type: val }))}
+                options={[
+                  { value: 'Villa / Homestay', label: 'Villa / Homestay' },
+                  { value: 'Shared Workspace & Event Space', label: vi.screens.locations.khongGianLamViecSu },
+                  { value: 'Shared House / Co-Living', label: vi.screens.locations.nhaChiaSeCoLiving },
+                  { value: 'Private Property & Grounds', label: vi.screens.locations.batDongSanTuNhan },
+                  { value: 'Commercial Facility', label: vi.screens.locations.coSoThuongMai },
+                ]}
                 className={fieldClass}
-              >
-                <option value="Villa / Homestay">Villa / Homestay</option>
-                <option value="Shared Workspace & Event Space">{vi.screens.locations.khongGianLamViecSu}</option>
-                <option value="Shared House / Co-Living">{vi.screens.locations.nhaChiaSeCoLiving}</option>
-                <option value="Private Property & Grounds">{vi.screens.locations.batDongSanTuNhan}</option>
-                <option value="Commercial Facility">{vi.screens.locations.coSoThuongMai}</option>
-              </select>
+              />
             </div>
             <div>
               <label htmlFor="locations-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.modal.status}</label>
-              <select id="locations-view-field-4"
+              <SearchableSelect
+                id="locations-view-field-4"
                 value={formData.status}
-                onChange={(e) => setFormData((prev) => ({ ...prev, status: e.target.value as Location['status'] }))}
+                onChange={(val) => setFormData((prev) => ({ ...prev, status: val as Location['status'] }))}
+                options={[
+                  { value: 'active', label: vi.statuses.active },
+                  { value: 'maintenance', label: vi.statuses.maintenance },
+                  { value: 'inactive', label: vi.statuses.inactive },
+                ]}
                 className={fieldClass}
-              >
-                <option value="active">{vi.statuses.active}</option>
-                <option value="maintenance">{vi.statuses.maintenance}</option>
-                <option value="inactive">{vi.statuses.inactive}</option>
-              </select>
+              />
             </div>
           </div>
 

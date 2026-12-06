@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { vi } from '../../locales/vi';
 import {
   Users,
@@ -342,19 +343,16 @@ export const PeopleView: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <select
+            <SearchableSelect
               aria-label={vi.screens.people.locTheoVaiTro}
               value={filterRole}
-              onChange={(e) => setFilterRole(e.target.value)}
+              onChange={(val) => setFilterRole(val)}
+              options={[
+                { value: 'all', label: vi.filters.allRoles },
+                ...allRoles.map((r) => ({ value: r, label: roleLabels[r] })),
+              ]}
               className="min-h-11 w-full px-3 py-2 text-base sm:w-auto sm:text-xs border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 bg-white"
-            >
-              <option value="all">{vi.filters.allRoles}</option>
-              {allRoles.map((r) => (
-                <option key={r} value={r}>
-                  {roleLabels[r]}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         </div>
       </div>
@@ -506,15 +504,17 @@ export const PeopleView: React.FC = () => {
 
             <div>
               <label htmlFor="people-view-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.people.modal.status}</label>
-              <select id="people-view-field-4"
+              <SearchableSelect
+                id="people-view-field-4"
                 value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                onChange={(val) => setFormData({ ...formData, status: val as Person['status'] })}
+                options={[
+                  { value: 'active', label: vi.statuses.active },
+                  { value: 'inactive', label: vi.statuses.inactive, disabled: editingPerson?.id === currentUser.id },
+                  { value: 'on_leave', label: vi.screens.people.dangNghiPhep },
+                ]}
                 className="min-h-11 w-full px-3 py-2 text-base sm:text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-hidden"
-              >
-                <option value="active">{vi.statuses.active}</option>
-                <option value="inactive" disabled={editingPerson?.id === currentUser.id}>{vi.statuses.inactive}</option>
-                <option value="on_leave">{vi.screens.people.dangNghiPhep}</option>
-              </select>
+              />
               {editingPerson?.id === currentUser.id && (
                 <p className="mt-1 text-xs text-slate-600">{vi.screens.people.tuNgungTaiKhoanKhongDuoc}</p>
               )}

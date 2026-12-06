@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../common/ConfirmDialog';
 import { EmptyState } from '../../common/EmptyState';
 import { Modal } from '../../common/Modal';
 import type { NoticeMessage } from '../../common/Notice';
+import { SearchableSelect } from '../../common/SearchableSelect';
 
 interface VouchersTabProps {
   locations: Location[];
@@ -242,16 +243,17 @@ export const VouchersTab: React.FC<VouchersTabProps> = ({
             className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-3 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
           />
         </div>
-        <select
+        <SearchableSelect
           aria-label={vi.screens.pricing.trangThaiApDung}
           value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-          className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
-        >
-          <option value="all">{vi.screens.pricing.tatCaVoucher}</option>
-          <option value="active">{vi.screens.pricing.dangBat}</option>
-          <option value="inactive">{vi.screens.pricing.dangTat}</option>
-        </select>
+          onChange={(val) => setFilterStatus(val)}
+          options={[
+            { value: 'all', label: vi.screens.pricing.tatCaVoucher },
+            { value: 'active', label: vi.screens.pricing.dangBat },
+            { value: 'inactive', label: vi.screens.pricing.dangTat },
+          ]}
+          className="min-h-11 w-full sm:w-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+        />
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
@@ -472,38 +474,38 @@ export const VouchersTab: React.FC<VouchersTabProps> = ({
               <label htmlFor="voucher-location" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.common.location} *
               </label>
-              <select
+              <SearchableSelect
                 id="voucher-location"
                 required
                 disabled={Boolean(editingVoucher || currentLocationId)}
                 value={form.locationId}
-                onChange={(e) => setForm((prev) => ({ ...prev, locationId: e.target.value, spaceId: '' }))}
+                onChange={(locationId) => setForm((prev) => ({ ...prev, locationId, spaceId: '' }))}
+                options={(editingVoucher ? locations : manageableLocations).map((loc) => ({
+                  value: loc.id,
+                  label: `${loc.name} (${loc.code})`,
+                  keywords: loc.code,
+                }))}
                 className={fieldClass}
-              >
-                {(editingVoucher ? locations : manageableLocations).map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name} ({loc.code})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div>
               <label htmlFor="voucher-space" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.screens.pricing.phamViApDung}
               </label>
-              <select
+              <SearchableSelect
                 id="voucher-space"
                 value={form.spaceId}
-                onChange={(e) => setForm((prev) => ({ ...prev, spaceId: e.target.value }))}
+                onChange={(spaceId) => setForm((prev) => ({ ...prev, spaceId }))}
+                options={[
+                  { value: '', label: vi.screens.pricing.tatCaPhongCoSo },
+                  ...formSpaces.map((sp) => ({
+                    value: sp.id,
+                    label: `${sp.name} (${sp.code})`,
+                    keywords: sp.code,
+                  })),
+                ]}
                 className={fieldClass}
-              >
-                <option value="">{vi.screens.pricing.tatCaPhongCoSo}</option>
-                {formSpaces.map((sp) => (
-                  <option key={sp.id} value={sp.id}>
-                    {sp.name} ({sp.code})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
@@ -543,15 +545,16 @@ export const VouchersTab: React.FC<VouchersTabProps> = ({
               <label htmlFor="voucher-discount-type" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.screens.pricing.loaiGiamGia}
               </label>
-              <select
+              <SearchableSelect
                 id="voucher-discount-type"
                 value={form.discountType}
-                onChange={(e) => setForm((prev) => ({ ...prev, discountType: e.target.value as VoucherDiscountType }))}
+                onChange={(val) => setForm((prev) => ({ ...prev, discountType: val as VoucherDiscountType }))}
+                options={[
+                  { value: 'percent', label: vi.screens.pricing.giamTheoPhanTram },
+                  { value: 'fixed_amount', label: vi.screens.pricing.giamSoTienCoDinh },
+                ]}
                 className={fieldClass}
-              >
-                <option value="percent">{vi.screens.pricing.giamTheoPhanTram}</option>
-                <option value="fixed_amount">{vi.screens.pricing.giamSoTienCoDinh}</option>
-              </select>
+              />
             </div>
             <div>
               <label htmlFor="voucher-discount-value" className="mb-1 block text-xs font-semibold text-slate-700">

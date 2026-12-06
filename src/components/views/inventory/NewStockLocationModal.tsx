@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal } from '../../common/Modal';
+import { SearchableSelect } from '../../common/SearchableSelect';
 import type { Location } from '../../../types';
 import type { NewStockLocationFormState, Setter } from './types';
 import { vi } from '../../../locales/vi';
@@ -22,18 +23,19 @@ export function NewStockLocationModal({ setIsNewStockLocationModalOpen, handleCr
       <form onSubmit={handleCreateStockLocation} className="space-y-4">
         <div>
           <label htmlFor="new-stock-location-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.common.location} <span className="text-rose-700">*</span></label>
-          <select id="new-stock-location-modal-field-1"
+          <SearchableSelect
+            id="new-stock-location-modal-field-1"
+            required
             value={newStockLocData.locationId}
             disabled={Boolean(currentLocationId)}
-            onChange={(e) => setNewStockLocData((prev) => ({ ...prev, locationId: e.target.value }))}
+            onChange={(locationId) => setNewStockLocData((prev) => ({ ...prev, locationId }))}
+            options={activeLocationsList.map((loc) => ({
+              value: loc.id,
+              label: loc.name,
+              keywords: loc.code,
+            }))}
             className="w-full min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-900 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-          >
-            {activeLocationsList.map((loc) => (
-              <option key={loc.id} value={loc.id}>
-                {loc.name}
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         <div>

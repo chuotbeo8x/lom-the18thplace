@@ -22,6 +22,7 @@ import { Badge } from '../common/Badge';
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { StatCard } from '../common/StatCard';
 
 type DatePreset = 'this_month' | 'last_month' | 'quarter' | 'all';
@@ -481,32 +482,34 @@ export const FinanceReportsView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <SearchableSelect
             aria-label={vi.screens.finance.khoangThoiGian}
             value={preset}
-            onChange={(e) => setPreset(e.target.value as DatePreset)}
-            className="min-h-11 lg:min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-          >
-            <option value="this_month">{vi.screens.finance.thangNay}</option>
-            <option value="last_month">{vi.screens.finance.thangTruoc}</option>
-            <option value="quarter">{vi.screens.finance.quyNay}</option>
-            <option value="all">{vi.screens.finance.tatCaDaTai}</option>
-          </select>
+            onChange={(val) => setPreset(val as DatePreset)}
+            options={[
+              { value: 'this_month', label: vi.screens.finance.thangNay },
+              { value: 'last_month', label: vi.screens.finance.thangTruoc },
+              { value: 'quarter', label: vi.screens.finance.quyNay },
+              { value: 'all', label: vi.screens.finance.tatCaDaTai },
+            ]}
+            className="min-h-11 lg:min-h-10 w-full sm:w-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          />
 
           {!currentLocationId && locations.length > 1 && (
-            <select
+            <SearchableSelect
               aria-label={vi.common.location}
               value={locationFilter}
-              onChange={(e) => setLocationFilter(e.target.value)}
-              className="min-h-11 lg:min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            >
-              <option value="all">{vi.common.all}</option>
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setLocationFilter(val)}
+              options={[
+                { value: 'all', label: vi.common.all },
+                ...locations.map((l) => ({
+                  value: l.id,
+                  label: l.name,
+                  keywords: l.code,
+                })),
+              ]}
+              className="min-h-11 lg:min-h-10 w-full sm:w-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            />
           )}
 
           <button
@@ -1032,40 +1035,42 @@ export const FinanceReportsView: React.FC = () => {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="finance-payment-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.screens.bookings.loaiGiaoDich}</label>
-                <select
+                <SearchableSelect
                   id="finance-payment-field-1"
                   value={paymentForm.type}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, type: e.target.value as BookingPaymentType })}
+                  onChange={(val) => setPaymentForm({ ...paymentForm, type: val as BookingPaymentType })}
+                  options={[
+                    ...(canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'deposit', paymentModalBooking.bookingStatus)
+                      ? [{ value: 'deposit', label: vi.screens.bookings.thuTienCoc }]
+                      : []),
+                    ...(canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'payment', paymentModalBooking.bookingStatus)
+                      ? [{ value: 'payment', label: vi.screens.bookings.thuTienThanhToan }]
+                      : []),
+                    ...(canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'refund', paymentModalBooking.bookingStatus)
+                      ? [{ value: 'refund', label: vi.screens.bookings.hoanTien }]
+                      : []),
+                    ...(canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'adjustment', paymentModalBooking.bookingStatus)
+                      ? [{ value: 'adjustment', label: vi.screens.bookings.dieuChinhCongNo }]
+                      : []),
+                  ]}
                   className="min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                >
-                  {canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'deposit', paymentModalBooking.bookingStatus) && (
-                    <option value="deposit">{vi.screens.bookings.thuTienCoc}</option>
-                  )}
-                  {canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'payment', paymentModalBooking.bookingStatus) && (
-                    <option value="payment">{vi.screens.bookings.thuTienThanhToan}</option>
-                  )}
-                  {canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'refund', paymentModalBooking.bookingStatus) && (
-                    <option value="refund">{vi.screens.bookings.hoanTien}</option>
-                  )}
-                  {canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'adjustment', paymentModalBooking.bookingStatus) && (
-                    <option value="adjustment">{vi.screens.bookings.dieuChinhCongNo}</option>
-                  )}
-                </select>
+                />
               </div>
               <div>
                 <label htmlFor="finance-payment-field-2" className="mb-1 block text-xs font-semibold text-slate-700">{vi.screens.bookings.phuongThucThanhToan}</label>
-                <select
+                <SearchableSelect
                   id="finance-payment-field-2"
                   value={paymentForm.method}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value as PaymentMethod })}
+                  onChange={(val) => setPaymentForm({ ...paymentForm, method: val as PaymentMethod })}
+                  options={[
+                    { value: 'bank_transfer', label: vi.screens.bookings.chuyenKhoan },
+                    { value: 'cash', label: vi.screens.bookings.tienMat },
+                    { value: 'card', label: vi.screens.bookings.theNganHang },
+                    { value: 'ota', label: vi.screens.bookings.kenhOta },
+                    { value: 'other', label: vi.screens.bookings.phuongThucKhac },
+                  ]}
                   className="min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                >
-                  <option value="bank_transfer">{vi.screens.bookings.chuyenKhoan}</option>
-                  <option value="cash">{vi.screens.bookings.tienMat}</option>
-                  <option value="card">{vi.screens.bookings.theNganHang}</option>
-                  <option value="ota">{vi.screens.bookings.kenhOta}</option>
-                  <option value="other">{vi.screens.bookings.phuongThucKhac}</option>
-                </select>
+                />
               </div>
             </div>
 

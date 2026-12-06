@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal } from '../../common/Modal';
+import { SearchableSelect } from '../../common/SearchableSelect';
 import type { InventoryCategory } from '../../../types';
 import type { NewItemFormState, Setter } from './types';
 import { vi } from '../../../locales/vi';
@@ -46,17 +47,17 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
 
           <div>
             <label htmlFor="new-item-modal-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.inventory.fields.category} <span className="text-rose-700">*</span></label>
-            <select id="new-item-modal-field-3"
+            <SearchableSelect
+              id="new-item-modal-field-3"
+              required
               value={newItemData.categoryId}
-              onChange={(e) => setNewItemData((prev) => ({ ...prev, categoryId: e.target.value }))}
+              onChange={(categoryId) => setNewItemData((prev) => ({ ...prev, categoryId }))}
+              options={activeInventoryCategories.map((c) => ({
+                value: c.id,
+                label: c.name,
+              }))}
               className="w-full min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-            >
-              {activeInventoryCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         </div>
 

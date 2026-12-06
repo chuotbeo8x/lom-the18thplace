@@ -5,6 +5,7 @@ import { useMutation } from '../../hooks/useMutation';
 import { Badge } from '../common/Badge';
 import { EmptyState } from '../common/EmptyState';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { getLocalizedStatus, vi } from '../../locales/vi';
 import { sanitizeImageUrl } from '../../services/imageUrl';
 import { canSetSpaceHousekeepingStatus } from '../../services/permissionService';
@@ -120,16 +121,18 @@ export const OperationalSpacesView: React.FC = () => {
                     <label htmlFor={`housekeeping-status-${space.id}`} className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
                       <SlidersHorizontal className="h-3.5 w-3.5" /> {vi.spaces.housekeepingStatus}
                     </label>
-                    <select id={`housekeeping-status-${space.id}`}
+                    <SearchableSelect
+                      id={`housekeeping-status-${space.id}`}
                       disabled={mutationPending}
                       value={housekeeping.status}
-                      onChange={(event) => void updateHousekeeping(space.id, event.target.value as SpaceHousekeepingStatus)}
+                      onChange={(nextStatus) => void updateHousekeeping(space.id, nextStatus as SpaceHousekeepingStatus)}
+                      options={[
+                        { value: 'clean', label: vi.statuses.clean, disabled: Boolean(pendingTurnover) },
+                        { value: 'dirty', label: vi.statuses.dirty },
+                        { value: 'inspecting', label: vi.statuses.inspecting },
+                      ]}
                       className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-60 sm:text-xs"
-                    >
-                      <option value="clean" disabled={Boolean(pendingTurnover)}>{vi.statuses.clean}</option>
-                      <option value="dirty">{vi.statuses.dirty}</option>
-                      <option value="inspecting">{vi.statuses.inspecting}</option>
-                    </select>
+                    />
                   </div>
                 )}
               </div>

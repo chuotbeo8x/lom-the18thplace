@@ -5,6 +5,7 @@ import { AppContext, type AppContextType } from '../context/AppContext';
 import { AssetsView } from '../components/views/AssetsView';
 import { InventoryView } from '../components/views/InventoryView';
 import { SpacesView } from '../components/views/SpacesView';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 
 const originalWindow = (globalThis as any).window;
 const originalDocument = (globalThis as any).document;
@@ -127,7 +128,7 @@ describe('Phase 3 presentation UI contracts', () => {
     const tree = await render(<AssetsView />, { ...base, assets: [asset], spaces: [space] });
 
     await act(async () => buttonContaining(tree, 'Chỉnh sửa').props.onClick());
-    const locationSelect = tree.root.findAllByType('select').find((select) => select.props.value === 'loc-a');
+    const locationSelect = tree.root.findAllByType(SearchableSelect).find((select) => select.props.value === 'loc-a');
     expect(locationSelect?.props.disabled).toBe(true);
 
     await act(async () => tree.unmount());
@@ -143,7 +144,7 @@ describe('Phase 3 presentation UI contracts', () => {
 
     const edit = tree.root.findByProps({ 'aria-label': 'Chỉnh sửa Phòng A' });
     await act(async () => edit.props.onClick());
-    const locationSelect = tree.root.findAllByType('select').find((select) => select.props.value === 'loc-a');
+    const locationSelect = tree.root.findAllByType(SearchableSelect).find((select) => select.props.value === 'loc-a');
     expect(locationSelect?.props.disabled).toBe(true);
 
     await act(async () => tree.unmount());
@@ -152,16 +153,16 @@ describe('Phase 3 presentation UI contracts', () => {
   it('keeps Asset and Space creation inside the selected Location workspace', async () => {
     const assetsTree = await render(<AssetsView />, base);
     await act(async () => buttonContaining(assetsTree, 'Thêm tài sản mới').props.onClick());
-    const assetLocation = assetsTree.root.findAllByType('select').find((select) => select.props.value === 'loc-a');
+    const assetLocation = assetsTree.root.findAllByType(SearchableSelect).find((select) => select.props.value === 'loc-a');
     expect(assetLocation?.props.disabled).toBe(true);
-    expect(assetLocation?.findAllByType('option').map((option) => option.props.value)).toEqual(['loc-a']);
+    expect(assetLocation?.props.options.map((option) => option.value)).toEqual(['loc-a']);
     await act(async () => assetsTree.unmount());
 
     const spacesTree = await render(<SpacesView />, base);
     await act(async () => buttonContaining(spacesTree, 'Thêm không gian mới').props.onClick());
-    const spaceLocation = spacesTree.root.findAllByType('select').find((select) => select.props.value === 'loc-a');
+    const spaceLocation = spacesTree.root.findAllByType(SearchableSelect).find((select) => select.props.value === 'loc-a');
     expect(spaceLocation?.props.disabled).toBe(true);
-    expect(spaceLocation?.findAllByType('option').map((option) => option.props.value)).toEqual(['loc-a']);
+    expect(spaceLocation?.props.options.map((option) => option.value)).toEqual(['loc-a']);
     await act(async () => spacesTree.unmount());
   });
 
@@ -191,9 +192,9 @@ describe('Phase 3 presentation UI contracts', () => {
 
     await act(async () => buttonContaining(tree, 'Vị trí kho lưu trữ').props.onClick());
     await act(async () => buttonContaining(tree, 'Thêm kho/vị trí mới').props.onClick());
-    const locationSelect = tree.root.findAllByType('select').find((select) => select.props.value === 'loc-a');
+    const locationSelect = tree.root.findAllByType(SearchableSelect).find((select) => select.props.value === 'loc-a');
     expect(locationSelect?.props.disabled).toBe(true);
-    expect(locationSelect?.findAllByType('option').map((option) => option.props.value)).toEqual(['loc-a']);
+    expect(locationSelect?.props.options.map((option) => option.value)).toEqual(['loc-a']);
 
     await act(async () => tree.unmount());
   });

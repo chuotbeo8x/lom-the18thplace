@@ -13,6 +13,7 @@ import { EmptyState } from '../common/EmptyState';
 import { effectiveHousekeepingStatus, getPendingBookingTurnoverForSpace } from '../../services/bookingTurnoverPresentation';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { vi, formatCurrency, getLocalizedStatus } from '../../locales/vi';
 import { Plus, Search, Edit2, SlidersHorizontal, Layers, Tag, Ticket } from 'lucide-react';
 import {
@@ -367,38 +368,62 @@ export const SpacesView: React.FC = () => {
               </div>
 
               <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:grid-cols-4 md:w-auto">
-                <select aria-label={vi.screens.spaces.locTheoLoai} value={filterType} onChange={(e) => setFilterType(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
-                  <option value="all">{vi.filters.allCategories}</option>
-                  <option value="bedroom">{vi.spaceTypes.bedroom}</option>
-                  <option value="living_room">{vi.spaceTypes.living_room}</option>
-                  <option value="kitchen">{vi.spaceTypes.kitchen}</option>
-                  <option value="garden">{vi.spaceTypes.garden}</option>
-                  <option value="swimming_pool">{vi.spaceTypes.swimming_pool}</option>
-                  <option value="meeting_room">{vi.spaceTypes.meeting_room}</option>
-                  <option value="event_area">{vi.spaceTypes.event_area}</option>
-                  <option value="bbq_area">{vi.spaceTypes.bbq_area}</option>
-                  <option value="warehouse">{vi.spaceTypes.warehouse}</option>
-                  <option value="parking">{vi.spaceTypes.parking}</option>
-                  <option value="other">{vi.spaceTypes.other}</option>
-                </select>
-                <select aria-label={vi.screens.spaces.locTheoVanHanh} value={filterOperational} onChange={(e) => setFilterOperational(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
-                  <option value="all">{vi.screens.spaces.vanHanh}{vi.filters.all}</option>
-                  <option value="active">{vi.statuses.active}</option>
-                  <option value="maintenance">{vi.statuses.maintenance}</option>
-                  <option value="unavailable">{vi.statuses.unavailable}</option>
-                </select>
-                <select aria-label={vi.screens.spaces.locTheoHienTrang} value={filterOccupancy} onChange={(e) => setFilterOccupancy(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
-                  <option value="all">{vi.screens.spaces.hienTrang}{vi.filters.all}</option>
-                  <option value="vacant">{vi.statuses.vacant}</option>
-                  <option value="reserved">{vi.statuses.reserved}</option>
-                  <option value="occupied">{vi.statuses.occupied}</option>
-                </select>
-                <select aria-label={vi.screens.spaces.locTheoVeSinh} value={filterHousekeeping} onChange={(e) => setFilterHousekeeping(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs">
-                  <option value="all">{vi.screens.spaces.veSinh}{vi.filters.all}</option>
-                  <option value="clean">{vi.statuses.clean}</option>
-                  <option value="dirty">{vi.statuses.dirty}</option>
-                  <option value="inspecting">{vi.statuses.inspecting}</option>
-                </select>
+                <SearchableSelect
+                  aria-label={vi.screens.spaces.locTheoLoai}
+                  value={filterType}
+                  onChange={(val) => setFilterType(val)}
+                  options={[
+                    { value: 'all', label: vi.filters.allCategories },
+                    { value: 'bedroom', label: vi.spaceTypes.bedroom },
+                    { value: 'living_room', label: vi.spaceTypes.living_room },
+                    { value: 'kitchen', label: vi.spaceTypes.kitchen },
+                    { value: 'garden', label: vi.spaceTypes.garden },
+                    { value: 'swimming_pool', label: vi.spaceTypes.swimming_pool },
+                    { value: 'meeting_room', label: vi.spaceTypes.meeting_room },
+                    { value: 'event_area', label: vi.spaceTypes.event_area },
+                    { value: 'bbq_area', label: vi.spaceTypes.bbq_area },
+                    { value: 'warehouse', label: vi.spaceTypes.warehouse },
+                    { value: 'parking', label: vi.spaceTypes.parking },
+                    { value: 'other', label: vi.spaceTypes.other },
+                  ]}
+                  className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+                />
+                <SearchableSelect
+                  aria-label={vi.screens.spaces.locTheoVanHanh}
+                  value={filterOperational}
+                  onChange={(val) => setFilterOperational(val)}
+                  options={[
+                    { value: 'all', label: `${vi.screens.spaces.vanHanh}${vi.filters.all}` },
+                    { value: 'active', label: vi.statuses.active },
+                    { value: 'maintenance', label: vi.statuses.maintenance },
+                    { value: 'unavailable', label: vi.statuses.unavailable },
+                  ]}
+                  className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+                />
+                <SearchableSelect
+                  aria-label={vi.screens.spaces.locTheoHienTrang}
+                  value={filterOccupancy}
+                  onChange={(val) => setFilterOccupancy(val)}
+                  options={[
+                    { value: 'all', label: `${vi.screens.spaces.hienTrang}${vi.filters.all}` },
+                    { value: 'vacant', label: vi.statuses.vacant },
+                    { value: 'reserved', label: vi.statuses.reserved },
+                    { value: 'occupied', label: vi.statuses.occupied },
+                  ]}
+                  className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+                />
+                <SearchableSelect
+                  aria-label={vi.screens.spaces.locTheoVeSinh}
+                  value={filterHousekeeping}
+                  onChange={(val) => setFilterHousekeeping(val)}
+                  options={[
+                    { value: 'all', label: `${vi.screens.spaces.veSinh}${vi.filters.all}` },
+                    { value: 'clean', label: vi.statuses.clean },
+                    { value: 'dirty', label: vi.statuses.dirty },
+                    { value: 'inspecting', label: vi.statuses.inspecting },
+                  ]}
+                  className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:text-xs"
+                />
               </div>
             </div>
           </div>
@@ -552,11 +577,17 @@ export const SpacesView: React.FC = () => {
           <div className="space-y-4">
             {canSetSpaceOperationalStatus(currentUser, selectedSpaceForStatus.locationId) && <div>
               <label htmlFor="spaces-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.operationalStatus}</label>
-              <select id="spaces-view-field-1" value={statusForm.operational} onChange={(e) => setStatusForm({ ...statusForm, operational: e.target.value as SpaceOperationalStatus })} className={fieldClass}>
-                <option value="active">{vi.statuses.active}</option>
-                <option value="maintenance">{vi.statuses.maintenance}</option>
-                <option value="unavailable">{vi.statuses.unavailable}</option>
-              </select>
+              <SearchableSelect
+                id="spaces-view-field-1"
+                value={statusForm.operational}
+                onChange={(val) => setStatusForm({ ...statusForm, operational: val as SpaceOperationalStatus })}
+                options={[
+                  { value: 'active', label: vi.statuses.active },
+                  { value: 'maintenance', label: vi.statuses.maintenance },
+                  { value: 'unavailable', label: vi.statuses.unavailable },
+                ]}
+                className={fieldClass}
+              />
             </div>}
 
             <div>
@@ -571,11 +602,17 @@ export const SpacesView: React.FC = () => {
                   {vi.spaces.turnoverNotice}
                 </p>
               )}
-              <select id="spaces-view-field-2" value={statusForm.housekeeping} onChange={(e) => setStatusForm({ ...statusForm, housekeeping: e.target.value as SpaceHousekeepingStatus })} className={fieldClass}>
-                <option value="clean">{vi.statuses.clean}</option>
-                <option value="dirty">{vi.statuses.dirty}</option>
-                <option value="inspecting">{vi.statuses.inspecting}</option>
-              </select>
+              <SearchableSelect
+                id="spaces-view-field-2"
+                value={statusForm.housekeeping}
+                onChange={(val) => setStatusForm({ ...statusForm, housekeeping: val as SpaceHousekeepingStatus })}
+                options={[
+                  { value: 'clean', label: vi.statuses.clean },
+                  { value: 'dirty', label: vi.statuses.dirty },
+                  { value: 'inspecting', label: vi.statuses.inspecting },
+                ]}
+                className={fieldClass}
+              />
             </div>}
 
             <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:justify-end">
@@ -616,8 +653,45 @@ export const SpacesView: React.FC = () => {
       >
         <form onSubmit={handleSpaceSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div><label htmlFor="spaces-view-field-3" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.title} *</label><select id="spaces-view-field-3" required disabled={Boolean(editingSpace || currentLocationId)} value={spaceFormData.locationId} onChange={(e) => setSpaceFormData((prev) => ({ ...prev, locationId: e.target.value }))} className={fieldClass}>{availableLocations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name} ({loc.code})</option>)}</select></div>
-            <div><label htmlFor="spaces-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.spaceType} *</label><select id="spaces-view-field-4" required value={spaceFormData.type} onChange={(e) => setSpaceFormData((prev) => ({ ...prev, type: e.target.value as SpaceType }))} className={fieldClass}><option value="bedroom">{vi.spaceTypes.bedroom}</option><option value="living_room">{vi.spaceTypes.living_room}</option><option value="kitchen">{vi.spaceTypes.kitchen}</option><option value="garden">{vi.spaceTypes.garden}</option><option value="swimming_pool">{vi.spaceTypes.swimming_pool}</option><option value="meeting_room">{vi.spaceTypes.meeting_room}</option><option value="event_area">{vi.spaceTypes.event_area}</option><option value="bbq_area">{vi.spaceTypes.bbq_area}</option><option value="warehouse">{vi.spaceTypes.warehouse}</option><option value="parking">{vi.spaceTypes.parking}</option><option value="other">{vi.spaceTypes.other}</option></select></div>
+            <div>
+              <label htmlFor="spaces-view-field-3" className="mb-1 block text-xs font-semibold text-slate-700">{vi.locations.title} *</label>
+              <SearchableSelect
+                id="spaces-view-field-3"
+                required
+                disabled={Boolean(editingSpace || currentLocationId)}
+                value={spaceFormData.locationId}
+                onChange={(locationId) => setSpaceFormData((prev) => ({ ...prev, locationId }))}
+                options={availableLocations.map((loc) => ({
+                  value: loc.id,
+                  label: `${loc.name} (${loc.code})`,
+                  keywords: loc.code,
+                }))}
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="spaces-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.spaceType} *</label>
+              <SearchableSelect
+                id="spaces-view-field-4"
+                required
+                value={spaceFormData.type}
+                onChange={(val) => setSpaceFormData((prev) => ({ ...prev, type: val as SpaceType }))}
+                options={[
+                  { value: 'bedroom', label: vi.spaceTypes.bedroom },
+                  { value: 'living_room', label: vi.spaceTypes.living_room },
+                  { value: 'kitchen', label: vi.spaceTypes.kitchen },
+                  { value: 'garden', label: vi.spaceTypes.garden },
+                  { value: 'swimming_pool', label: vi.spaceTypes.swimming_pool },
+                  { value: 'meeting_room', label: vi.spaceTypes.meeting_room },
+                  { value: 'event_area', label: vi.spaceTypes.event_area },
+                  { value: 'bbq_area', label: vi.spaceTypes.bbq_area },
+                  { value: 'warehouse', label: vi.spaceTypes.warehouse },
+                  { value: 'parking', label: vi.spaceTypes.parking },
+                  { value: 'other', label: vi.spaceTypes.other },
+                ]}
+                className={fieldClass}
+              />
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="sm:col-span-2"><label htmlFor="spaces-view-field-5" className="mb-1 block text-xs font-semibold text-slate-700">{vi.spaces.modal.spaceName}</label><input id="spaces-view-field-5" type="text" required value={spaceFormData.name} onChange={(e) => setSpaceFormData((prev) => ({ ...prev, name: e.target.value }))} placeholder={vi.screens.spaces.viDuPhongVip101} className={fieldClass} /></div>
@@ -692,16 +766,13 @@ export const SpacesView: React.FC = () => {
               </div>
               <div>
                 <label htmlFor="spaces-view-field-currency" className="mb-1 block text-xs font-semibold text-slate-700">{vi.screens.spaces.donViTienTe}</label>
-                <select
+                <SearchableSelect
                   id="spaces-view-field-currency"
                   value={spaceFormData.currency}
-                  onChange={(e) => setSpaceFormData((prev) => ({ ...prev, currency: e.target.value }))}
+                  onChange={(currency) => setSpaceFormData((prev) => ({ ...prev, currency }))}
+                  options={SUPPORTED_CURRENCIES.map((c) => ({ value: c, label: c }))}
                   className={`${fieldClass} bg-white`}
-                >
-                  {SUPPORTED_CURRENCIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                />
               </div>
             </div>
 

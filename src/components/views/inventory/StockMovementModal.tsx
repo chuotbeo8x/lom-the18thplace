@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal } from '../../common/Modal';
+import { SearchableSelect } from '../../common/SearchableSelect';
 import type { InventoryItem, Location, StockBalance, StockLocation, StockMovementType } from '../../../types';
 import type { MovementFormState, MovementOption, Setter } from './types';
 import { vi } from '../../../locales/vi';
@@ -24,6 +25,12 @@ interface StockMovementModalProps {
 
 /** Record a stock movement; source/destination fields depend on the movement type. */
 export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovement, mutationError, movementError, movementSuccess, movementForm, setMovementForm, activeInventoryItems, setSelectedMovementItem, allowedMovementOptions, relevantStockLocations, stockBalances, selectedMovementItem, mutationPending, isSubmittingMovement }: StockMovementModalProps) {
+  const sourceLocation = relevantStockLocations.find((sl) => sl.id === movementForm.fromStockLocationId);
+  const destinationLocations =
+    movementForm.type === 'transfer' && sourceLocation
+      ? relevantStockLocations.filter((sl) => sl.locationId === sourceLocation.locationId && sl.id !== sourceLocation.id)
+      : relevantStockLocations;
+
   return (
     <Modal isOpen onClose={() => setIsMovementModalOpen(false)} title={vi.inventory.modals.movementTitle} subtitle={vi.inventory.modals.movementSubtitle} maxWidth="lg" error={movementError || mutationError}>
       <form onSubmit={handleSubmitMovement} className="space-y-4">
@@ -38,22 +45,22 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
           <label htmlFor="stock-movement-modal-field-1" className="block text-xs font-semibold text-slate-700 mb-1">
             {vi.inventory.fields.name} <span className="text-rose-700">*</span>
           </label>
-          <select id="stock-movement-modal-field-1"
+          <SearchableSelect
+            id="stock-movement-modal-field-1"
+            required
             value={movementForm.inventoryItemId}
-            onChange={(e) => {
-              const id = e.target.value;
+            onChange={(id) => {
               const item = activeInventoryItems.find((i) => i.id === id) || null;
               setSelectedMovementItem(item);
               setMovementForm((prev) => ({ ...prev, inventoryItemId: id }));
             }}
+            options={activeInventoryItems.map((item) => ({
+              value: item.id,
+              label: `${item.name} (${item.code}) — ${item.baseUnit}`,
+              keywords: item.code,
+            }))}
             className="w-full min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-900 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-          >
-            {activeInventoryItems.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} ({item.code}) — {item.baseUnit}
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         {/* Select Movement Type */}
@@ -61,10 +68,12 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
           <label htmlFor="stock-movement-modal-field-2" className="block text-xs font-semibold text-slate-700 mb-1">
             {vi.common.type} <span className="text-rose-700">*</span>
           </label>
-          <select id="stock-movement-modal-field-2"
+          <SearchableSelect
+            id="stock-movement-modal-field-2"
+            required
             value={movementForm.type}
-            onChange={(e) => {
-              const nextType = e.target.value as StockMovementType;
+            onChange={(nextRaw) => {
+              const nextType = nextRaw as StockMovementType;
               setMovementForm((prev) => {
                 if (nextType !== 'transfer') {
                   return { ...prev, type: nextType, toStockLocationId: relevantStockLocations[0]?.id ?? '' };
@@ -81,12 +90,12 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
                 };
               });
             }}
+            options={allowedMovementOptions.map((option) => ({
+              value: option.value,
+              label: option.label,
+            }))}
             className="w-full min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-900 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-          >
-            {allowedMovementOptions.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
+          />
         </div>
 
           {/* Conditional Source Stock Location */}
@@ -100,10 +109,11 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
               <label htmlFor="stock-movement-modal-field-3" className="block text-xs font-semibold text-slate-700 mb-1">
                 {vi.inventory.fields.sourceLocation} <span className="text-rose-700">*</span>
               </label>
-              <select id="stock-movement-modal-field-3"
+              <SearchableSelect
+                id="stock-movement-modal-field-3"
+                required
                 value={movementForm.fromStockLocationId}
-                onChange={(e) => {
-                  const nextFromId = e.target.value;
+                onChange={(nextFromId) => {
                   setMovementForm((prev) => {
                     if (prev.type !== 'transfer') return { ...prev, fromStockLocationId: nextFromId, toStockLocationId: '' };
                     const source = relevantStockLocations.find((sl) => sl.id === nextFromId);
@@ -112,21 +122,19 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
                     return { ...prev, fromStockLocationId: nextFromId, toStockLocationId: nextTo };
                   });
                 }}
-                className="w-full min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-900 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-              >
-                {relevantStockLocations.map((sl) => {
+                options={relevantStockLocations.map((sl) => {
                   const bal = stockBalances.find(
                     (b) => b.inventoryItemId === movementForm.inventoryItemId && b.stockLocationId === sl.id
                   );
                   const currentQty = bal?.quantity || 0;
-
-                  return (
-                    <option key={sl.id} value={sl.id}>
-                      {sl.name}{vi.screens.stockMovementModal.hienCo}{currentQty})
-                    </option>
-                  );
+                  return {
+                    value: sl.id,
+                    label: `${sl.name}${vi.screens.stockMovementModal.hienCo}${currentQty})`,
+                    keywords: sl.code,
+                  };
                 })}
-              </select>
+                className="w-full min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-900 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
+              />
             </div>
           )}
 
@@ -138,24 +146,18 @@ export function StockMovementModal({ setIsMovementModalOpen, handleSubmitMovemen
               <label htmlFor="stock-movement-modal-field-4" className="block text-xs font-semibold text-slate-700 mb-1">
                 {vi.inventory.fields.destinationLocation} <span className="text-rose-700">*</span>
               </label>
-              <select id="stock-movement-modal-field-4"
+              <SearchableSelect
+                id="stock-movement-modal-field-4"
+                required
                 value={movementForm.toStockLocationId}
-                onChange={(e) => setMovementForm((prev) => ({ ...prev, toStockLocationId: e.target.value }))}
+                onChange={(toStockLocationId) => setMovementForm((prev) => ({ ...prev, toStockLocationId }))}
+                options={destinationLocations.map((sl) => ({
+                  value: sl.id,
+                  label: sl.name,
+                  keywords: sl.code,
+                }))}
                 className="w-full min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-900 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-              >
-                {(() => {
-                  const source = relevantStockLocations.find((sl) => sl.id === movementForm.fromStockLocationId);
-                  const destinations =
-                    movementForm.type === 'transfer' && source
-                      ? relevantStockLocations.filter((sl) => sl.locationId === source.locationId && sl.id !== source.id)
-                      : relevantStockLocations;
-                  return destinations.map((sl) => (
-                    <option key={sl.id} value={sl.id}>
-                      {sl.name}
-                    </option>
-                  ));
-                })()}
-              </select>
+              />
             </div>
           )}
 

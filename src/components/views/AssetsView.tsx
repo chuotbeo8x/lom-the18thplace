@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { vi, formatCurrency, getLocalizedStatus } from '../../locales/vi';
 import { Plus, Search, Edit2, Box } from 'lucide-react';
 import { Asset, AssetCondition } from '../../types';
@@ -243,31 +244,31 @@ export const AssetsView: React.FC = () => {
           </div>
 
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
-            <select
+            <SearchableSelect
               aria-label={vi.assets.category}
               value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
+              onChange={(val) => setFilterCategory(val)}
+              options={[
+                { value: 'all', label: vi.screens.assets.tatCaDanhMuc },
+                ...categories.map((cat) => ({ value: cat, label: cat })),
+              ]}
               className="min-h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:w-auto sm:text-xs"
-            >
-              <option value="all">{vi.screens.assets.tatCaDanhMuc}</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </select>
+            />
 
-            <select
+            <SearchableSelect
               aria-label={vi.screens.assets.locTheoTinhTrang}
               value={filterCondition}
-              onChange={(e) => setFilterCondition(e.target.value)}
+              onChange={(val) => setFilterCondition(val)}
+              options={[
+                { value: 'all', label: vi.filters.allConditions },
+                { value: 'good', label: vi.statuses.good },
+                { value: 'needs_attention', label: vi.statuses.needs_attention },
+                { value: 'damaged', label: vi.statuses.damaged },
+                { value: 'lost', label: vi.statuses.lost },
+                { value: 'disposed', label: vi.statuses.disposed },
+              ]}
               className="min-h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-hidden focus:ring-2 focus:ring-indigo-500 sm:w-auto sm:text-xs"
-            >
-              <option value="all">{vi.filters.allConditions}</option>
-              <option value="good">{vi.statuses.good}</option>
-              <option value="needs_attention">{vi.statuses.needs_attention}</option>
-              <option value="damaged">{vi.statuses.damaged}</option>
-              <option value="lost">{vi.statuses.lost}</option>
-              <option value="disposed">{vi.statuses.disposed}</option>
-            </select>
+            />
           </div>
         </div>
       </div>
@@ -366,36 +367,42 @@ export const AssetsView: React.FC = () => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="assets-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.location}</label>
-              <select id="assets-view-field-1"
+              <SearchableSelect
+                id="assets-view-field-1"
                 required
                 disabled={Boolean(editingAsset || currentLocationId)}
                 value={formData.locationId}
-                onChange={(e) => setFormData({ ...formData, locationId: e.target.value, spaceId: '' })}
-                className={fieldClass}
-              >
-                {(editingAsset
+                onChange={(locationId) => setFormData({ ...formData, locationId, spaceId: '' })}
+                options={(editingAsset
                   ? availableLocations
                   : creatableLocations.length > 0
                     ? creatableLocations
                     : availableLocations
-                ).map((loc) => (
-                  <option key={loc.id} value={loc.id}>{loc.name}</option>
-                ))}
-              </select>
+                ).map((loc) => ({
+                  value: loc.id,
+                  label: loc.name,
+                  keywords: loc.code,
+                }))}
+                className={fieldClass}
+              />
             </div>
 
             <div>
               <label htmlFor="assets-view-field-2" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.space}</label>
-              <select id="assets-view-field-2"
+              <SearchableSelect
+                id="assets-view-field-2"
                 value={formData.spaceId}
-                onChange={(e) => setFormData({ ...formData, spaceId: e.target.value })}
+                onChange={(spaceId) => setFormData({ ...formData, spaceId })}
+                options={[
+                  { value: '', label: vi.screens.assets.chuaPhanBoDungChung },
+                  ...availableSpaces.map((s) => ({
+                    value: s.id,
+                    label: `${s.name} (${s.code})`,
+                    keywords: s.code,
+                  })),
+                ]}
                 className={fieldClass}
-              >
-                <option value="">{vi.screens.assets.chuaPhanBoDungChung}</option>
-                {availableSpaces.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
@@ -438,17 +445,23 @@ export const AssetsView: React.FC = () => {
 
             <div>
               <label htmlFor="assets-view-field-6" className="mb-1 block text-xs font-semibold text-slate-700">{vi.assets.modal.condition}</label>
-              <select id="assets-view-field-6"
+              <SearchableSelect
+                id="assets-view-field-6"
                 value={formData.condition}
-                onChange={(e) => setFormData({ ...formData, condition: e.target.value as AssetCondition })}
+                onChange={(val) => setFormData({ ...formData, condition: val as AssetCondition })}
+                options={[
+                  { value: 'good', label: vi.statuses.good },
+                  { value: 'needs_attention', label: vi.statuses.needs_attention },
+                  { value: 'damaged', label: vi.statuses.damaged },
+                  { value: 'lost', label: vi.statuses.lost },
+                  {
+                    value: 'disposed',
+                    label: vi.statuses.disposed,
+                    disabled: !canEditFinancials && formData.condition !== 'disposed',
+                  },
+                ]}
                 className={fieldClass}
-              >
-                <option value="good">{vi.statuses.good}</option>
-                <option value="needs_attention">{vi.statuses.needs_attention}</option>
-                <option value="damaged">{vi.statuses.damaged}</option>
-                <option value="lost">{vi.statuses.lost}</option>
-                <option value="disposed" disabled={!canEditFinancials && formData.condition !== 'disposed'}>{vi.statuses.disposed}</option>
-              </select>
+              />
             </div>
           </div>
 

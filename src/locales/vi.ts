@@ -196,6 +196,10 @@ export const vi = {
     noLocationAccessTitle: 'Tài khoản chưa được phân quyền cơ sở',
     noLocationAccessBody: 'Phiên đăng nhập vẫn hợp lệ nhưng hiện không có cơ sở nào được cấp quyền cho tài khoản này.',
     unsavedDiscardWarning: 'Bạn có thay đổi chưa lưu. Bạn chắc chắn muốn đóng hộp thoại này?',
+    searchSelectPlaceholder: 'Tìm nhanh lựa chọn...',
+    noMatchingOptions: 'Không tìm thấy lựa chọn phù hợp',
+    clearSearch: 'Xóa từ khóa tìm kiếm',
+    selectPlaceholder: 'Chọn một mục...',
   },
 
   // Today View

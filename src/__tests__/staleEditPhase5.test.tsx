@@ -6,6 +6,7 @@ import { LocationsView } from '../components/views/LocationsView';
 import { SpacesView } from '../components/views/SpacesView';
 import { AssetsView } from '../components/views/AssetsView';
 import { PeopleView } from '../components/views/PeopleView';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 
 const originalWindow = globalThis.window;
 const originalDocument = globalThis.document;
@@ -133,8 +134,8 @@ describe('Phase 5 stale edit-modal convergence', () => {
     const tree = await render(<SpacesView />, versionB({ updateSpaceStatuses }));
     await act(async () => buttonContaining(tree, 'Cập nhật trạng thái').props.onClick());
     await rerender(tree, <SpacesView />, versionB({ spaces: [spaceB], updateSpaceStatuses }));
-    const operational = tree.root.findAllByType('select').find((node) => node.props.value === 'active')!;
-    await act(async () => operational.props.onChange({ target: { value: 'maintenance' } }));
+    const operational = tree.root.findAllByType(SearchableSelect).find((node) => node.props.value === 'active')!;
+    await act(async () => operational.props.onChange('maintenance'));
     await act(async () => buttonContaining(tree, 'Lưu trạng thái').props.onClick());
     expect(updateSpaceStatuses).not.toHaveBeenCalled();
     expect(textOf(tree.root)).toContain('đã thay đổi');

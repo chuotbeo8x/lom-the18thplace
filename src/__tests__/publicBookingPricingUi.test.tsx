@@ -575,7 +575,7 @@ describe('Public booking pricing, vouchers & online UI integration', () => {
     const adjValue = tree.root.findByProps({ id: 'rate-rule-adj-value' });
     await act(async () => {
       ruleName.props.onChange({ target: { value: 'Giam he' } });
-      ruleType.props.onChange({ target: { value: 'promotion' } });
+      ruleType.props.onChange('promotion');
       adjValue.props.onChange({ target: { value: '15' } });
     });
     const ruleForm = tree.root.findByType('form');

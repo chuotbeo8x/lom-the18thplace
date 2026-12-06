@@ -6,6 +6,7 @@ import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterAll, beforeAll, describe, expect, it, vi as vitest } from 'vitest';
 import { NotificationSettingsModal } from '../components/common/NotificationSettingsModal';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 import { AppContext, type AppContextType } from '../context/AppContext';
 import type { NotificationStatusResponse } from '../services/notificationService';
 import {
@@ -813,13 +814,17 @@ describe('NotificationSettingsModal role visibility UI', () => {
     code: 'BV',
   };
 
-  const makeStatus = (canManageChannels: boolean, isAdmin = false): NotificationStatusResponse => ({
+  const makeStatus = (
+    canManageChannels: boolean,
+    isAdmin = false,
+    telegramConfigured = true,
+  ): NotificationStatusResponse => ({
     canManageChannels,
     canManageOrgDefault: isAdmin,
     capabilities: {
       webPushConfigured: true,
       vapidPublicKey: 'B' + 'A'.repeat(86),
-      telegramConfigured: true,
+      telegramConfigured,
     },
     subscriptions: [],
     channel: {
@@ -874,7 +879,7 @@ describe('NotificationSettingsModal role visibility UI', () => {
   const renderModal = async (
     role: 'owner' | 'location_manager' | 'housekeeping',
     canManageChannels: boolean,
-    options: { locations?: any[]; currentLocationId?: string | null; isAdmin?: boolean } = {},
+    options: { locations?: any[]; currentLocationId?: string | null; isAdmin?: boolean; telegramConfigured?: boolean } = {},
   ) => {
     const ctx = {
       organization: { id: '00000000-0000-0000-0000-000000000011', name: 'The 18th Place', code: 'lom' },
@@ -897,7 +902,11 @@ describe('NotificationSettingsModal role visibility UI', () => {
           React.createElement(NotificationSettingsModal, {
             isOpen: true,
             onClose: () => {},
-            initialStatus: makeStatus(canManageChannels, options.isAdmin ?? role === 'owner'),
+            initialStatus: makeStatus(
+              canManageChannels,
+              options.isAdmin ?? role === 'owner',
+              options.telegramConfigured ?? true,
+            ),
           }),
         ),
       );
@@ -923,12 +932,12 @@ describe('NotificationSettingsModal role visibility UI', () => {
       currentLocationId: 'loc-2',
       isAdmin: true,
     });
-    const scopeSelect = multiLocTree.root.findByType('select');
+    const scopeSelect = multiLocTree.root.findByType(SearchableSelect);
     expect(scopeSelect.props.value).toBe('loc-2');
-    expect(multiLocTree.root.findAllByType('option')).toHaveLength(3);
+    expect(scopeSelect.props.options).toHaveLength(3);
     expect(multiLocTree.root.findAllByType('input').some((i) => i.props.value === '-1002222222222')).toBe(true);
     await act(async () => {
-      scopeSelect.props.onChange({ target: { value: 'loc-1' } });
+      scopeSelect.props.onChange('loc-1');
     });
     expect(multiLocTree.root.findAllByType('input').some((i) => i.props.value === '-1001111111111')).toBe(true);
     await act(async () => multiLocTree.unmount());
@@ -940,9 +949,9 @@ describe('NotificationSettingsModal role visibility UI', () => {
       isAdmin: false,
     });
     expect(mgrTree.root.findAllByType('form')).toHaveLength(1);
-    const mgrOptions = mgrTree.root.findAllByType('option');
+    const mgrOptions = mgrTree.root.findByType(SearchableSelect).props.options;
     expect(mgrOptions).toHaveLength(1);
-    expect(mgrOptions[0].props.value).toBe('loc-1');
+    expect(mgrOptions[0].value).toBe('loc-1');
     expect(mgrTree.root.findAllByType('input').some((i) => i.props.value === '-1001111111111')).toBe(true);
     await act(async () => mgrTree.unmount());
 
@@ -951,5 +960,20 @@ describe('NotificationSettingsModal role visibility UI', () => {
     expect(hkTree.root.findAllByType('form')).toHaveLength(0);
     expect(hkTree.root.findAllByType('button').some((b) => textOf(b).includes('Bật thông báo trên máy này'))).toBe(true);
     await act(async () => hkTree.unmount());
+
+    // Unconfigured Telegram notice renders in a wrapping banner (never a shrink-0 overflowing pill)
+    const unconfiguredTree = await renderModal('owner', true, {
+      locations: [LOC_1],
+      currentLocationId: 'loc-1',
+      isAdmin: true,
+      telegramConfigured: false,
+    });
+    const noticeSpan = unconfiguredTree.root
+      .findAllByType('span')
+      .find((s) => textOf(s).includes('Chưa cấu hình TELEGRAM_BOT_TOKEN'));
+    expect(noticeSpan).toBeTruthy();
+    expect(noticeSpan!.props.className).toContain('break-words');
+    expect(noticeSpan!.props.className).not.toContain('shrink-0');
+    await act(async () => unconfiguredTree.unmount());
   });
 });

@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+@theme {
+  /* Brand walnut brown derived from public/logo.svg (#8c5a3b).
+     Verified WCAG 2.2 AA contrast: white on 600 = 5.77:1, white on 700 = 7.88:1,
+     white on 500 = 4.98:1, 600 on white = 5.77:1, 700 on 50 = 7.27:1,
+     400 on slate-900 = 6.11:1. */
+  --color-indigo-50: #faf5f1;
+  --color-indigo-100: #f3e8df;
+  --color-indigo-200: #e5cfbe;
+  --color-indigo-300: #d4b299;
+  --color-indigo-400: #bd8d6c;
+  --color-indigo-500: #996342;
+  --color-indigo-600: #8c5a3b;
+  --color-indigo-700: #73472c;
+  --color-indigo-800: #5b3722;
+  --color-indigo-900: #472a1a;
+  --color-indigo-950: #2b180e;
+}
+
 @layer base {
   /* WCAG 1.4.3: Tailwind v4 default placeholder uses 50% currentColor (~3.4:1 on white).
      Use slate-500 (#62748e) at opacity 1 for >= 4.55:1 contrast. */
@@ -12,6 +30,7 @@
   /* WCAG 1.4.11: non-text UI component boundary contrast >= 3.0:1 on white/slate-50. */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.border-transparent),
   select:not(.border-transparent),
+  [role="combobox"]:not(.border-transparent),
   textarea:not(.border-transparent) {
     border-color: #7c8ba1;
   }

@@ -16,6 +16,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { matchesRecordCode, shortCode } from '../../services/displayCodes';
 import { defaultStayWindow } from '../../services/bookingDefaults';
 import { HistoryFooter } from '../common/HistoryFooter';
@@ -627,36 +628,38 @@ export const BookingsView: React.FC = () => {
           </div>
 
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
-            <select
+            <SearchableSelect
               aria-label={vi.screens.bookings.locTheoTrangThai}
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(val) => setFilterStatus(val)}
+              options={[
+                { value: 'all', label: vi.filters.allBookingStatuses },
+                { value: 'draft', label: vi.statuses.draft },
+                { value: 'inquiry', label: vi.statuses.inquiry },
+                { value: 'pending', label: vi.statuses.pending },
+                { value: 'confirmed', label: vi.statuses.confirmed },
+                { value: 'checked_in', label: vi.statuses.checked_in },
+                { value: 'checked_out', label: vi.statuses.checked_out },
+                { value: 'no_show', label: vi.statuses.no_show },
+                { value: 'cancelled', label: vi.statuses.cancelled },
+              ]}
               className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-            >
-              <option value="all">{vi.filters.allBookingStatuses}</option>
-              <option value="draft">{vi.statuses.draft}</option>
-              <option value="inquiry">{vi.statuses.inquiry}</option>
-              <option value="pending">{vi.statuses.pending}</option>
-              <option value="confirmed">{vi.statuses.confirmed}</option>
-              <option value="checked_in">{vi.statuses.checked_in}</option>
-              <option value="checked_out">{vi.statuses.checked_out}</option>
-              <option value="no_show">{vi.statuses.no_show}</option>
-              <option value="cancelled">{vi.statuses.cancelled}</option>
-            </select>
+            />
 
             {canReadBookingSensitive && (
-              <select
+              <SearchableSelect
                 aria-label={vi.screens.bookings.locTheoThanhToan}
                 value={filterPayment}
-                onChange={(e) => setFilterPayment(e.target.value)}
+                onChange={(val) => setFilterPayment(val)}
+                options={[
+                  { value: 'all', label: vi.filters.allPaymentStatuses },
+                  { value: 'paid', label: vi.statuses.fully_paid },
+                  { value: 'partial', label: vi.statuses.deposit_paid },
+                  { value: 'unpaid', label: vi.statuses.unpaid },
+                  { value: 'refunded', label: vi.statuses.refunded },
+                ]}
                 className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-              >
-                <option value="all">{vi.filters.allPaymentStatuses}</option>
-                <option value="paid">{vi.statuses.fully_paid}</option>
-                <option value="partial">{vi.statuses.deposit_paid}</option>
-                <option value="unpaid">{vi.statuses.unpaid}</option>
-                <option value="refunded">{vi.statuses.refunded}</option>
-              </select>
+              />
             )}
           </div>
         </div>
@@ -915,12 +918,12 @@ export const BookingsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="bookings-view-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.selectLocation}</label>
-              <select id="bookings-view-field-1"
+              <SearchableSelect
+                id="bookings-view-field-1"
                 required
                 disabled={Boolean(editingBooking)}
                 value={formData.locationId}
-                onChange={(e) => {
-                  const nextLocId = e.target.value;
+                onChange={(nextLocId) => {
                   const nextLoc = locations.find((l) => l.id === nextLocId);
                   const nextWindow = defaultStayWindow(nextLoc);
                   setQuotePreview(null);
@@ -932,33 +935,34 @@ export const BookingsView: React.FC = () => {
                     endDateTime: nextWindow.endDateTime,
                   }));
                 }}
-                className={fieldClass}
-              >
-                {(editingBooking
+                options={(editingBooking
                   ? locations.filter((l) => l.id === formData.locationId || hasCapabilityWithLocation(currentUser, 'manageBookings', l.id))
                   : editableLocations
-                ).map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name} ({loc.code})
-                  </option>
-                ))}
-              </select>
+                ).map((loc) => ({
+                  value: loc.id,
+                  label: `${loc.name} (${loc.code})`,
+                  keywords: loc.code,
+                }))}
+                className={fieldClass}
+              />
             </div>
 
             <div>
               <label htmlFor="bookings-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.bookings.modal.bookingType}</label>
-              <select id="bookings-view-field-2"
+              <SearchableSelect
+                id="bookings-view-field-2"
                 disabled={isTerminalEdit}
                 value={formData.type}
-                onChange={(e) => setFormData((prev) => ({ ...prev, type: e.target.value as BookingType }))}
+                onChange={(val) => setFormData((prev) => ({ ...prev, type: val as BookingType }))}
+                options={[
+                  { value: 'overnight', label: vi.screens.bookings.luuTruQuaDem },
+                  { value: 'day_use', label: vi.screens.bookings.suDungTheoGioNgay2 },
+                  { value: 'event', label: vi.screens.bookings.suKienTiec },
+                  { value: 'internal', label: vi.screens.bookings.suDungNoiBo },
+                  { value: 'maintenance_block', label: vi.screens.bookings.khoaDeBaoTri },
+                ]}
                 className={fieldClass}
-              >
-                <option value="overnight">{vi.screens.bookings.luuTruQuaDem}</option>
-                <option value="day_use">{vi.screens.bookings.suDungTheoGioNgay2}</option>
-                <option value="event">{vi.screens.bookings.suKienTiec}</option>
-                <option value="internal">{vi.screens.bookings.suDungNoiBo}</option>
-                <option value="maintenance_block">{vi.screens.bookings.khoaDeBaoTri}</option>
-              </select>
+              />
             </div>
           </div>
 
@@ -987,7 +991,7 @@ export const BookingsView: React.FC = () => {
                     } ${isSpacesLockedEdit ? 'opacity-65 cursor-not-allowed' : ''}`}
                   >
                     <span className="min-w-0 flex-1 break-words">{sp.name}</span>
-                    <span className="shrink-0 text-xs font-mono text-slate-500">{sp.code}</span>
+                    <span className={`shrink-0 text-xs font-mono ${isSelected ? 'text-indigo-700' : 'text-slate-600'}`}>{sp.code}</span>
                   </button>
                 );
               })}
@@ -1024,18 +1028,19 @@ export const BookingsView: React.FC = () => {
             <label htmlFor="bookings-view-field-source" className="block text-xs font-semibold text-slate-700 mb-1">
               {vi.screens.bookings.kenhDatCho}
             </label>
-            <select
+            <SearchableSelect
               id="bookings-view-field-source"
               disabled={isTerminalEdit}
               value={formData.source}
-              onChange={(e) => setFormData((prev) => ({ ...prev, source: e.target.value }))}
+              onChange={(source) => setFormData((prev) => ({ ...prev, source }))}
+              options={[
+                { value: 'Truc tiep', label: vi.screens.bookings.kenhTrucTiep },
+                { value: 'website', label: vi.screens.bookings.kenhWebsite },
+                { value: 'OTA', label: vi.screens.bookings.kenhOta },
+                { value: 'Khac', label: vi.screens.bookings.kenhKhac },
+              ]}
               className={fieldClass}
-            >
-              <option value="Truc tiep">{vi.screens.bookings.kenhTrucTiep}</option>
-              <option value="website">{vi.screens.bookings.kenhWebsite}</option>
-              <option value="OTA">{vi.screens.bookings.kenhOta}</option>
-              <option value="Khac">{vi.screens.bookings.kenhKhac}</option>
-            </select>
+            />
           </div>
 
           {/* Customer / Guest Info */}
@@ -1291,40 +1296,42 @@ export const BookingsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="bookings-payment-field-1" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.bookings.loaiGiaoDich}</label>
-              <select
+              <SearchableSelect
                 id="bookings-payment-field-1"
                 value={paymentForm.type}
-                onChange={(e) => setPaymentForm({ ...paymentForm, type: e.target.value as BookingPaymentType })}
+                onChange={(val) => setPaymentForm({ ...paymentForm, type: val as BookingPaymentType })}
+                options={[
+                  ...(paymentModalBooking && canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'deposit', paymentModalBooking.bookingStatus)
+                    ? [{ value: 'deposit', label: vi.screens.bookings.thuTienCoc }]
+                    : []),
+                  ...(paymentModalBooking && canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'payment', paymentModalBooking.bookingStatus)
+                    ? [{ value: 'payment', label: vi.screens.bookings.thuTienThanhToan }]
+                    : []),
+                  ...(paymentModalBooking && canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'refund', paymentModalBooking.bookingStatus)
+                    ? [{ value: 'refund', label: vi.screens.bookings.hoanTien }]
+                    : []),
+                  ...(paymentModalBooking && canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'adjustment', paymentModalBooking.bookingStatus)
+                    ? [{ value: 'adjustment', label: vi.screens.bookings.dieuChinhCongNo }]
+                    : []),
+                ]}
                 className={fieldClass}
-              >
-                {paymentModalBooking && canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'deposit', paymentModalBooking.bookingStatus) && (
-                  <option value="deposit">{vi.screens.bookings.thuTienCoc}</option>
-                )}
-                {paymentModalBooking && canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'payment', paymentModalBooking.bookingStatus) && (
-                  <option value="payment">{vi.screens.bookings.thuTienThanhToan}</option>
-                )}
-                {paymentModalBooking && canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'refund', paymentModalBooking.bookingStatus) && (
-                  <option value="refund">{vi.screens.bookings.hoanTien}</option>
-                )}
-                {paymentModalBooking && canRecordBookingPayment(currentUser, paymentModalBooking.locationId, 'adjustment', paymentModalBooking.bookingStatus) && (
-                  <option value="adjustment">{vi.screens.bookings.dieuChinhCongNo}</option>
-                )}
-              </select>
+              />
             </div>
             <div>
               <label htmlFor="bookings-payment-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.bookings.phuongThucThanhToan}</label>
-              <select
+              <SearchableSelect
                 id="bookings-payment-field-2"
                 value={paymentForm.method}
-                onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value as PaymentMethod })}
+                onChange={(val) => setPaymentForm({ ...paymentForm, method: val as PaymentMethod })}
+                options={[
+                  { value: 'cash', label: vi.screens.bookings.tienMat },
+                  { value: 'bank_transfer', label: vi.screens.bookings.chuyenKhoan },
+                  { value: 'card', label: vi.screens.bookings.theNganHang },
+                  { value: 'ota', label: vi.screens.bookings.kenhOta },
+                  { value: 'other', label: vi.screens.bookings.phuongThucKhac },
+                ]}
                 className={fieldClass}
-              >
-                <option value="cash">{vi.screens.bookings.tienMat}</option>
-                <option value="bank_transfer">{vi.screens.bookings.chuyenKhoan}</option>
-                <option value="card">{vi.screens.bookings.theNganHang}</option>
-                <option value="ota">{vi.screens.bookings.kenhOta}</option>
-                <option value="other">{vi.screens.bookings.phuongThucKhac}</option>
-              </select>
+              />
             </div>
           </div>
 

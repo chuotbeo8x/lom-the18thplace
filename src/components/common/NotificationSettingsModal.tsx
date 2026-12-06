@@ -23,6 +23,7 @@ import {
   canUpdateLocationAtLocation,
 } from '../../services/permissionService';
 import { Modal } from './Modal';
+import { SearchableSelect } from './SearchableSelect';
 
 export interface NotificationSettingsModalProps {
   isOpen: boolean;
@@ -315,7 +316,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
               <p className="text-xs text-slate-600">{vi.notifications.deviceSectionHint}</p>
             </div>
             <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+              className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-normal break-words ${
                 isDeviceSubscribed
                   ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                   : 'bg-slate-100 text-slate-700 border border-slate-200'
@@ -412,20 +413,21 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                 <h4 className="text-sm font-bold text-slate-900">
                   {vi.notifications.telegramSectionTitle}
                 </h4>
-                <p className="text-xs text-slate-600">{vi.notifications.telegramSectionHint}</p>
+                <p className="text-xs text-slate-600 break-words">{vi.notifications.telegramSectionHint}</p>
               </div>
-              <span
-                className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                  serverTelegramConfigured
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-800'
-                }`}
-              >
-                {serverTelegramConfigured
-                  ? vi.notifications.telegramBotReady
-                  : vi.notifications.telegramBotNotConfigured}
-              </span>
+              {serverTelegramConfigured && (
+                <span className="inline-flex max-w-full items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 whitespace-normal break-words">
+                  {vi.notifications.telegramBotReady}
+                </span>
+              )}
             </div>
+
+            {!serverTelegramConfigured && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <span className="min-w-0 flex-1 break-words">{vi.notifications.telegramBotNotConfigured}</span>
+              </div>
+            )}
 
             {(manageableLocations.length > 0 || canManageOrgDefault) && (
               <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
@@ -438,7 +440,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                   </label>
                   {selectedLocationId && (
                     <span
-                      className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                      className={`inline-flex max-w-full items-center rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-normal break-words ${
                         isLocationConfigured
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                           : 'border-slate-200 bg-white text-slate-700'
@@ -450,29 +452,30 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                     </span>
                   )}
                 </div>
-                <select
+                <SearchableSelect
                   id={scopeSelectId}
                   value={selectedLocationId ?? ''}
-                  onChange={(e) => {
-                    const nextScope = e.target.value ? e.target.value : null;
+                  onChange={(rawScope) => {
+                    const nextScope = rawScope ? rawScope : null;
                     setSelectedLocationId(nextScope);
                     setStatusNotice(undefined);
                     setLoadError(undefined);
                     clearError();
                     applyChannelToForm(resolveChannelForScope(status, nextScope));
                   }}
+                  options={[
+                    ...manageableLocations.map((loc) => ({
+                      value: loc.id,
+                      label: `${loc.name} (${loc.code})`,
+                      keywords: loc.code,
+                    })),
+                    ...(canManageOrgDefault
+                      ? [{ value: '', label: vi.notifications.scopeOrgDefaultOption }]
+                      : []),
+                  ]}
                   className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20"
-                >
-                  {manageableLocations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {`${loc.name} (${loc.code})`}
-                    </option>
-                  ))}
-                  {canManageOrgDefault && (
-                    <option value="">{vi.notifications.scopeOrgDefaultOption}</option>
-                  )}
-                </select>
-                <p className="text-xs text-slate-600">
+                />
+                <p className="text-xs text-slate-600 break-words">
                   {selectedLocationId ? vi.notifications.scopeLocationHint : vi.notifications.scopeOrgDefaultHint}
                 </p>
               </div>
@@ -486,7 +489,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                   onChange={(e) => setTelegramEnabled(e.target.checked)}
                   className="h-6 w-6 shrink-0 rounded border-slate-300 accent-indigo-600 focus:ring-indigo-500"
                 />
-                <span className="min-w-0 flex-1">{vi.notifications.enableTelegramLabel}</span>
+                <span className="min-w-0 flex-1 break-words">{vi.notifications.enableTelegramLabel}</span>
               </label>
 
               <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
@@ -496,7 +499,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                   onChange={(e) => setWebPushEnabled(e.target.checked)}
                   className="h-6 w-6 shrink-0 rounded border-slate-300 accent-indigo-600 focus:ring-indigo-500"
                 />
-                <span className="min-w-0 flex-1">{vi.notifications.enableWebPushOrgLabel}</span>
+                <span className="min-w-0 flex-1 break-words">{vi.notifications.enableWebPushOrgLabel}</span>
               </label>
             </div>
 
@@ -536,7 +539,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                 />
               </div>
             </div>
-            <p className="text-xs text-slate-600">{vi.notifications.chatIdHint}</p>
+            <p className="text-xs text-slate-600 break-words">{vi.notifications.chatIdHint}</p>
 
             <fieldset className="space-y-2 border-t border-slate-100 pt-3">
               <legend className="text-xs font-bold uppercase tracking-wide text-slate-700">
@@ -551,7 +554,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                     onChange={(e) => setNotifyPublicBooking(e.target.checked)}
                     className="h-6 w-6 shrink-0 rounded border-slate-300 accent-indigo-600 focus:ring-indigo-500"
                   />
-                  <span>{vi.notifications.eventPublicBooking}</span>
+                  <span className="min-w-0 flex-1 break-words">{vi.notifications.eventPublicBooking}</span>
                 </label>
 
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
@@ -561,7 +564,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                     onChange={(e) => setNotifyCheckoutTurnover(e.target.checked)}
                     className="h-6 w-6 shrink-0 rounded border-slate-300 accent-indigo-600 focus:ring-indigo-500"
                   />
-                  <span>{vi.notifications.eventCheckoutTurnover}</span>
+                  <span className="min-w-0 flex-1 break-words">{vi.notifications.eventCheckoutTurnover}</span>
                 </label>
 
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
@@ -571,7 +574,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                     onChange={(e) => setNotifyTaskAssigned(e.target.checked)}
                     className="h-6 w-6 shrink-0 rounded border-slate-300 accent-indigo-600 focus:ring-indigo-500"
                   />
-                  <span>{vi.notifications.eventTaskAssigned}</span>
+                  <span className="min-w-0 flex-1 break-words">{vi.notifications.eventTaskAssigned}</span>
                 </label>
 
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
@@ -581,7 +584,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                     onChange={(e) => setNotifyMaintenanceReported(e.target.checked)}
                     className="h-6 w-6 shrink-0 rounded border-slate-300 accent-indigo-600 focus:ring-indigo-500"
                   />
-                  <span>{vi.notifications.eventMaintenanceReported}</span>
+                  <span className="min-w-0 flex-1 break-words">{vi.notifications.eventMaintenanceReported}</span>
                 </label>
 
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
@@ -591,7 +594,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                     onChange={(e) => setNotifyMaintenanceAssigned(e.target.checked)}
                     className="h-6 w-6 shrink-0 rounded border-slate-300 accent-indigo-600 focus:ring-indigo-500"
                   />
-                  <span>{vi.notifications.eventMaintenanceAssigned}</span>
+                  <span className="min-w-0 flex-1 break-words">{vi.notifications.eventMaintenanceAssigned}</span>
                 </label>
               </div>
             </fieldset>

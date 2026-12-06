@@ -6,6 +6,7 @@ import { BookingsView } from '../components/views/BookingsView';
 import { CalendarView } from '../components/views/CalendarView';
 import { TasksView } from '../components/views/TasksView';
 import { MaintenanceView } from '../components/views/MaintenanceView';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 
 const originalWindow = (globalThis as any).window;
 const originalDocument = (globalThis as any).document;
@@ -89,7 +90,7 @@ describe('responsive UI Phase 2 core operations', () => {
     await act(async () => add!.props.onClick());
 
     const form = tree.root.findByType('form');
-    const controls = [...form.findAllByType('input'), ...form.findAllByType('select')];
+    const controls = [...form.findAllByType('input'), ...form.findAllByType(SearchableSelect)];
     expect(controls.length).toBeGreaterThan(0);
     expect(controls.every(control => control.props.className.includes('min-h-11'))).toBe(true);
     expect(form.findAll(node => typeof node.props.className === 'string' && node.props.className.includes('sticky bottom-0')).length).toBe(1);
@@ -134,7 +135,7 @@ describe('responsive UI Phase 2 core operations', () => {
     } as any;
     const tree = await render(<TasksView />, { ...base, tasks: [task] });
 
-    const filterSelects = tree.root.findAllByType('select').slice(0, 2);
+    const filterSelects = tree.root.findAllByType(SearchableSelect).slice(0, 2);
     expect(filterSelects.every(select => select.props.className.includes('min-h-11'))).toBe(true);
     const modeButtons = tree.root.findAllByType('button').filter(button =>
       typeof button.props.className === 'string' && button.props.className.includes('min-h-9'),
@@ -154,7 +155,7 @@ describe('responsive UI Phase 2 core operations', () => {
     await act(async () => add!.props.onClick());
     const form = tree.root.findByType('form');
     expect(form.findAll(node => typeof node.props.className === 'string' && node.props.className.includes('sticky bottom-0')).length).toBe(1);
-    const controls = [...form.findAllByType('input'), ...form.findAllByType('select')];
+    const controls = [...form.findAllByType('input'), ...form.findAllByType(SearchableSelect)];
     expect(controls.every(control => control.props.className.includes('min-h-11'))).toBe(true);
     await act(async () => tree.unmount());
   });
@@ -177,7 +178,7 @@ describe('responsive UI Phase 2 core operations', () => {
     expect(add).toBeDefined();
     await act(async () => add!.props.onClick());
     const form = tree.root.findByType('form');
-    const selects = form.findAllByType('select');
+    const selects = form.findAllByType(SearchableSelect);
     expect(selects.every(select => select.props.className.includes('min-h-11'))).toBe(true);
     expect(form.findAll(node => typeof node.props.className === 'string' && node.props.className.includes('sticky bottom-0')).length).toBe(1);
     await act(async () => tree.unmount());

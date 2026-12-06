@@ -6,6 +6,7 @@ import { vi } from '../../../locales/vi';
 import { hasCapability } from '../../../services/permissionService';
 import { canRecordStockMovementType } from '../../../services/permissionService';
 import { EmptyState } from '../../common/EmptyState';
+import { SearchableSelect } from '../../common/SearchableSelect';
 
 interface InventoryItemsTabProps {
   searchQuery: string;
@@ -48,30 +49,28 @@ export function InventoryItemsTab({ searchQuery, setSearchQuery, selectedCategor
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <select
+          <SearchableSelect
             aria-label={vi.screens.inventoryItemsTab.locTheoNhomVatTu}
             value={selectedCategoryId}
-            onChange={(e) => setSelectedCategoryId(e.target.value)}
-            className="min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-          >
-            <option value="all">{vi.filters.allCategories}</option>
-            {activeInventoryCategories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setSelectedCategoryId(val)}
+            options={[
+              { value: 'all', label: vi.filters.allCategories },
+              ...activeInventoryCategories.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            className="min-h-11 lg:min-h-10 w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
+          />
 
-          <select
+          <SearchableSelect
             aria-label={vi.screens.inventoryItemsTab.locTheoTrangThaiTon}
             value={selectedStatusFilter}
-            onChange={(e) => setSelectedStatusFilter(e.target.value as StatusFilter)}
-            className="min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-          >
-            <option value="all">{vi.filters.allStatuses}</option>
-            <option value="low_stock">{vi.inventory.levels.low}</option>
-            <option value="out_of_stock">{vi.inventory.levels.out_of_stock}</option>
-          </select>
+            onChange={(val) => setSelectedStatusFilter(val as StatusFilter)}
+            options={[
+              { value: 'all', label: vi.filters.allStatuses },
+              { value: 'low_stock', label: vi.inventory.levels.low },
+              { value: 'out_of_stock', label: vi.inventory.levels.out_of_stock },
+            ]}
+            className="min-h-11 lg:min-h-10 w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm text-slate-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
+          />
 
           {hasCapability(currentUser, 'manageOrganization') && (
             <button

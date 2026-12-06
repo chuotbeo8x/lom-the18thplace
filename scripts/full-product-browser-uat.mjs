@@ -113,11 +113,11 @@ await check('Browser Booking quote, create + confirm; shipped action surface rec
   await nav('Đặt chỗ & Nhận phòng');
   await page.getByRole('button',{name:'Tạo đặt chỗ mới'}).click();
   const modal=page.getByRole('dialog');
-  const locationSelect=modal.locator('select').first();
-  const options=await locationSelect.locator('option').allTextContents();
-  const target=options.find(x=>x.includes(`${tag} Location Alpha`));
-  assert.ok(target,'UAT Alpha Location option missing');
-  await locationSelect.selectOption({label:target});
+  const locationCombo=modal.locator('[role="combobox"]').first();
+  await locationCombo.click();
+  const locationOption=page.locator('[role="listbox"] [role="option"]').filter({hasText:`${tag} Location Alpha`}).first();
+  await locationOption.waitFor({state:'visible',timeout:10000});
+  await locationOption.click();
   // Select first available Space after Location change.
   const spaceButtons=modal.locator('button[aria-pressed]');
   assert.ok(await spaceButtons.count()>0,'No selectable Spaces');

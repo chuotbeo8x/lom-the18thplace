@@ -8,6 +8,7 @@ import { getStaffBottomNavItems } from '../../services/staffMobileMode';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { sanitizeImageUrl } from '../../services/imageUrl';
 import { NotificationSettingsModal } from '../common/NotificationSettingsModal';
+import { normalizeSearchText } from '../common/SearchableSelect';
 import {
   Bell,
   LayoutDashboard,
@@ -22,6 +23,7 @@ import {
   ChevronDown,
   Layers,
   Menu,
+  Search,
   X,
   Compass,
   BookOpen,
@@ -53,6 +55,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
+  const [locationQuery, setLocationQuery] = useState('');
   const [syncRetrying, setSyncRetrying] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
@@ -243,9 +246,12 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
               <button
                 type="button"
                 aria-haspopup="menu"
-                aria-controls="location-switcher-menu"
+                aria-controls={locationDropdownOpen ? 'location-switcher-menu' : undefined}
                 aria-expanded={locationDropdownOpen}
-                onClick={() => setLocationDropdownOpen(!locationDropdownOpen)}
+                onClick={() => {
+                  setLocationQuery('');
+                  setLocationDropdownOpen(!locationDropdownOpen);
+                }}
                 className="flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-100 lg:min-h-10 sm:w-auto sm:gap-2 sm:px-3"
               >
                 <Compass className="w-4 h-4 shrink-0 text-indigo-600" />
@@ -255,59 +261,95 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
                 <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-600" />
               </button>
 
-              {locationDropdownOpen && (
+              {locationDropdownOpen && (() => {
+                const normalizedLocQuery = normalizeSearchText(locationQuery);
+                const locTokens = normalizedLocQuery.split(/\s+/).filter(Boolean);
+                const visibleLocations = locTokens.length === 0
+                  ? locations
+                  : locations.filter((loc) => {
+                      const haystack = normalizeSearchText(`${loc.name} ${loc.code}`);
+                      return locTokens.every((token) => haystack.includes(token));
+                    });
+                return (
                 <div
                   id="location-switcher-menu"
-                  role="menu"
                   className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 transition-opacity duration-100 sm:left-0 sm:right-auto"
-                  onClick={() => setLocationDropdownOpen(false)}
                 >
                   <div className="px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-600 uppercase tracking-wider">
                     {vi.common.filter} {vi.common.location}
                   </div>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-current={authorizedCurrentLocationId === null ? 'true' : undefined}
-                    onClick={() => {
-                      setCurrentLocationId(null);
-                      selectTab('today');
-                    }}
-                    className={`min-h-11 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 lg:min-h-10 ${
-                      authorizedCurrentLocationId === null ? 'font-semibold text-indigo-700 bg-indigo-50/60' : 'text-slate-700'
-                    }`}
-                  >
-                    <span className="min-w-0 break-words">{vi.app.allLocations}</span>
-                    <span className="shrink-0 text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 tabular-nums">
-                      {locations.length} {vi.common.location.toLowerCase()}
-                    </span>
-                  </button>
-                  <div className="border-t border-slate-100 my-1" />
-                  <div className="px-3 py-1 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                    {vi.nav.locations}
-                  </div>
-                  {locations.map((location) => (
+                  {locations.length > 0 && (
+                    <div
+                      className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50 px-2.5 py-1.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Search aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <input
+                        type="text"
+                        value={locationQuery}
+                        onChange={(e) => setLocationQuery(e.target.value)}
+                        placeholder={vi.common.searchSelectPlaceholder}
+                        aria-label={vi.common.searchSelectPlaceholder}
+                        className="min-h-11 lg:min-h-8 min-w-0 flex-1 border-transparent bg-transparent px-1 text-base sm:text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
+                      />
+                    </div>
+                  )}
+                  <div role="menu" aria-label={vi.nav.locations} className="max-h-72 overflow-y-auto overscroll-contain">
                     <button
                       type="button"
                       role="menuitem"
-                      aria-current={authorizedCurrentLocationId === location.id ? 'true' : undefined}
-                      key={location.id}
+                      aria-current={authorizedCurrentLocationId === null ? 'true' : undefined}
                       onClick={() => {
-                        setCurrentLocationId(location.id);
-                        selectTab('loc_overview');
+                        setCurrentLocationId(null);
+                        setLocationDropdownOpen(false);
+                        setLocationQuery('');
+                        selectTab('today');
                       }}
                       className={`min-h-11 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 lg:min-h-10 ${
-                        authorizedCurrentLocationId === location.id
-                          ? 'font-semibold text-indigo-700 bg-indigo-50/60'
-                          : 'text-slate-700'
+                        authorizedCurrentLocationId === null ? 'font-semibold text-indigo-700 bg-indigo-50/60' : 'text-slate-700'
                       }`}
                     >
-                      <span className="min-w-0 truncate">{location.name}</span>
-                      <span className="shrink-0 text-xs text-slate-600">{location.code}</span>
+                      <span className="min-w-0 break-words">{vi.app.allLocations}</span>
+                      <span className="shrink-0 text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 tabular-nums">
+                        {locations.length} {vi.common.location.toLowerCase()}
+                      </span>
                     </button>
-                  ))}
+                    <div role="separator" className="border-t border-slate-100 my-1" />
+                    <div role="presentation" className="px-3 py-1 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                      {vi.nav.locations}
+                    </div>
+                    {visibleLocations.length === 0 ? (
+                      <div role="presentation" className="px-3 py-3 text-center text-xs text-slate-600">
+                        {vi.common.noMatchingOptions}
+                      </div>
+                    ) : (
+                      visibleLocations.map((location) => (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-current={authorizedCurrentLocationId === location.id ? 'true' : undefined}
+                          key={location.id}
+                          onClick={() => {
+                            setCurrentLocationId(location.id);
+                            setLocationDropdownOpen(false);
+                            setLocationQuery('');
+                            selectTab('loc_overview');
+                          }}
+                          className={`min-h-11 w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 lg:min-h-10 ${
+                            authorizedCurrentLocationId === location.id
+                              ? 'font-semibold text-indigo-700 bg-indigo-50/60'
+                              : 'text-slate-700'
+                          }`}
+                        >
+                          <span className="min-w-0 truncate">{location.name}</span>
+                          <span className="shrink-0 text-xs text-slate-600">{location.code}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
                 </div>
-              )}
+                );
+              })()}
             </div>
           </div>
 
