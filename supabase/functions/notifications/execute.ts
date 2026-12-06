@@ -110,12 +110,34 @@ async function requireActiveMembership(sql: any, actor: string, organizationId: 
   }
   const roles: string[] = Array.isArray(membership.roles) ? membership.roles : [];
   const isAdmin = roles.some((role) => role === 'owner' || role === 'admin');
+  const isLocationManager = roles.includes('location_manager');
+  let managedLocationIds: string[] = [];
+  if (!isAdmin && isLocationManager) {
+    const locRows = await sql`
+      select location_id
+      from public.membership_locations
+      where membership_id = ${membership.id}::uuid
+    `;
+    managedLocationIds = locRows.map((row: any) => String(row.location_id));
+  }
   return {
     id: String(membership.id),
     personId: membership.person_id ? String(membership.person_id) : null,
     roles,
     isAdmin,
+    isLocationManager,
+    managedLocationIds,
+    canManageChannels: isAdmin || (isLocationManager && managedLocationIds.length > 0),
   };
+}
+
+function canManageChannelScope(
+  membership: Awaited<ReturnType<typeof requireActiveMembership>>,
+  locationId: string | null,
+): boolean {
+  if (membership.isAdmin) return true;
+  if (!locationId) return false;
+  return membership.isLocationManager && membership.managedLocationIds.includes(locationId);
 }
 
 function formatChannelResponse(channel: ChannelRow, canManageChannels: boolean) {
@@ -164,6 +186,45 @@ export async function executeNotifications(
           and location_id is null
         limit 1
       `;
+      const locationRows = membership.isAdmin
+        ? await sql`
+            select
+              id,
+              location_id,
+              telegram_enabled,
+              telegram_chat_id,
+              telegram_thread_id,
+              web_push_enabled,
+              notify_public_booking,
+              notify_checkout_turnover,
+              notify_task_assigned,
+              notify_maintenance_reported,
+              notify_maintenance_assigned
+            from private.notification_channels
+            where organization_id = ${input.organizationId}::uuid
+              and location_id is not null
+            order by created_at asc
+          `
+        : membership.managedLocationIds.length > 0
+          ? await sql`
+              select
+                id,
+                location_id,
+                telegram_enabled,
+                telegram_chat_id,
+                telegram_thread_id,
+                web_push_enabled,
+                notify_public_booking,
+                notify_checkout_turnover,
+                notify_task_assigned,
+                notify_maintenance_reported,
+                notify_maintenance_assigned
+              from private.notification_channels
+              where organization_id = ${input.organizationId}::uuid
+                and location_id = any(${membership.managedLocationIds}::uuid[])
+              order by created_at asc
+            `
+          : [];
       const subs = await sql`
         select id, endpoint, active, last_success_at, updated_at
         from private.push_subscriptions
@@ -173,7 +234,8 @@ export async function executeNotifications(
         order by updated_at desc
       `;
       return {
-        canManageChannels: membership.isAdmin,
+        canManageChannels: membership.canManageChannels,
+        canManageOrgDefault: membership.isAdmin,
         capabilities: {
           webPushConfigured,
           vapidPublicKey: webPushConfigured ? config.vapidPublicKey : null,
@@ -187,6 +249,7 @@ export async function executeNotifications(
           updatedAt: row.updated_at,
         })),
         channel: formatChannelResponse((orgChannel as ChannelRow) ?? DEFAULT_CHANNEL, membership.isAdmin),
+        locationChannels: locationRows.map((row: any) => formatChannelResponse(row as ChannelRow, true)),
       };
     }
 
@@ -317,7 +380,7 @@ export async function executeNotifications(
     }
 
     case 'save_channel': {
-      if (!membership.isAdmin) {
+      if (!canManageChannelScope(membership, input.locationId)) {
         throw new NotificationError('notifications_not_authorized', 403);
       }
       if (input.locationId) {
@@ -446,23 +509,40 @@ export async function executeNotifications(
     }
 
     case 'test_telegram': {
-      if (!membership.isAdmin) {
+      if (!canManageChannelScope(membership, input.locationId)) {
         throw new NotificationError('notifications_not_authorized', 403);
       }
       if (!telegramConfigured) {
         throw new NotificationError('notifications_telegram_not_configured', 503);
       }
+      let locationName: string | null = null;
+      if (input.locationId) {
+        const [loc] = await sql`
+          select id, name from public.locations
+          where id = ${input.locationId}::uuid and organization_id = ${input.organizationId}::uuid
+        `;
+        if (!loc) throw new NotificationError('notifications_location_not_found', 404);
+        locationName = String(loc.name);
+      }
+
       let chatId = input.telegramChatId ?? null;
       let threadId = input.telegramThreadId ?? null;
       if (!chatId) {
-        const [saved] = await sql`
-          select telegram_chat_id, telegram_thread_id
-          from private.notification_channels
-          where organization_id = ${input.organizationId}::uuid
-            and (location_id = ${input.locationId}::uuid or location_id is null)
-          order by (location_id is not null) desc
-          limit 1
-        `;
+        const [saved] = input.locationId
+          ? await sql`
+              select telegram_chat_id, telegram_thread_id
+              from private.notification_channels
+              where organization_id = ${input.organizationId}::uuid
+                and location_id = ${input.locationId}::uuid
+              limit 1
+            `
+          : await sql`
+              select telegram_chat_id, telegram_thread_id
+              from private.notification_channels
+              where organization_id = ${input.organizationId}::uuid
+                and location_id is null
+              limit 1
+            `;
         chatId = saved?.telegram_chat_id ?? null;
         if (threadId === null || threadId === undefined) {
           threadId = saved?.telegram_thread_id ?? null;
@@ -473,8 +553,12 @@ export async function executeNotifications(
       }
 
       const text = formatTelegramMessage({
-        title: 'Kiểm tra kết nối Telegram — The 18th Place',
-        body: 'Bot thông báo vận hành đã kết nối thành công với nhóm này.',
+        title: locationName
+          ? `Kiểm tra kết nối Telegram — ${locationName}`
+          : 'Kiểm tra kết nối Telegram — Mặc định toàn tổ chức',
+        body: locationName
+          ? `Bot thông báo vận hành đã kết nối thành công với nhóm riêng của cơ sở ${locationName}.`
+          : 'Bot thông báo vận hành đã kết nối thành công với nhóm dự phòng toàn tổ chức.',
         appUrl: config.appUrl,
         urlPath: '/',
         priority: 'normal',

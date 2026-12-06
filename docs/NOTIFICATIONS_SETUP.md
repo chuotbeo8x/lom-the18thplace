@@ -36,12 +36,13 @@ node -e '
    - Gửi `/newbot`
    - Đặt tên hiển thị (ví dụ: `The 18th Place Ops`) và username kết thúc bằng `bot` (ví dụ: `the18thplace_ops_bot`)
    - Lưu lại **Bot Token** dạng `123456789:AA...` → đây là giá trị `TELEGRAM_BOT_TOKEN`.
-2. Thêm Bot vừa tạo vào nhóm Telegram nội bộ của cơ sở / đội vận hành và **nhắn 1 tin bất kỳ** trong nhóm (ví dụ: `/ping`).
+2. Thêm Bot vừa tạo vào **nhóm Telegram riêng của từng cơ sở** (mỗi cơ sở 1 nhóm riêng) và **nhắn 1 tin bất kỳ** trong từng nhóm (ví dụ: `/ping`).
+   - Bạn chỉ cần **1 Bot Token (`TELEGRAM_BOT_TOKEN`) duy nhất** cho cả hệ thống; cơ sở nào chỉ bắn tin vào đúng `Chat ID` của nhóm cơ sở đó.
    - Nếu nhóm là Supergroup có bật **Topics**, nhắn tin ngay trong Topic bạn muốn nhận cảnh báo để lấy luôn `message_thread_id`.
    - Nếu Bot chưa đọc được tin nhắn trong nhóm, mở `@BotFather` → `/mybots` → chọn Bot → `Bot Settings` → `Group Privacy` → `Turn off` (chỉ cần tắt tạm thời lúc lấy Chat ID).
-3. Mở trình duyệt hoặc dùng `curl` gọi API `getUpdates` để lấy `chat.id`:
+3. Mở trình duyệt hoặc dùng `curl` gọi API `getUpdates` để lấy `chat.id` của từng nhóm cơ sở:
    ```bash
-   curl -s "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getUpdates" | jq '.result[-1].message | {chat_id: .chat.id, thread_id: .message_thread_id, title: .chat.title}'
+   curl -s "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getUpdates" | jq '.result[].message | {chat_id: .chat.id, thread_id: .message_thread_id, title: .chat.title}'
    ```
    - ID nhóm thường là số âm, ví dụ `-1001234567890` (hoặc `-987654321`).
    - Nếu là nhóm Topics, ghi nhận thêm `thread_id` (số nguyên dương, ví dụ `12`).
@@ -67,18 +68,18 @@ supabase secrets set \
 
 ---
 
-## Bước 4: Bật & kiểm thử trực tiếp trong ứng dụng LOM
+## Bước 4: Bật & kiểm thử từng cơ sở trong ứng dụng LOM
 
-1. Đăng nhập tài khoản **Chủ sở hữu (`owner`)** hoặc **Quản trị (`admin`)**.
+1. Đăng nhập tài khoản **Chủ sở hữu (`owner`)**, **Quản trị (`admin`)**, hoặc **Quản lý cơ sở (`location_manager`)**.
 2. Bấm nút **Chuông (`Cài đặt thông báo`)** trên thanh tiêu đề (hoặc trong menu điều hướng di động).
 3. **Kiểm tra Web Push trên máy đang dùng**:
    - Ở mục **1. Thông báo Web Push trên thiết bị này**, bấm **Bật thông báo trên máy này** và chọn **Cho phép (Allow)** trên trình duyệt.
    - Bấm **Gửi thử thông báo** để kiểm tra thông báo hệ thống + click mở đúng app.
-4. **Kết nối nhóm Telegram nội bộ**:
-   - Ở mục **2. Nhóm Telegram Bot nội bộ**, bật **Bật gửi thông báo qua nhóm Telegram**.
-   - Nhập **Telegram Chat ID** (ví dụ `-1001234567890`) và **Topic / Thread ID** (nếu dùng nhóm chia chủ đề).
-   - Chọn các sự kiện cần thông báo (Đặt phòng mới từ web/CMS, Khách trả phòng cần dọn dẹp, Giao việc, Sự cố bảo trì mới, Phân công kỹ thuật viên).
-   - Bấm **Gửi tin thử Telegram** → xác nhận tin nhắn test xuất hiện trong nhóm → bấm **Lưu cấu hình**.
+4. **Kết nối nhóm Telegram riêng cho từng cơ sở**:
+   - Ở mục **2. Nhóm Telegram theo từng cơ sở**, chọn đúng **Cơ sở áp dụng** (ví dụ *The 18th Place Hà Nội*, *The 18th Place Đà Lạt*...).
+   - Bật **Bật gửi thông báo qua nhóm Telegram**, nhập **Telegram Chat ID** của nhóm cơ sở đó (và **Topic / Thread ID** nếu có).
+   - Chọn các sự kiện cần bắn tin cho cơ sở đó, bấm **Gửi tin thử Telegram** (tin thử sẽ ghi rõ tên cơ sở) → bấm **Lưu cấu hình**.
+   - Lặp lại cho từng cơ sở khác. **Lưu ý cô lập**: giữ mục **Mặc định dự phòng toàn tổ chức** ở trạng thái tắt nếu bạn chỉ muốn cơ sở nào đã gắn nhóm thì mới bắn tin, tuyệt đối không bắn nhầm sang nhóm khác.
 
 ---
 
