@@ -5,6 +5,7 @@ import { AppContext, type AppContextType } from '../context/AppContext';
 import { Modal } from '../components/common/Modal';
 import { AppShell } from '../components/layout/AppShell';
 import { PeopleView } from '../components/views/PeopleView';
+import { vi } from '../locales/vi';
 
 const originalWindow = (globalThis as any).window;
 const originalDocument = (globalThis as any).document;
@@ -85,18 +86,23 @@ describe('responsive UI foundation', () => {
     await act(async () => tree.unmount());
   });
 
-  it('closes the mobile drawer when the viewport crosses the desktop breakpoint', async () => {
+  it('closes the mobile drawer when the viewport crosses the lg desktop breakpoint', async () => {
     const listeners = new Set<(event: { matches: boolean }) => void>();
+    const queries: string[] = [];
     const media = {
       matches: false,
       addEventListener: (_: string, fn: (event: { matches: boolean }) => void) => listeners.add(fn),
       removeEventListener: (_: string, fn: (event: { matches: boolean }) => void) => listeners.delete(fn),
     };
-    (globalThis as any).window.matchMedia = () => media;
+    (globalThis as any).window.matchMedia = (query: string) => {
+      queries.push(query);
+      return media;
+    };
     try {
       const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
       const toggle = tree.root.findByProps({ 'aria-controls': 'mobile-main-menu' });
       await act(async () => toggle.props.onClick());
+      expect(queries).toContain('(min-width: 1024px)');
       expect(tree.root.findAllByProps({ id: 'mobile-main-menu' }).length).toBe(1);
       expect(listeners.size).toBe(1);
 
@@ -111,20 +117,121 @@ describe('responsive UI foundation', () => {
     }
   });
 
-  it('caps shell-level desktop content at 1920px instead of constraining it to max-w-7xl', async () => {
+  it('caps shell-level desktop content at 1920px and renders primary navigation in a collapsible left sidebar', async () => {
     const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
     expect(withClass(tree, 'max-w-7xl').length).toBe(0);
+    expect(withClass(tree, 'grid-cols-3').length).toBe(0);
 
     const headerRow = tree.root.findByType('header').children[0] as any;
-    const desktopNav = tree.root.findByType('nav');
+    const sidebar = tree.root.findByProps({ 'aria-label': vi.shell.sidebarLandmark });
+    const desktopNav = sidebar.findByProps({ 'aria-label': vi.shell.mainNav });
     const main = tree.root.findByType('main');
     const footerInner = tree.root.findByType('footer').children[0] as any;
 
-    for (const container of [headerRow, desktopNav, main, footerInner]) {
+    expect(desktopNav.type).toBe('nav');
+    expect(sidebar.props.className).toContain('lg:flex');
+    expect(sidebar.props.className).toContain('w-60');
+
+    for (const container of [headerRow, main, footerInner]) {
       expect(container.props.className).toContain('w-full');
       expect(container.props.className).toContain('max-w-[1920px]');
       expect(container.props.className).toContain('mx-auto');
     }
+    await act(async () => tree.unmount());
+  });
+
+  it('groups desktop sidebar sections by role and omits empty groups or headers for small role menus', async () => {
+    const readText = (node: { children: Array<any> }): string =>
+      node.children.map((child) => (typeof child === 'string' ? child : readText(child))).join(' ');
+
+    const ownerTree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
+    const ownerSidebar = ownerTree.root.findByProps({ 'aria-label': vi.shell.sidebarLandmark });
+    const ownerText = readText(ownerSidebar);
+    expect(ownerText).toContain(vi.shell.navGroupOperations);
+    expect(ownerText).toContain(vi.shell.navGroupResources);
+    expect(ownerText).toContain(vi.shell.navGroupManagement);
+    await act(async () => ownerTree.unmount());
+
+    const accountantTree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>, {
+      ...base,
+      currentUser: { id: 'acc', name: 'Accountant', roles: ['accountant'], assignedLocationIds: [] } as any,
+    });
+    const accountantSidebar = accountantTree.root.findByProps({ 'aria-label': vi.shell.sidebarLandmark });
+    const accountantText = readText(accountantSidebar);
+    expect(accountantText).not.toContain(vi.shell.navGroupOperations);
+    expect(accountantText).toContain(vi.shell.navGroupResources);
+    expect(accountantText).toContain(vi.shell.navGroupManagement);
+    await act(async () => accountantTree.unmount());
+
+    const collabTree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>, {
+      ...base,
+      currentUser: { id: 'col', name: 'Collaborator', roles: ['collaborator'], assignedLocationIds: [] } as any,
+    });
+    const collabSidebar = collabTree.root.findByProps({ 'aria-label': vi.shell.sidebarLandmark });
+    const collabText = readText(collabSidebar);
+    expect(collabText).not.toContain(vi.shell.navGroupOperations);
+    expect(collabText).not.toContain(vi.shell.navGroupResources);
+    expect(collabText).not.toContain(vi.shell.navGroupManagement);
+    await act(async () => collabTree.unmount());
+  });
+
+  it('toggles desktop sidebar collapse, persists to localStorage, and keeps sr-only accessible tab labels', async () => {
+    const store = new Map<string, string>();
+    (globalThis as any).window.localStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, val: string) => { store.set(key, val); },
+    };
+    try {
+      const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
+      const sidebar = () => tree.root.findByProps({ 'aria-label': vi.shell.sidebarLandmark });
+      expect(sidebar().props.className).toContain('w-60');
+
+      const collapseBtn = tree.root.findByProps({ 'aria-label': vi.shell.collapseSidebar });
+      expect(collapseBtn.props['aria-expanded']).toBe(true);
+      await act(async () => collapseBtn.props.onClick());
+
+      expect(sidebar().props.className).toContain('w-[68px]');
+      expect(store.get('lom.desktopSidebarCollapsed')).toBe('true');
+
+      const expandBtn = tree.root.findByProps({ 'aria-label': vi.shell.expandSidebar });
+      expect(expandBtn.props['aria-expanded']).toBe(false);
+      const nav = sidebar().findByProps({ 'aria-label': vi.shell.mainNav });
+      const srLabels = nav.findAll((node) => node.type === 'span' && typeof node.props.className === 'string' && node.props.className.includes('sr-only'));
+      expect(srLabels.length).toBe(12);
+
+      await act(async () => expandBtn.props.onClick());
+      expect(sidebar().props.className).toContain('w-60');
+      expect(store.get('lom.desktopSidebarCollapsed')).toBe('false');
+      await act(async () => tree.unmount());
+
+      // Reads persisted collapsed state on fresh mount
+      store.set('lom.desktopSidebarCollapsed', 'true');
+      const reloadedTree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
+      expect(reloadedTree.root.findByProps({ 'aria-label': vi.shell.sidebarLandmark }).props.className).toContain('w-[68px]');
+      await act(async () => reloadedTree.unmount());
+    } finally {
+      delete (globalThis as any).window.localStorage;
+    }
+  });
+
+  it('mounts at most one location switcher menu whether toggled from sidebar or topbar', async () => {
+    const tree = await render(<AppShell currentTab="today" onSelectTab={() => {}}>Ready</AppShell>);
+    const menuTriggers = tree.root.findAllByProps({ 'aria-haspopup': 'menu' });
+    expect(menuTriggers).toHaveLength(2);
+    const [sidebarTrigger, topbarTrigger] = menuTriggers;
+
+    await act(async () => sidebarTrigger.props.onClick());
+    expect(tree.root.findAllByProps({ id: 'location-switcher-menu' })).toHaveLength(1);
+    expect(sidebarTrigger.props['aria-expanded']).toBe(true);
+    expect(topbarTrigger.props['aria-expanded']).toBe(false);
+
+    await act(async () => topbarTrigger.props.onClick());
+    expect(tree.root.findAllByProps({ id: 'location-switcher-menu' })).toHaveLength(1);
+    expect(sidebarTrigger.props['aria-expanded']).toBe(false);
+    expect(topbarTrigger.props['aria-expanded']).toBe(true);
+
+    await act(async () => topbarTrigger.props.onClick());
+    expect(tree.root.findAllByProps({ id: 'location-switcher-menu' })).toHaveLength(0);
     await act(async () => tree.unmount());
   });
 
