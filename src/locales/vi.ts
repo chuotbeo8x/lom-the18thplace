@@ -592,6 +592,13 @@ export const vi = {
     receptionModeBadge: 'Ca lễ tân',
     operations: 'Vận hành',
     system: 'Hệ thống',
+    sidebarLandmark: 'Thanh điều hướng bên trái',
+    collapseSidebar: 'Thu gọn menu',
+    expandSidebar: 'Mở rộng menu',
+    navGroupOperations: 'Vận hành lưu trú',
+    navGroupResources: 'Cơ sở & Kho tài sản',
+    navGroupManagement: 'Quản trị & Tài chính',
+    workspaceScope: 'Phạm vi làm việc',
     copyright: 'Location Operations Management',
   },
 
