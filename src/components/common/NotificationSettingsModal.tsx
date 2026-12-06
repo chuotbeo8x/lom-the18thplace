@@ -18,7 +18,10 @@ import {
   subscribeWebPushDevice,
   unsubscribeWebPushDevice,
 } from '../../services/notificationService';
-import { canManagePeopleAccess } from '../../services/permissionService';
+import {
+  canManagePeopleAccess,
+  canUpdateLocationAtLocation,
+} from '../../services/permissionService';
 import { Modal } from './Modal';
 
 export interface NotificationSettingsModalProps {
@@ -41,23 +44,48 @@ const DEFAULT_CHANNEL: NotificationChannelConfig = {
   notifyMaintenanceAssigned: true,
 };
 
+function resolveChannelForScope(
+  statusData: NotificationStatusResponse | null,
+  locationId: string | null,
+): NotificationChannelConfig {
+  if (!locationId) {
+    return statusData?.channel ?? DEFAULT_CHANNEL;
+  }
+  return (
+    statusData?.locationChannels?.find((item) => item.locationId === locationId) ?? {
+      ...DEFAULT_CHANNEL,
+      locationId,
+    }
+  );
+}
+
 export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps> = ({
   isOpen,
   onClose,
   initialStatus,
 }) => {
-  const { organization, currentUser } = useApp();
+  const { organization, locations, currentLocationId, currentUser } = useApp();
   const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const scopeSelectId = useId();
   const chatIdInputId = useId();
   const threadIdInputId = useId();
 
-  const canManage = canManagePeopleAccess(currentUser) || Boolean(initialStatus?.canManageChannels);
+  const isOrgAdmin = canManagePeopleAccess(currentUser);
+  const manageableLocations = locations.filter((loc) => canUpdateLocationAtLocation(currentUser, loc.id));
+  const canManageOrgDefault = isOrgAdmin || Boolean(initialStatus?.canManageOrgDefault);
+  const canManage = isOrgAdmin || manageableLocations.length > 0 || Boolean(initialStatus?.canManageChannels);
   const supabaseReady = hasSupabaseClient();
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | undefined>();
   const [statusNotice, setStatusNotice] = useState<string | undefined>();
   const [status, setStatus] = useState<NotificationStatusResponse | null>(initialStatus ?? null);
   const [deviceEndpoint, setDeviceEndpoint] = useState<string | null>(null);
+  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(() => {
+    if (currentLocationId && manageableLocations.some((l) => l.id === currentLocationId)) {
+      return currentLocationId;
+    }
+    return manageableLocations[0]?.id ?? null;
+  });
 
   const [telegramEnabled, setTelegramEnabled] = useState(DEFAULT_CHANNEL.telegramEnabled);
   const [webPushEnabled, setWebPushEnabled] = useState(DEFAULT_CHANNEL.webPushEnabled);
@@ -87,9 +115,15 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
     setLoadError(undefined);
     setStatusNotice(undefined);
 
+    const initialScope =
+      currentLocationId && manageableLocations.some((l) => l.id === currentLocationId)
+        ? currentLocationId
+        : (manageableLocations[0]?.id ?? null);
+    setSelectedLocationId(initialScope);
+
     if (initialStatus) {
       setStatus(initialStatus);
-      applyChannelToForm(initialStatus.channel);
+      applyChannelToForm(resolveChannelForScope(initialStatus, initialScope));
       const firstActive = initialStatus.subscriptions.find((s) => s.active);
       setDeviceEndpoint(firstActive?.endpoint ?? null);
       return;
@@ -97,7 +131,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
 
     if (!supabaseReady || !organization.id) {
       setStatus(null);
-      applyChannelToForm(DEFAULT_CHANNEL);
+      applyChannelToForm(resolveChannelForScope(null, initialScope));
       setDeviceEndpoint(null);
       return;
     }
@@ -111,7 +145,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
       .then(([nextStatus, localEndpoint]) => {
         if (cancelled) return;
         setStatus(nextStatus);
-        applyChannelToForm(nextStatus.channel);
+        applyChannelToForm(resolveChannelForScope(nextStatus, initialScope));
         setDeviceEndpoint(localEndpoint);
       })
       .catch((err) => {
@@ -193,7 +227,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
       const parsedThreadId = parseTelegramThreadId();
       const savedChannel = await saveNotificationChannel({
         organizationId: organization.id,
-        locationId: null,
+        locationId: selectedLocationId,
         telegramEnabled,
         telegramChatId: telegramChatId.trim() || null,
         telegramThreadId: parsedThreadId,
@@ -205,7 +239,16 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
         notifyMaintenanceAssigned,
       });
       applyChannelToForm(savedChannel);
-      setStatus((prev) => (prev ? { ...prev, channel: savedChannel } : prev));
+      setStatus((prev) => {
+        if (!prev) return prev;
+        if (savedChannel.locationId === null) {
+          return { ...prev, channel: savedChannel };
+        }
+        const remaining = (prev.locationChannels ?? []).filter(
+          (item) => item.locationId !== savedChannel.locationId,
+        );
+        return { ...prev, locationChannels: [...remaining, savedChannel] };
+      });
       setStatusNotice(vi.notifications.channelSavedSuccess);
     });
   };
@@ -217,7 +260,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
       const parsedThreadId = parseTelegramThreadId();
       await sendTestTelegram({
         organizationId: organization.id,
-        locationId: null,
+        locationId: selectedLocationId,
         telegramChatId: telegramChatId.trim() || null,
         telegramThreadId: parsedThreadId,
       });
@@ -353,8 +396,13 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
           </div>
         </section>
 
-        {/* Section 2: Org-level Telegram Bot & event toggles (owner/admin only) */}
-        {canManage && (
+        {/* Section 2: Per-location or org-default Telegram Bot & event toggles */}
+        {canManage && (() => {
+          const savedLocRow = selectedLocationId
+            ? status?.locationChannels?.find((item) => item.locationId === selectedLocationId)
+            : undefined;
+          const isLocationConfigured = Boolean(savedLocRow?.telegramEnabled && savedLocRow?.telegramChatId);
+          return (
           <form
             onSubmit={handleSaveChannel}
             className="rounded-xl border border-slate-200 bg-white p-4 space-y-4"
@@ -378,6 +426,57 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                   : vi.notifications.telegramBotNotConfigured}
               </span>
             </div>
+
+            {(manageableLocations.length > 0 || canManageOrgDefault) && (
+              <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor={scopeSelectId}
+                    className="text-xs font-semibold text-slate-700"
+                  >
+                    {vi.notifications.scopeLabel}
+                  </label>
+                  {selectedLocationId && (
+                    <span
+                      className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                        isLocationConfigured
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      {isLocationConfigured
+                        ? vi.notifications.scopeConfiguredBadge
+                        : vi.notifications.scopeUnconfiguredBadge}
+                    </span>
+                  )}
+                </div>
+                <select
+                  id={scopeSelectId}
+                  value={selectedLocationId ?? ''}
+                  onChange={(e) => {
+                    const nextScope = e.target.value ? e.target.value : null;
+                    setSelectedLocationId(nextScope);
+                    setStatusNotice(undefined);
+                    setLoadError(undefined);
+                    clearError();
+                    applyChannelToForm(resolveChannelForScope(status, nextScope));
+                  }}
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20"
+                >
+                  {manageableLocations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {`${loc.name} (${loc.code})`}
+                    </option>
+                  ))}
+                  {canManageOrgDefault && (
+                    <option value="">{vi.notifications.scopeOrgDefaultOption}</option>
+                  )}
+                </select>
+                <p className="text-xs text-slate-600">
+                  {selectedLocationId ? vi.notifications.scopeLocationHint : vi.notifications.scopeOrgDefaultHint}
+                </p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
@@ -517,7 +616,8 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
               </button>
             </div>
           </form>
-        )}
+          );
+        })()}
       </div>
     </Modal>
   );

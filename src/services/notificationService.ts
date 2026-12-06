@@ -25,6 +25,7 @@ export interface NotificationChannelConfig {
 
 export interface NotificationStatusResponse {
   canManageChannels: boolean;
+  canManageOrgDefault?: boolean;
   capabilities: {
     webPushConfigured: boolean;
     vapidPublicKey: string | null;
@@ -38,6 +39,7 @@ export interface NotificationStatusResponse {
     updatedAt: string;
   }>;
   channel: NotificationChannelConfig;
+  locationChannels?: NotificationChannelConfig[];
 }
 
 export interface SaveNotificationChannelInput {

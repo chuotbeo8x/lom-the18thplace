@@ -407,7 +407,8 @@ describe('End-to-end executeNotifications & drainPendingEvents on PGlite', () =>
         (${q(1)}, 'owner@18th.test', now()),
         (${q(2)}, 'hk-loc1@18th.test', now()),
         (${q(3)}, 'hk-loc2@18th.test', now()),
-        (${q(4)}, 'inactive@18th.test', now());
+        (${q(4)}, 'inactive@18th.test', now()),
+        (${q(5)}, 'mgr-loc1@18th.test', now());
       insert into public.organizations (id, name, code) values (${q(11)}, 'The 18th Place', '18th');
       insert into public.locations (id, organization_id, name, code, timezone) values
         (${q(21)}, ${q(11)}, 'Villa Tay Ho', 'TH', 'Asia/Ho_Chi_Minh'),
@@ -416,15 +417,18 @@ describe('End-to-end executeNotifications & drainPendingEvents on PGlite', () =>
         (${q(61)}, ${q(11)}, 'Owner', 'owner@18th.test'),
         (${q(62)}, ${q(11)}, 'HK Loc1', 'hk-loc1@18th.test'),
         (${q(63)}, ${q(11)}, 'HK Loc2', 'hk-loc2@18th.test'),
-        (${q(64)}, ${q(11)}, 'Inactive Staff', 'inactive@18th.test');
+        (${q(64)}, ${q(11)}, 'Inactive Staff', 'inactive@18th.test'),
+        (${q(65)}, ${q(11)}, 'Manager Loc1', 'mgr-loc1@18th.test');
       insert into public.organization_memberships (id, organization_id, user_id, person_id, roles, status) values
         (${q(71)}, ${q(11)}, ${q(1)}, ${q(61)}, array['owner'], 'active'),
         (${q(72)}, ${q(11)}, ${q(2)}, ${q(62)}, array['housekeeping'], 'active'),
         (${q(73)}, ${q(11)}, ${q(3)}, ${q(63)}, array['housekeeping'], 'active'),
-        (${q(74)}, ${q(11)}, ${q(4)}, ${q(64)}, array['housekeeping'], 'inactive');
+        (${q(74)}, ${q(11)}, ${q(4)}, ${q(64)}, array['housekeeping'], 'inactive'),
+        (${q(75)}, ${q(11)}, ${q(5)}, ${q(65)}, array['location_manager'], 'active');
       insert into public.membership_locations (membership_id, location_id) values
         (${q(72)}, ${q(21)}),
-        (${q(73)}, ${q(22)});
+        (${q(73)}, ${q(22)}),
+        (${q(75)}, ${q(21)});
     `);
     sql = createPgliteSqlAdapter(db);
   });
@@ -581,6 +585,186 @@ describe('End-to-end executeNotifications & drainPendingEvents on PGlite', () =>
     );
     expect(afterUnsub.rows[0].cnt).toBe(0);
   });
+
+  it('isolates per-location Telegram groups, authorizes location_manager per assigned location, and blocks org-default leaks', async () => {
+    await db.exec('truncate table private.notification_events, private.notification_channels');
+
+    const sentTelegram: Array<{ chat_id: string; text: string }> = [];
+    const mockFetch = async (url: any, init: any) => {
+      if (String(url).startsWith('https://api.telegram.org/')) {
+        const body = JSON.parse(init.body);
+        sentTelegram.push({ chat_id: body.chat_id, text: body.text });
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      return new Response('', { status: 201 });
+    };
+
+    const config: NotificationServerConfig = {
+      vapidPublicKey: '',
+      vapidPrivateKey: '',
+      vapidSubject: 'mailto:ops@the18thplace.vn',
+      telegramBotToken: '123456:BOT_SECRET',
+      appUrl: 'https://lom.the18thplace.vn',
+      fetchImpl: mockFetch as typeof fetch,
+    };
+
+    // Owner saves disabled org-default backup channel
+    await executeNotifications(sql, config, id(1), {
+      action: 'save_channel',
+      organizationId: id(11),
+      locationId: null,
+      telegramEnabled: false,
+      telegramChatId: '-1009999999999',
+      telegramThreadId: null,
+      webPushEnabled: true,
+      notifyPublicBooking: true,
+      notifyCheckoutTurnover: true,
+      notifyTaskAssigned: true,
+      notifyMaintenanceReported: true,
+      notifyMaintenanceAssigned: true,
+    });
+
+    // Owner testing Location 2 before it has a location chat ID must NOT silently fall back to org default
+    await expect(
+      executeNotifications(sql, config, id(1), {
+        action: 'test_telegram',
+        organizationId: id(11),
+        locationId: id(22),
+      }),
+    ).rejects.toThrow('notifications_telegram_chat_id_required');
+
+    // location_manager for Location 1 gets canManageChannels=true, canManageOrgDefault=false, masked org channel
+    const mgrStatusBefore = (await executeNotifications(sql, config, id(5), {
+      action: 'status',
+      organizationId: id(11),
+    })) as any;
+    expect(mgrStatusBefore.canManageChannels).toBe(true);
+    expect(mgrStatusBefore.canManageOrgDefault).toBe(false);
+    expect(mgrStatusBefore.channel.telegramChatId).toBeNull();
+
+    // location_manager cannot edit Location 2 or org default
+    await expect(
+      executeNotifications(sql, config, id(5), {
+        action: 'save_channel',
+        organizationId: id(11),
+        locationId: id(22),
+        telegramEnabled: true,
+        telegramChatId: '-1002222222222',
+        telegramThreadId: null,
+        webPushEnabled: true,
+        notifyPublicBooking: true,
+        notifyCheckoutTurnover: true,
+        notifyTaskAssigned: true,
+        notifyMaintenanceReported: true,
+        notifyMaintenanceAssigned: true,
+      }),
+    ).rejects.toThrow('notifications_not_authorized');
+
+    await expect(
+      executeNotifications(sql, config, id(5), {
+        action: 'save_channel',
+        organizationId: id(11),
+        locationId: null,
+        telegramEnabled: true,
+        telegramChatId: '-1008888888888',
+        telegramThreadId: null,
+        webPushEnabled: true,
+        notifyPublicBooking: true,
+        notifyCheckoutTurnover: true,
+        notifyTaskAssigned: true,
+        notifyMaintenanceReported: true,
+        notifyMaintenanceAssigned: true,
+      }),
+    ).rejects.toThrow('notifications_not_authorized');
+
+    // location_manager saves Location 1 Telegram group & sends location-named test message
+    await executeNotifications(sql, config, id(5), {
+      action: 'save_channel',
+      organizationId: id(11),
+      locationId: id(21),
+      telegramEnabled: true,
+      telegramChatId: '-1001111111111',
+      telegramThreadId: null,
+      webPushEnabled: true,
+      notifyPublicBooking: true,
+      notifyCheckoutTurnover: true,
+      notifyTaskAssigned: true,
+      notifyMaintenanceReported: true,
+      notifyMaintenanceAssigned: true,
+    });
+
+    await executeNotifications(sql, config, id(5), {
+      action: 'test_telegram',
+      organizationId: id(11),
+      locationId: id(21),
+    });
+    expect(sentTelegram).toHaveLength(1);
+    expect(sentTelegram[0].chat_id).toBe('-1001111111111');
+    expect(sentTelegram[0].text).toContain('Villa Tay Ho');
+
+    // status for location_manager returns ONLY Location 1 in locationChannels
+    const mgrStatusAfter = (await executeNotifications(sql, config, id(5), {
+      action: 'status',
+      organizationId: id(11),
+    })) as any;
+    expect(mgrStatusAfter.locationChannels).toHaveLength(1);
+    expect(mgrStatusAfter.locationChannels[0].locationId).toBe(id(21));
+    expect(mgrStatusAfter.locationChannels[0].telegramChatId).toBe('-1001111111111');
+
+    // Owner sets up Location 2's separate Telegram group
+    await executeNotifications(sql, config, id(1), {
+      action: 'save_channel',
+      organizationId: id(11),
+      locationId: id(22),
+      telegramEnabled: true,
+      telegramChatId: '-1002222222222',
+      telegramThreadId: null,
+      webPushEnabled: true,
+      notifyPublicBooking: true,
+      notifyCheckoutTurnover: true,
+      notifyTaskAssigned: true,
+      notifyMaintenanceReported: true,
+      notifyMaintenanceAssigned: true,
+    });
+
+    sentTelegram.length = 0;
+    await db.exec(`
+      select private.enqueue_notification_event(${q(11)}, ${q(21)}, 'public_booking_created', 'booking', ${q(901)}, null, array['owner'], 'Booking TH', 'Chi Tay Ho', '/?tab=bookings', 'high');
+      select private.enqueue_notification_event(${q(11)}, ${q(22)}, 'public_booking_created', 'booking', ${q(902)}, null, array['owner'], 'Booking BV', 'Chi Ba Vi', '/?tab=bookings', 'high');
+    `);
+
+    const drainBoth = await drainPendingEvents(sql, config, { organizationId: id(11) });
+    expect(drainBoth).toEqual({ claimed: 2, sent: 2, skipped: 0, failed: 0 });
+    expect(sentTelegram).toHaveLength(2);
+    const thMsg = sentTelegram.find((m) => m.text.includes('Booking TH'));
+    const bvMsg = sentTelegram.find((m) => m.text.includes('Booking BV'));
+    expect(thMsg?.chat_id).toBe('-1001111111111');
+    expect(bvMsg?.chat_id).toBe('-1002222222222');
+
+    // Disabling Telegram on Location 2 must skip Location 2 events instead of leaking to Location 1 or org default
+    await executeNotifications(sql, config, id(1), {
+      action: 'save_channel',
+      organizationId: id(11),
+      locationId: id(22),
+      telegramEnabled: false,
+      telegramChatId: '-1002222222222',
+      telegramThreadId: null,
+      webPushEnabled: true,
+      notifyPublicBooking: true,
+      notifyCheckoutTurnover: true,
+      notifyTaskAssigned: true,
+      notifyMaintenanceReported: true,
+      notifyMaintenanceAssigned: true,
+    });
+
+    sentTelegram.length = 0;
+    await db.exec(`
+      select private.enqueue_notification_event(${q(11)}, ${q(22)}, 'maintenance_reported', 'maintenance_issue', ${q(903)}, null, array['owner'], 'Su co BV', 'Khong gui nhom khac', '/?tab=maintenance', 'high');
+    `);
+    const drainDisabledLoc2 = await drainPendingEvents(sql, config, { organizationId: id(11) });
+    expect(drainDisabledLoc2).toEqual({ claimed: 1, sent: 0, skipped: 1, failed: 0 });
+    expect(sentTelegram).toHaveLength(0);
+  });
 });
 
 describe('NotificationSettingsModal role visibility UI', () => {
@@ -605,8 +789,33 @@ describe('NotificationSettingsModal role visibility UI', () => {
     }
   });
 
-  const makeStatus = (canManageChannels: boolean): NotificationStatusResponse => ({
+  const LOC_1 = {
+    id: 'loc-1',
+    organizationId: '00000000-0000-0000-0000-000000000011',
+    name: 'Villa Tay Ho',
+    code: 'TH',
+    type: 'villa',
+    description: '',
+    address: '',
+    timezone: 'Asia/Ho_Chi_Minh',
+    defaultCheckInTime: '14:00',
+    defaultCheckOutTime: '12:00',
+    status: 'active',
+    managerIds: [],
+    createdAt: '',
+    updatedAt: '',
+  };
+
+  const LOC_2 = {
+    ...LOC_1,
+    id: 'loc-2',
+    name: 'Villa Ba Vi',
+    code: 'BV',
+  };
+
+  const makeStatus = (canManageChannels: boolean, isAdmin = false): NotificationStatusResponse => ({
     canManageChannels,
+    canManageOrgDefault: isAdmin,
     capabilities: {
       webPushConfigured: true,
       vapidPublicKey: 'B' + 'A'.repeat(86),
@@ -614,11 +823,11 @@ describe('NotificationSettingsModal role visibility UI', () => {
     },
     subscriptions: [],
     channel: {
-      id: canManageChannels ? 'ch-1' : null,
+      id: isAdmin ? 'ch-org' : null,
       locationId: null,
-      telegramEnabled: true,
-      telegramChatId: canManageChannels ? '-1001234567890' : null,
-      telegramThreadId: canManageChannels ? 12 : null,
+      telegramEnabled: false,
+      telegramChatId: isAdmin ? '-1001234567890' : null,
+      telegramThreadId: isAdmin ? 12 : null,
       webPushEnabled: true,
       notifyPublicBooking: true,
       notifyCheckoutTurnover: true,
@@ -626,17 +835,55 @@ describe('NotificationSettingsModal role visibility UI', () => {
       notifyMaintenanceReported: true,
       notifyMaintenanceAssigned: true,
     },
+    locationChannels: canManageChannels
+      ? [
+          {
+            id: 'ch-loc-1',
+            locationId: 'loc-1',
+            telegramEnabled: true,
+            telegramChatId: '-1001111111111',
+            telegramThreadId: null,
+            webPushEnabled: true,
+            notifyPublicBooking: true,
+            notifyCheckoutTurnover: true,
+            notifyTaskAssigned: true,
+            notifyMaintenanceReported: true,
+            notifyMaintenanceAssigned: true,
+          },
+          ...(isAdmin
+            ? [
+                {
+                  id: 'ch-loc-2',
+                  locationId: 'loc-2',
+                  telegramEnabled: true,
+                  telegramChatId: '-1002222222222',
+                  telegramThreadId: null,
+                  webPushEnabled: true,
+                  notifyPublicBooking: true,
+                  notifyCheckoutTurnover: true,
+                  notifyTaskAssigned: true,
+                  notifyMaintenanceReported: true,
+                  notifyMaintenanceAssigned: true,
+                },
+              ]
+            : []),
+        ]
+      : [],
   });
 
-  const renderModal = async (role: 'owner' | 'housekeeping', canManageChannels: boolean) => {
+  const renderModal = async (
+    role: 'owner' | 'location_manager' | 'housekeeping',
+    canManageChannels: boolean,
+    options: { locations?: any[]; currentLocationId?: string | null; isAdmin?: boolean } = {},
+  ) => {
     const ctx = {
       organization: { id: '00000000-0000-0000-0000-000000000011', name: 'The 18th Place', code: 'lom' },
       currentUser: { id: `u-${role}`, name: role, roles: [role], assignedLocationIds: ['loc-1'] },
-      locations: [],
+      locations: options.locations ?? [],
       spaces: [],
       people: [],
       bookings: [],
-      currentLocationId: null,
+      currentLocationId: options.currentLocationId ?? null,
       activeLocation: null,
       setCurrentLocationId() {},
     } as unknown as AppContextType;
@@ -650,7 +897,7 @@ describe('NotificationSettingsModal role visibility UI', () => {
           React.createElement(NotificationSettingsModal, {
             isOpen: true,
             onClose: () => {},
-            initialStatus: makeStatus(canManageChannels),
+            initialStatus: makeStatus(canManageChannels, options.isAdmin ?? role === 'owner'),
           }),
         ),
       );
@@ -663,13 +910,44 @@ describe('NotificationSettingsModal role visibility UI', () => {
       ? node
       : node.children.map((child) => textOf(child as ReactTestInstance | string)).join(' ');
 
-  it('shows Telegram Bot config form only to owner/admin and keeps Web Push visible for housekeeping', async () => {
-    const ownerTree = await renderModal('owner', true);
+  it('shows Telegram Bot config form only to owner/admin/location_manager with scoped dropdown and keeps Web Push visible for housekeeping', async () => {
+    // Owner with no locations falls back to org default option
+    const ownerTree = await renderModal('owner', true, { locations: [], isAdmin: true });
     expect(ownerTree.root.findAllByType('form')).toHaveLength(1);
     expect(ownerTree.root.findAllByType('input').some((i) => i.props.value === '-1001234567890')).toBe(true);
     await act(async () => ownerTree.unmount());
 
-    const hkTree = await renderModal('housekeeping', false);
+    // Owner with 2 locations defaults to currentLocationId and switches chat ID on scope change
+    const multiLocTree = await renderModal('owner', true, {
+      locations: [LOC_1, LOC_2],
+      currentLocationId: 'loc-2',
+      isAdmin: true,
+    });
+    const scopeSelect = multiLocTree.root.findByType('select');
+    expect(scopeSelect.props.value).toBe('loc-2');
+    expect(multiLocTree.root.findAllByType('option')).toHaveLength(3);
+    expect(multiLocTree.root.findAllByType('input').some((i) => i.props.value === '-1002222222222')).toBe(true);
+    await act(async () => {
+      scopeSelect.props.onChange({ target: { value: 'loc-1' } });
+    });
+    expect(multiLocTree.root.findAllByType('input').some((i) => i.props.value === '-1001111111111')).toBe(true);
+    await act(async () => multiLocTree.unmount());
+
+    // location_manager sees only their assigned location (no loc-2 and no org-default option)
+    const mgrTree = await renderModal('location_manager', true, {
+      locations: [LOC_1, LOC_2],
+      currentLocationId: null,
+      isAdmin: false,
+    });
+    expect(mgrTree.root.findAllByType('form')).toHaveLength(1);
+    const mgrOptions = mgrTree.root.findAllByType('option');
+    expect(mgrOptions).toHaveLength(1);
+    expect(mgrOptions[0].props.value).toBe('loc-1');
+    expect(mgrTree.root.findAllByType('input').some((i) => i.props.value === '-1001111111111')).toBe(true);
+    await act(async () => mgrTree.unmount());
+
+    // housekeeping sees no Telegram config form
+    const hkTree = await renderModal('housekeeping', false, { locations: [LOC_1, LOC_2], isAdmin: false });
     expect(hkTree.root.findAllByType('form')).toHaveLength(0);
     expect(hkTree.root.findAllByType('button').some((b) => textOf(b).includes('Bật thông báo trên máy này'))).toBe(true);
     await act(async () => hkTree.unmount());
