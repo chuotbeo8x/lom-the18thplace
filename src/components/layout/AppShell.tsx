@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { vi, getLocalizedStatus } from '../../locales/vi';
 import { AppViewId, canAccessAppView } from '../../services/permissionService';
+import { getStaffBottomNavItems } from '../../services/staffMobileMode';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { sanitizeImageUrl } from '../../services/imageUrl';
 import {
   LayoutDashboard,
@@ -22,6 +24,8 @@ import {
   Compass,
   BookOpen,
   Wallet,
+  MoreHorizontal,
+  WifiOff,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -42,6 +46,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
     clearSyncError,
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
+  const isOnline = useOnlineStatus();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
@@ -91,6 +96,13 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
   const activeNavList = (authorizedCurrentLocationId ? locationTabs : mainTabs).filter((tab) =>
     canAccessAppView(currentUser, tab.id, authorizedCurrentLocationId ?? undefined)
   );
+  const staffNav = getStaffBottomNavItems(currentUser, authorizedCurrentLocationId);
+  const isStaffMobile = staffNav.mode !== 'none' && staffNav.tabs.length > 0;
+  const tabIconMap = Object.fromEntries(
+    [...mainTabs, ...locationTabs].map((tab) => [tab.id, tab.icon]),
+  ) as Partial<Record<AppViewId, React.ComponentType<{ className?: string }>>>;
+  const mobileTabLabel = (id: AppViewId): string =>
+    (vi.mobileTabs as Record<string, string>)[id] ?? activeNavList.find((tab) => tab.id === id)?.label ?? id;
 
   const isLargeNav = activeNavList.length > 6;
   const splitIndex = isLargeNav ? Math.ceil(activeNavList.length / 2) : activeNavList.length;
@@ -212,7 +224,19 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
 
             <div className="h-6 w-px bg-slate-200 hidden sm:block" />
 
-            <div ref={locationDropdownRef} className="relative min-w-0 flex-1 sm:flex-none">
+            {isStaffMobile && locations.length === 1 && authorizedActiveLocation && (
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-800 md:hidden">
+                <Compass className="h-4 w-4 shrink-0 text-indigo-600" />
+                <span className="min-w-0 truncate">{authorizedActiveLocation.name}</span>
+              </div>
+            )}
+
+            <div
+              ref={locationDropdownRef}
+              className={`relative min-w-0 flex-1 sm:flex-none ${
+                isStaffMobile && locations.length === 1 && authorizedActiveLocation ? 'hidden md:block' : ''
+              }`}
+            >
               <button
                 type="button"
                 aria-haspopup="menu"
@@ -486,6 +510,15 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         </div>
       )}
 
+      {!isOnline && (
+        <div role="status" className="border-b border-amber-200 bg-amber-50">
+          <div className="mx-auto flex w-full max-w-[1920px] items-center gap-2 px-3 py-2 text-xs font-medium text-amber-900 sm:px-6 lg:px-8">
+            <WifiOff aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-800" />
+            <span className="min-w-0 break-words">{vi.shell.offlineBanner}</span>
+          </div>
+        </div>
+      )}
+
       {syncError && (
         <div role="alert" className="border-b border-amber-200 bg-amber-50">
           <div className="mx-auto flex w-full max-w-[1920px] flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-amber-900 sm:px-6 lg:px-8">
@@ -518,9 +551,17 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
         </div>
       )}
 
-      <main id="main-content" tabIndex={-1} className="focus:outline-hidden flex-1 min-w-0 w-full max-w-[1920px] mx-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8">{children}</main>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`focus:outline-hidden flex-1 min-w-0 w-full max-w-[1920px] mx-auto px-3 pt-4 sm:px-6 sm:pt-6 lg:px-8 ${
+          isStaffMobile ? 'pb-24 md:pb-6' : 'pb-4 sm:pb-6'
+        }`}
+      >
+        {children}
+      </main>
 
-      <footer className="bg-white border-t border-slate-200 py-4 mt-12 text-xs text-slate-500">
+      <footer className={`bg-white border-t border-slate-200 pt-4 mt-12 text-xs text-slate-500 ${isStaffMobile ? 'pb-20 md:pb-4' : 'pb-4'}`}>
         <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <div className="min-w-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
             {vi.shell.copyright}
@@ -531,6 +572,47 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
           </div>
         </div>
       </footer>
+
+      {isStaffMobile && (
+        <nav
+          aria-label={vi.shell.mobileBottomNav}
+          className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white pb-[max(env(safe-area-inset-bottom),0px)] shadow-[0_-2px_10px_rgba(15,23,42,0.06)] md:hidden"
+        >
+          <div className="mx-auto flex w-full max-w-lg items-stretch">
+            {staffNav.tabs.map((tabId) => {
+              const Icon = tabIconMap[tabId] ?? LayoutDashboard;
+              const isActive = currentTab === tabId;
+              const label = mobileTabLabel(tabId);
+              return (
+                <button
+                  key={tabId}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => selectTab(tabId)}
+                  className={`flex min-h-14 flex-1 min-w-0 flex-col items-center justify-center gap-0.5 border-t-2 px-1 py-1.5 text-xs font-semibold transition-colors ${
+                    isActive
+                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                      : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon aria-hidden="true" className={`h-5 w-5 shrink-0 ${isActive ? 'text-indigo-700' : 'text-slate-600'}`} />
+                  <span className="max-w-full truncate">{label}</span>
+                </button>
+              );
+            })}
+            {staffNav.hasMoreDrawer && (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="flex min-h-14 flex-1 min-w-0 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent px-1 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              >
+                <MoreHorizontal aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-600" />
+                <span className="max-w-full truncate">{vi.shell.moreMenu}</span>
+              </button>
+            )}
+          </div>
+        </nav>
+      )}
     </div>
   );
 };

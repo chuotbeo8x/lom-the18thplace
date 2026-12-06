@@ -8,6 +8,7 @@ import { vi } from './locales/vi';
 import { TodayView } from './components/views/TodayView';
 import { OperationalTodayView } from './components/views/OperationalTodayView';
 import { getLocationPresentationScope } from './services/locationPresentationScope';
+import { shouldUseReceptionShiftOverview } from './services/staffMobileMode';
 import {
   AppViewId,
   canAccessAppView,
@@ -129,6 +130,7 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
     (location) => canManageStockLocationsAtLocation(currentUser, location.id)
   );
   const hasBookingWorkspace = canAccessAppView(currentUser, 'bookings');
+  const isReceptionShift = shouldUseReceptionShiftOverview(currentUser);
 
   // Discard entity/editor state only when the caller's organization, identity, roles,
   // assigned locations, or selected workspace change — never on org-wide location adds.
@@ -214,9 +216,11 @@ export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } 
       case 'loc_activity':
         return <ActivityView />;
       case 'loc_overview':
-        return hasBookingWorkspace
-          ? <LocationOverview onNavigate={selectAuthorizedTab} />
-          : <OperationalTodayView onNavigate={selectAuthorizedTab} />;
+        return isReceptionShift
+          ? <TodayView onNavigate={selectAuthorizedTab} />
+          : hasBookingWorkspace
+            ? <LocationOverview onNavigate={selectAuthorizedTab} />
+            : <OperationalTodayView onNavigate={selectAuthorizedTab} />;
       default:
         return <OperationalTodayView onNavigate={selectAuthorizedTab} />;
     }

@@ -1,6 +1,7 @@
 import { canCompleteTask, canWorkTaskChecklist, taskCompletionBlocker } from '../../services/supabaseTaskService';
 import { useMutation } from '../../hooks/useMutation';
-import { canWorkOnTask, hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import { canReportMaintenanceAtLocation, canWorkOnTask, hasCapabilityWithLocation, hasCapability } from '../../services/permissionService';
+import { shouldUseReceptionShiftOverview } from '../../services/staffMobileMode';
 import {
   effectiveHousekeepingStatus,
   getPendingBookingTurnoverForSpace,
@@ -154,6 +155,10 @@ export const TodayView: React.FC<{
   };
 
   const hasOpenModal = Boolean(selectedTaskForDetail) || Boolean(pendingCheckoutConfirm);
+  const isReceptionShift = shouldUseReceptionShiftOverview(currentUser);
+  const canQuickReportIssue =
+    isReceptionShift &&
+    locations.some((loc) => (!currentLocationId || loc.id === currentLocationId) && canReportMaintenanceAtLocation(currentUser, loc.id));
   const liveBadge =
     realtimeStatus === 'disconnected'
       ? { box: 'border-rose-200 bg-rose-50 text-rose-700', dot: 'bg-rose-600', label: vi.dashboard.liveDisconnected }
@@ -170,6 +175,11 @@ export const TodayView: React.FC<{
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">{vi.today.title}</h1>
+            {isReceptionShift && (
+              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                {vi.shell.receptionModeBadge}
+              </span>
+            )}
             <span className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${liveBadge.box}`}>
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${liveBadge.dot}`} />
               {liveBadge.label}
@@ -195,6 +205,15 @@ export const TodayView: React.FC<{
           >
             <Plus aria-hidden="true" className="h-4 w-4" /> {vi.tasks.createTask}
           </button>
+          {canQuickReportIssue && (
+            <button
+              type="button"
+              onClick={() => onNavigate(currentLocationId ? 'loc_maintenance' : 'maintenance')}
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 min-[430px]:col-span-2 sm:col-span-1 sm:w-auto cursor-pointer"
+            >
+              <Wrench aria-hidden="true" className="h-4 w-4 text-indigo-600" /> {vi.today.reportIssueQuick}
+            </button>
+          )}
         </div>
       </div>
 

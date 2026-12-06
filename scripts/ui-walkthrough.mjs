@@ -104,6 +104,16 @@ const FLOWS = [
     ['calculate quote', async (p) => button(p, 'Tính theo bảng giá').click()],
     ['verify breakdown', async (p) => p.getByText('Chi tiết tính giá tự động', { exact: false }).waitFor({ state: 'visible', timeout: 5000 })],
   ] },
+  { id: 'H7-housekeeping-phone-quick-work', device: PHONE, query: { role: 'housekeeping' }, steps: [
+    ['verify mobile bottom nav', async (p) => p.getByRole('navigation', { name: 'Điều hướng nhanh trên di động' }).waitFor({ state: 'visible', timeout: 5000 })],
+    ['open inline task modal', async (p) => p.locator('[aria-labelledby="my-work-title"] ul button').first().click()],
+    ['close inline task modal', async (p) => button(p, 'Hủy bỏ').click()],
+    ['tap rooms bottom tab', async (p) => p.getByRole('navigation', { name: 'Điều hướng nhanh trên di động' }).getByRole('button', { name: 'Phòng' }).click()],
+  ] },
+  { id: 'R9-reception-phone-shift', device: PHONE, query: { role: 'reception', tab: 'loc_overview', location: 'l1' }, steps: [
+    ['verify reception shift check-in reachable', async (p) => p.getByText('Ca lễ tân').waitFor({ state: 'visible', timeout: 5000 })],
+    ['tap bookings bottom tab', async (p) => p.getByRole('navigation', { name: 'Điều hướng nhanh trên di động' }).getByRole('button', { name: 'Đặt chỗ' }).click()],
+  ] },
 ];
 
 function stopServer(server) {
