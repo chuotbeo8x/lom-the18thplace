@@ -75,6 +75,11 @@ is applied, so the order above is recommended but not required.
   allow the DSN's ingest host in `connect-src`.
 - **Backups:** nightly encrypted backup via GitHub Actions — setup and restore in
   `docs/DATABASE_BACKUP.md`.
+- **Department SOP & Role Playbooks:** [docs/INTER_DEPARTMENT_WORKFLOW_SOP.md](./docs/INTER_DEPARTMENT_WORKFLOW_SOP.md)
+  and role guides under `docs/sop/` ([Manager/Admin](./docs/sop/PLAYBOOK_MANAGER_ADMIN.md),
+  [Reception/Security](./docs/sop/PLAYBOOK_RECEPTION_SECURITY.md),
+  [Housekeeping/Maintenance/Collaborator](./docs/sop/PLAYBOOK_HOUSEKEEPING_MAINTENANCE.md),
+  [Finance/CMS](./docs/sop/PLAYBOOK_FINANCE_CMS.md)).
 - **Pilot readiness:** `docs/PRODUCTION_READINESS_REAL_STAFF_PILOT.md`.
 - **UI/UX audit:** `audit/` is a development-only harness that renders every screen
   per role with realistic fixtures (`bun run dev`, then `/audit/index.html?role=reception&tab=bookings`).

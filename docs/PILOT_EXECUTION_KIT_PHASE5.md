@@ -1,7 +1,7 @@
 # Giai đoạn 5 — Bộ Hướng Dẫn Triển Khai Pilot Nhân Sự Thật (`The 18th Place`)
 
 **Tổ chức mục tiêu:** `The 18th Place` (`code: the-18th-place`, Supabase project `nuqvsubteppsopuubgza`)  
-**Cơ sở tham chiếu:** [PRODUCTION_READINESS_REAL_STAFF_PILOT.md](./PRODUCTION_READINESS_REAL_STAFF_PILOT.md), [TEST_PLAN_LOM.md](./TEST_PLAN_LOM.md), [PHASE4_OPS_SECURITY_PWA_READINESS_REPORT.md](./reports/PHASE4_OPS_SECURITY_PWA_READINESS_REPORT.md)
+**Cơ sở tham chiếu:** [INTER_DEPARTMENT_WORKFLOW_SOP.md](./INTER_DEPARTMENT_WORKFLOW_SOP.md), [Sổ tay vai trò (`docs/sop/`)](./sop/PLAYBOOK_MANAGER_ADMIN.md), [PRODUCTION_READINESS_REAL_STAFF_PILOT.md](./PRODUCTION_READINESS_REAL_STAFF_PILOT.md), [TEST_PLAN_LOM.md](./TEST_PLAN_LOM.md), [PHASE4_OPS_SECURITY_PWA_READINESS_REPORT.md](./reports/PHASE4_OPS_SECURITY_PWA_READINESS_REPORT.md)
 
 > **Mục tiêu:** Đưa hệ thống từ trạng thái *"đạt kiểm thử kỹ thuật 100%"* sang *"vận hành thật có kiểm soát với 4–6 nhân sự trong 3–5 ngày"* nhằm thu thập phản hồi thực tế, loại bỏ lỗi phát sinh trên hiện trường, và chỉ chốt Go-Live rộng sau khi đạt đủ tiêu chí nghiệm thu.
 
