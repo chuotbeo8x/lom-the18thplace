@@ -8,3 +8,7 @@ verify_jwt = false
 [functions.public-booking]
 # Public booking gateway validates Origin, rate limits, idempotency, and Cloudflare Turnstile itself.
 verify_jwt = false
+
+[functions.notifications]
+# Validates Bearer tokens via auth.getUser(token) plus internal webhook secret for background drain.
+verify_jwt = false

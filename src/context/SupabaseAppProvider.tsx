@@ -2,6 +2,7 @@ import { vi } from '../locales/vi';
 import { changeOwnPassword, deactivateStaffAccount, staffAccount } from '../services/staffAccountService';
 import { assignMaintenanceIssue } from '../services/maintenanceActionService';
 import { createBootstrapRefresh } from '../services/bootstrapRefresh';
+import { kickNotificationDrain } from '../services/notificationService';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { localizeAuthError } from '../services/authMessages';
@@ -677,7 +678,10 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (advisoryConflict.hasConflict) return { success: false, error: advisoryConflict.reason };
 
     const result = await bookingRepository.createWithConcurrencyCheck(bookingData);
-    if (result.success) await refresh();
+    if (result.success) {
+      await refresh();
+      kickNotificationDrain(data.organization.id);
+    }
     return result;
   };
 
@@ -715,17 +719,22 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const result = await bookingRepository.updateStatus(bookingId, newStatus, booking.locationId);
     if (!result.success) return result;
     await refresh();
+    if (newStatus === 'checked_out') {
+      kickNotificationDrain(data.organization.id);
+    }
     return { success: true };
   };
 
   const addTask: AppContextType['addTask'] = async (task) => {
     await createTask({ ...task, organizationId: data.organization.id });
     await refresh();
+    kickNotificationDrain(data.organization.id);
   };
 
   const updateTaskAction: AppContextType['updateTask'] = async (task) => {
     await updateTask(task);
     await refresh();
+    kickNotificationDrain(data.organization.id);
   };
 
   const toggleChecklistItem: AppContextType['toggleChecklistItem'] = async (taskId, checklistItemId) => {
@@ -745,6 +754,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const addIssue: AppContextType['addIssue'] = async (issue) => {
     await createMaintenanceIssue({ ...issue, organizationId: data.organization.id });
     await refresh();
+    kickNotificationDrain(data.organization.id);
   };
 
   const updateIssueStatus: AppContextType['updateIssueStatus'] = async (issueId, status, resolution, cost) => {
@@ -900,6 +910,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     assignIssue: async (issueId, personId) => {
       await assignMaintenanceIssue(issueId, personId);
       await refresh();
+      kickNotificationDrain(data.organization.id);
     },
     updateIssueStatus,
     updateMaintenanceCost,

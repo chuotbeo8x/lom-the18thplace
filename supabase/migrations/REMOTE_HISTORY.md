@@ -57,6 +57,7 @@ Applied order:
 48. `20261205212514_public_booking_pricing_and_vouchers` (repo file: `20261206100000_public_booking_pricing_and_vouchers.sql`)
 49. `20261205212529_public_cms_catalog_and_calendar` (repo file: `20261206140000_public_cms_catalog_and_calendar.sql`)
 50. `20261206035415_add_missing_fk_covering_indexes` (repo file: `20261206150000_add_missing_fk_covering_indexes.sql`)
+51. `20261206110810_notifications_webpush_and_telegram` (repo file: `20261207100000_notifications_webpush_and_telegram.sql`)
 
 ## Audit application — 2026-09-08/09
 
@@ -71,3 +72,8 @@ All 26 migrations replay in SQL regression tests and native PostgreSQL 17.10. In
 - Security Advisor (`get_advisors`): `rls_enabled_no_policy` on internal `private.*` tables (intended deny-all to client roles), `authenticated_security_definer_function_executable` on 41 trusted `public.*` RPCs (each enforces caller role/location/tenant + `must_change_password` gates inside function body and is tested across DB suites), and 1 `auth_leaked_password_protection` WARN (Free plan limitation; mitigated via `staff-accounts` min length/policy + temporary password gate + rate limiting, or resolve permanently upon Pro upgrade).
 - Legacy Edge Function `auth-phase1-fixture-bootstrap` (v4) returns HTTP `410 {"error":"disabled"}` and can be deleted cleanly via Supabase Dashboard / CLI (`supabase functions delete auth-phase1-fixture-bootstrap --project-ref nuqvsubteppsopuubgza`).
 - Full details and live Vercel/backup/PWA findings recorded in `docs/reports/PHASE4_OPS_SECURITY_PWA_READINESS_REPORT.md`.
+
+## Dual Operational Notifications (Web Push & Telegram) — 2026-12-06
+
+- Applied migration #51 (`20261206110810_notifications_webpush_and_telegram`; repo file `20261207100000_notifications_webpush_and_telegram.sql`): added `private.notification_channels`, `private.push_subscriptions`, `private.notification_events`, non-partial FK covering indexes, strict deny-all client grants/RLS, `private.enqueue_notification_event`, and `AFTER INSERT OR UPDATE` triggers (`zz_notify_booking_events`, `zz_notify_task_events`, `zz_notify_maintenance_events`).
+- Deployed Edge Function `notifications` (v1, `verify_jwt = false`, JWT `auth.getUser` + internal `x-notification-secret` drain auth) and updated `public-booking` (v2) to trigger best-effort background `drain` after public bookings.

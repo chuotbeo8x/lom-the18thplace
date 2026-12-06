@@ -72,3 +72,61 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  if (event.data) {
+    try {
+      data = event.data.json() || {};
+    } catch {
+      try {
+        data = { body: event.data.text() };
+      } catch {
+        data = {};
+      }
+    }
+  }
+
+  const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'The 18th Place';
+  const body = typeof data.body === 'string' ? data.body : '';
+  const rawUrl = typeof data.url === 'string' ? data.url : '/';
+  const safePath = rawUrl.startsWith('/') && !rawUrl.startsWith('//') ? rawUrl : '/';
+  const tag = typeof data.tag === 'string' && data.tag.trim() ? data.tag.trim() : 'lom-notification';
+  const priority = data.priority === 'high' ? 'high' : 'normal';
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/pwa-192x192.png',
+      badge: '/favicon.png',
+      tag,
+      renotify: true,
+      requireInteraction: priority === 'high',
+      data: { url: safePath },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const rawUrl = event.notification && event.notification.data ? event.notification.data.url : '/';
+  const safePath =
+    typeof rawUrl === 'string' && rawUrl.startsWith('/') && !rawUrl.startsWith('//')
+      ? rawUrl
+      : '/';
+  const targetUrl = new URL(safePath, self.location.origin).toString();
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if (client.url.startsWith(self.location.origin)) {
+          if (typeof client.navigate === 'function' && client.url !== targetUrl) {
+            return client.navigate(targetUrl).then((navigated) => (navigated || client).focus());
+          }
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(targetUrl);
+    }),
+  );
+});
