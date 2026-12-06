@@ -10,14 +10,21 @@ const runId = process.env.LOM_ACCEPTANCE_ID || process.env.GITHUB_RUN_ID;
 const executionId = process.env.GITHUB_RUN_ID || runId;
 const attempt = process.env.GITHUB_RUN_ATTEMPT || '1';
 const bootstrapRunId = process.env.LOM_AUTH_BOOTSTRAP_RUN_ID;
-if (!url || !key || !runId || !executionId || !bootstrapRunId) throw new Error('Missing acceptance runtime configuration');
+const directOrgCode = process.env.LOM_UAT_ORG_CODE;
+const directOwnerEmail = process.env.LOM_UAT_OWNER_EMAIL;
+const directOwnerPassword = process.env.LOM_UAT_OWNER_PASSWORD;
+const directMode = Boolean(directOrgCode && directOwnerEmail && directOwnerPassword);
+if (!url || !key || !runId || !executionId || (!directMode && !bootstrapRunId)) {
+  throw new Error('Missing acceptance runtime configuration');
+}
 
-const orgCode = `uat-full-${runId}`;
+const orgCode = directOrgCode || `uat-full-${runId}`;
 const tag = `UAT-FULL-${runId}-R${executionId}-A${attempt}`;
 const bootstrapEmail = 'authp1-uat-20260910-12b440-owner@gmail.com';
 const bootstrapPassword = `AuthP1-12b440-${bootstrapRunId}!Aa1`;
-const ownerEmail = `uat-full-owner-${executionId}-a${attempt}@gmail.com`;
-const ownerPassword = `UatFull-${executionId}-A${attempt}-Owner!Aa9`;
+const ownerEmail = directOwnerEmail || `uat-full-owner-${executionId}-a${attempt}@gmail.com`;
+const ownerPassword = directOwnerPassword || `UatFull-${executionId}-A${attempt}-Owner!Aa9`;
+const tempPasswordFor = (role) => `UatTmp-${runId}-R${executionId}-A${attempt}-${role}!Aa9`;
 const passwordFor = (role) => `UatFull-${runId}-R${executionId}-A${attempt}-${role}!Aa9`;
 const emailFor = (role) => `uat-full-${role.toLowerCase().replaceAll('_','-')}-${runId}-r${executionId}-a${attempt}@example.test`;
 
@@ -72,42 +79,62 @@ const row = (c, table, values) => data(c.from(table).insert(values).select('*').
 const maybe = (c, table, column, value) => data(c.from(table).select('*').eq(column, value).maybeSingle(), `read:${table}`);
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-const bootstrapLogin = await bootstrap.auth.signInWithPassword({ email: bootstrapEmail, password: bootstrapPassword });
-if (bootstrapLogin.error) throw new Error(`bootstrap Owner sign-in: ${bootstrapLogin.error.message}`);
+let org;
+let ownerPersonId;
+let ownerLogin;
+if (directMode) {
+  ownerLogin = await owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword });
+  if (ownerLogin.error) throw new Error(`direct Owner sign-in: ${ownerLogin.error.message}`);
+  org = await data(owner.from('organizations').select('*').eq('code', orgCode).single(), 'direct organization');
+  const directMembership = await data(
+    owner.from('organization_memberships')
+      .select('person_id')
+      .eq('organization_id', org.id)
+      .eq('user_id', ownerLogin.data.user.id)
+      .eq('status', 'active')
+      .single(),
+    'direct owner membership',
+  );
+  ownerPersonId = directMembership.person_id;
+  manifest.people.OWNER = { email: ownerEmail, personId: ownerPersonId, userId: ownerLogin.data.user.id };
+} else {
+  const bootstrapLogin = await bootstrap.auth.signInWithPassword({ email: bootstrapEmail, password: bootstrapPassword });
+  if (bootstrapLogin.error) throw new Error(`bootstrap Owner sign-in: ${bootstrapLogin.error.message}`);
 
-let org = await data(bootstrap.from('organizations').select('*').eq('code', orgCode).single(), 'bootstrap organization');
-assert.equal(org.code, orgCode);
+  org = await data(bootstrap.from('organizations').select('*').eq('code', orgCode).single(), 'bootstrap organization');
+  assert.equal(org.code, orgCode);
 
-const ownerPersonId = await rpc(bootstrap, 'save_person_profile', {
-  p_organization_id: org.id,
-  p_person_id: null,
-  p_name: `${tag} Owner`,
-  p_email: ownerEmail,
-  p_phone: '0000000000',
-  p_avatar_url: null,
-  p_status: 'active',
-  p_availability_note: 'Synthetic full-product acceptance Owner',
-  p_roles: ['owner'],
-  p_location_ids: [],
-});
-await invokeAsSignedIn(bootstrap, 'staff-accounts', {
-  action: 'provision',
-  organizationId: org.id,
-  personId: ownerPersonId,
-  email: ownerEmail,
-  password: ownerPassword,
-  roles: ['owner'],
-  locationIds: [],
-  profile: {
-    name: `${tag} Owner`,
-    phone: '0000000000',
-    avatar: '',
-    availabilityNote: 'Synthetic full-product acceptance Owner',
-  },
-}, 'bootstrap provision UAT-FULL-OWNER');
+  ownerPersonId = await rpc(bootstrap, 'save_person_profile', {
+    p_organization_id: org.id,
+    p_person_id: null,
+    p_name: `${tag} Owner`,
+    p_email: ownerEmail,
+    p_phone: '0000000000',
+    p_avatar_url: null,
+    p_status: 'active',
+    p_availability_note: 'Synthetic full-product acceptance Owner',
+    p_roles: ['owner'],
+    p_location_ids: [],
+  });
+  await invokeAsSignedIn(bootstrap, 'staff-accounts', {
+    action: 'provision',
+    organizationId: org.id,
+    personId: ownerPersonId,
+    email: ownerEmail,
+    password: ownerPassword,
+    roles: ['owner'],
+    locationIds: [],
+    profile: {
+      name: `${tag} Owner`,
+      phone: '0000000000',
+      avatar: '',
+      availabilityNote: 'Synthetic full-product acceptance Owner',
+    },
+  }, 'bootstrap provision UAT-FULL-OWNER');
 
-const ownerLogin = await owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword });
-if (ownerLogin.error) throw new Error(`provisioned Owner sign-in: ${ownerLogin.error.message}`);
+  ownerLogin = await owner.auth.signInWithPassword({ email: ownerEmail, password: ownerPassword });
+  if (ownerLogin.error) throw new Error(`provisioned Owner sign-in: ${ownerLogin.error.message}`);
+}
 
 await check('Auth: valid Owner login and exact synthetic identity', async () => {
   assert.equal(ownerLogin.data.user.email, ownerEmail);
@@ -214,12 +241,13 @@ const specs = {
   MULTIROLE: { roles:['reception','housekeeping'], locs:['A','B'] },
 };
 const staff = {};
-await check('People/access: provision all nine synthetic staff through real staff-accounts flow', async () => {
+await check('People/access: provision all nine synthetic staff through real staff-accounts flow with forced self_password gate', async () => {
   for (const [name, spec] of Object.entries(specs)) {
     const email = emailFor(name);
+    const tempPassword = tempPasswordFor(name);
     const password = passwordFor(name);
     const locationIds = spec.locs.map(x => x === 'A' ? locA.id : locB.id);
-    const body = { action:'provision', organizationId:org.id, personId:null, email, password,
+    const body = { action:'provision', organizationId:org.id, personId:null, email, password: tempPassword,
       roles:spec.roles, locationIds, profile:{ name:`UAT-FULL-${name}`, phone:'0000000000', avatar:'', availabilityNote:`${tag} synthetic` } };
     const provisioned = await invokeAsSignedIn(owner, 'staff-accounts', body, `provision ${name}`);
     const person = await data(owner.from('people').select('*').eq('id', provisioned.personId).single());
@@ -228,9 +256,31 @@ await check('People/access: provision all nine synthetic staff through real staf
     assert.deepEqual([...membership.roles].sort(), [...spec.roles].sort());
     assert.deepEqual(assignments.map(x=>x.location_id).sort(), locationIds.sort());
     assert.equal(person.email, email);
+
     const c = client();
-    const login = await data(c.auth.signInWithPassword({email,password}), `login ${name}`);
+    const tempLogin = await data(c.auth.signInWithPassword({ email, password: tempPassword }), `temp login ${name}`);
+    assert.equal(tempLogin.user.id, membership.user_id);
+    assert.equal(tempLogin.user.app_metadata?.must_change_password, true, `${name}: expected must_change_password=true`);
+    // DB RLS must fail closed while must_change_password=true.
+    const gatedLocations = await data(c.from('locations').select('id').in('id', [locA.id, locB.id]), `gated locations ${name}`);
+    assert.equal(gatedLocations.length, 0, `${name}: must_change_password session unexpectedly read locations`);
+    if (name === 'ADMIN') {
+      const tempSess = await data(c.auth.getSession(), `same-password session ${name}`);
+      const tempToken = tempSess.session?.access_token;
+      assert.ok(tempToken, `${name}: temp session access_token missing`);
+      await expectDenied(
+        c.functions.invoke('staff-accounts', {
+          body: { action: 'self_password', password: tempPassword },
+          headers: { Authorization: `Bearer ${tempToken}` },
+        }),
+        'reuse temporary password',
+      );
+    }
+    await invokeAsSignedIn(c, 'staff-accounts', { action: 'self_password', password }, `self_password ${name}`);
+    await data(c.auth.signOut({ scope: 'local' }), `temp signout ${name}`);
+    const login = await data(c.auth.signInWithPassword({ email, password }), `login ${name}`);
     assert.equal(login.user.id, membership.user_id);
+    assert.equal(login.user.app_metadata?.must_change_password, false, `${name}: must_change_password should clear after self_password`);
     staff[name] = { client:c, email, password, person, membership };
     manifest.people[name] = { email, personId:person.id, membershipId:membership.id, userId:membership.user_id };
   }
@@ -411,6 +461,228 @@ await check('Inventory: catalog, stock locations/settings, in/transfer/consumpti
   assert.ok((await data(owner.from('stock_movements').select('*').eq('inventory_item_id',item.id))).length>=4);
 });
 
+await check('Finance: booking_payments ledger, RBAC boundaries, and closed maintenance cost gate', async () => {
+  const finBookingId = await rpc(owner, 'create_booking_with_spaces', {
+    p_location_id: locA.id,
+    p_space_ids: [spaceB.id],
+    p_customer_name: `${tag} Finance Guest`,
+    p_start_at: '2036-07-01T07:00:00Z',
+    p_end_at: '2036-07-03T04:00:00Z',
+    p_type: 'overnight',
+    p_guest_count: 2,
+    p_base_amount: 1_000_000,
+    p_cleaning_fee: 0,
+    p_tax_amount: 0,
+    p_discount_amount: 0,
+    p_total_amount: 1_000_000,
+    p_currency: 'VND',
+    p_deposit_amount: 0,
+  });
+
+  await rpc(staff.RECEPTION.client, 'record_booking_payment', {
+    p_booking_id: finBookingId,
+    p_type: 'deposit',
+    p_amount: 300_000,
+    p_method: 'bank_transfer',
+    p_reference_no: 'UAT-DEP-1',
+    p_note: 'Deposit via reception',
+  });
+  let fb = await data(owner.from('bookings').select('payment_status,deposit_amount').eq('id', finBookingId).single(), 'finance booking after deposit');
+  assert.equal(fb.payment_status, 'partial');
+  assert.equal(Number(fb.deposit_amount), 300_000);
+
+  await expectDenied(
+    staff.RECEPTION.client.rpc('record_booking_payment', {
+      p_booking_id: finBookingId,
+      p_type: 'refund',
+      p_amount: 100_000,
+      p_method: 'cash',
+    }),
+    'reception refund forbidden',
+  );
+  await expectDenied(
+    staff.HOUSEKEEPING.client.rpc('record_booking_payment', {
+      p_booking_id: finBookingId,
+      p_type: 'payment',
+      p_amount: 100_000,
+      p_method: 'cash',
+    }),
+    'housekeeping payment forbidden',
+  );
+  const hkPayments = await rpc(staff.HOUSEKEEPING.client, 'read_booking_payments_for_app', { p_organization_id: org.id });
+  const secPayments = await rpc(staff.SECURITY.client, 'read_booking_payments_for_app', { p_organization_id: org.id });
+  assert.equal(Array.isArray(hkPayments) ? hkPayments.length : 0, 0);
+  assert.equal(Array.isArray(secPayments) ? secPayments.length : 0, 0);
+
+  const accPayments = await rpc(staff.ACCOUNTANT.client, 'read_booking_payments_for_app', { p_organization_id: org.id });
+  assert.ok(Array.isArray(accPayments) && accPayments.some((p) => p.booking_id === finBookingId));
+
+  await rpc(staff.ACCOUNTANT.client, 'record_booking_payment', {
+    p_booking_id: finBookingId,
+    p_type: 'payment',
+    p_amount: 700_000,
+    p_method: 'bank_transfer',
+    p_reference_no: 'UAT-PAY-2',
+    p_note: 'Remaining balance',
+  });
+  fb = await data(owner.from('bookings').select('payment_status').eq('id', finBookingId).single(), 'finance booking paid');
+  assert.equal(fb.payment_status, 'paid');
+
+  await rpc(staff.ACCOUNTANT.client, 'record_booking_payment', {
+    p_booking_id: finBookingId,
+    p_type: 'refund',
+    p_amount: 200_000,
+    p_method: 'bank_transfer',
+    p_reference_no: 'UAT-REF-1',
+    p_note: 'Partial refund',
+  });
+  fb = await data(owner.from('bookings').select('payment_status').eq('id', finBookingId).single(), 'finance booking partial after refund');
+  assert.equal(fb.payment_status, 'partial');
+
+  await expectDenied(
+    staff.ACCOUNTANT.client.rpc('record_booking_payment', {
+      p_booking_id: finBookingId,
+      p_type: 'refund',
+      p_amount: 900_000,
+      p_method: 'bank_transfer',
+    }),
+    'over-refund rejected',
+  );
+
+  // Closed maintenance cost can be updated by Accountant/Owner/Admin, not Location Manager.
+  await expectDenied(
+    staff.MANAGER.client.rpc('set_maintenance_issue_cost', {
+      p_issue_id: occupiedIssue,
+      p_cost: 450_000,
+      p_note: 'Manager forbidden on closed issue',
+    }),
+    'manager closed maintenance cost forbidden',
+  );
+  await rpc(staff.ACCOUNTANT.client, 'set_maintenance_issue_cost', {
+    p_issue_id: occupiedIssue,
+    p_cost: 450_000,
+    p_note: 'Accountant verified invoice',
+  });
+  const closedIssue = await data(owner.from('maintenance_issues').select('cost').eq('id', occupiedIssue).single(), 'maintenance cost');
+  assert.equal(Number(closedIssue.cost), 450_000);
+});
+
+await check('Pricing & Vouchers: weekend config, holiday rule, extra guest fee, voucher rules, and RBAC', async () => {
+  await rpc(owner, 'update_location_booking_settings', {
+    p_location_id: locA.id,
+    p_public_bookable: true,
+    p_weekend_days: [5, 6],
+  });
+  for (const spId of [spaceA.id, spaceB.id]) {
+    await rpc(owner, 'update_space_pricing', {
+      p_space_id: spId,
+      p_public_bookable: true,
+      p_nightly_rate: 1_000_000,
+      p_weekend_rate: 1_400_000,
+      p_cleaning_fee: 150_000,
+      p_included_guests: 2,
+      p_extra_guest_fee: 200_000,
+      p_currency: 'VND',
+    });
+  }
+  await rpc(owner, 'upsert_space_rate_rule', {
+    p_id: null,
+    p_location_id: locA.id,
+    p_space_id: null,
+    p_name: `${tag} August Holiday +20%`,
+    p_rule_type: 'holiday',
+    p_start_date: '2036-08-01',
+    p_end_date: '2036-08-31',
+    p_days_of_week: null,
+    p_adjustment_type: 'percent',
+    p_adjustment_value: 20,
+    p_min_nights: 1,
+    p_allow_promotion: false,
+    p_priority: 10,
+    p_active: true,
+  });
+  await rpc(owner, 'upsert_booking_voucher', {
+    p_id: null,
+    p_location_id: locA.id,
+    p_space_id: null,
+    p_code: 'UAT10',
+    p_name: `${tag} Voucher 10%`,
+    p_discount_type: 'percent',
+    p_discount_value: 10,
+    p_max_discount_amount: 300_000,
+    p_min_subtotal: 0,
+    p_min_nights: 2,
+    p_valid_from: null,
+    p_valid_to: null,
+    p_max_uses: 50,
+    p_allow_on_holiday: true,
+    p_stackable_with_promotion: false,
+    p_active: true,
+  });
+
+  // 2036-08-04 (Mon) -> 2036-08-06 (Wed): 2 weekday nights * 1,200,000 + 1 extra guest * 200,000 * 2 + 150,000 cleaning - 10% (295,000) = 2,655,000
+  const quote = await rpc(staff.RECEPTION.client, 'quote_booking_pricing', {
+    p_location_id: locA.id,
+    p_space_ids: [spaceA.id],
+    p_check_in: '2036-08-04',
+    p_check_out: '2036-08-06',
+    p_guest_count: 3,
+    p_voucher_code: 'UAT10',
+  });
+  assert.equal(quote.nights, 2);
+  assert.equal(quote.extraGuests, 1);
+  assert.equal(quote.extraGuestFeeTotal, 400_000);
+  assert.equal(quote.cleaningFee, 150_000);
+  assert.equal(quote.voucherDiscount, 295_000);
+  assert.equal(quote.totalAmount, 2_655_000);
+
+  await expectDenied(
+    staff.RECEPTION.client.rpc('quote_booking_pricing', {
+      p_location_id: locA.id,
+      p_space_ids: [spaceA.id],
+      p_check_in: '2036-08-04',
+      p_check_out: '2036-08-05',
+      p_guest_count: 2,
+      p_voucher_code: 'UAT10',
+    }),
+    'voucher min_nights rejected',
+  );
+  await expectDenied(
+    staff.RECEPTION.client.rpc('upsert_space_rate_rule', {
+      p_id: null,
+      p_location_id: locA.id,
+      p_space_id: null,
+      p_name: 'Forbidden',
+      p_rule_type: 'promotion',
+      p_start_date: '2036-09-01',
+      p_end_date: '2036-09-05',
+      p_days_of_week: null,
+      p_adjustment_type: 'percent',
+      p_adjustment_value: -10,
+    }),
+    'reception rate rule write forbidden',
+  );
+  await expectDenied(
+    staff.RECEPTION.client.rpc('upsert_booking_voucher', {
+      p_id: null,
+      p_location_id: locA.id,
+      p_space_id: null,
+      p_code: 'FORBIDDEN',
+      p_name: 'Forbidden',
+      p_discount_type: 'fixed_amount',
+      p_discount_value: 50_000,
+    }),
+    'reception voucher write forbidden',
+  );
+
+  // Keep synthetic internal locations hidden from public-booking endpoints after internal pricing checks.
+  await rpc(owner, 'update_location_booking_settings', {
+    p_location_id: locA.id,
+    p_public_bookable: false,
+    p_weekend_days: [5, 6],
+  });
+});
+
 await check('People/access: role reduction and Location removal converge at backend immediately', async () => {
   const target=staff.MULTIROLE;
   await rpc(owner,'save_person_profile',{p_organization_id:org.id,p_person_id:target.person.id,p_name:target.person.name,p_email:target.email,p_phone:target.person.phone,p_avatar_url:target.person.avatar_url,p_status:'active',p_availability_note:'reduced',p_roles:['housekeeping'],p_location_ids:[locA.id]});
@@ -487,6 +759,131 @@ await check('Browser matrix setup: restore canonical Reception and Multirole ass
   const multiLocations=await data(multi.client.from('locations').select('id').in('id',[locA.id,locB.id]));
   assert.deepEqual(multiLocations.map(x=>x.id).sort(),[locA.id,locB.id].sort());
 });
+
+await check('Staff accounts: owner-only reset guard, reset session revocation, and atomic deactivate ban', async () => {
+  const adminSess = await data(staff.ADMIN.client.auth.getSession(), 'admin session');
+  const adminHeaders = { Authorization: `Bearer ${adminSess.session.access_token}` };
+  await expectDenied(
+    staff.ADMIN.client.functions.invoke('staff-accounts', {
+      body: {
+        action: 'reset',
+        organizationId: org.id,
+        personId: ownerPersonId,
+        email: ownerEmail,
+        password: tempPasswordFor('OWNER_DENIED'),
+        roles: ['owner'],
+        locationIds: [],
+        profile: { name: `${tag} Owner`, phone: '', avatar: '', availabilityNote: '' },
+      },
+      headers: adminHeaders,
+    }),
+    'admin cannot reset owner account',
+  );
+
+  const offEmail = emailFor('OFFBOARD');
+  const offTempPass = tempPasswordFor('OFFBOARD');
+  const offPass1 = passwordFor('OFFBOARD');
+  const offResetPass = `UatRst-${runId}-R${executionId}-A${attempt}-OFFBOARD!Aa9`;
+  const offProv = await invokeAsSignedIn(staff.ADMIN.client, 'staff-accounts', {
+    action: 'provision',
+    organizationId: org.id,
+    personId: null,
+    email: offEmail,
+    password: offTempPass,
+    roles: ['security'],
+    locationIds: [locA.id],
+    profile: { name: `${tag} Offboard`, phone: '0000000009', avatar: '', availabilityNote: 'offboarding test' },
+  }, 'provision OFFBOARD');
+  const offMembership = await data(
+    owner.from('organization_memberships').select('id,user_id').eq('person_id', offProv.personId).eq('organization_id', org.id).single(),
+    'offboard membership',
+  );
+  manifest.people.OFFBOARD = { email: offEmail, personId: offProv.personId, membershipId: offMembership.id, userId: offMembership.user_id };
+
+  const offClient = client();
+  await data(offClient.auth.signInWithPassword({ email: offEmail, password: offTempPass }), 'offboard temp login');
+  await invokeAsSignedIn(offClient, 'staff-accounts', { action: 'self_password', password: offPass1 }, 'offboard self_password');
+  await data(offClient.auth.signOut({ scope: 'local' }), 'offboard local signout');
+  await data(offClient.auth.signInWithPassword({ email: offEmail, password: offPass1 }), 'offboard primary login');
+
+  await invokeAsSignedIn(staff.ADMIN.client, 'staff-accounts', {
+    action: 'reset',
+    organizationId: org.id,
+    personId: offProv.personId,
+    email: offEmail,
+    password: offResetPass,
+    roles: ['security'],
+    locationIds: [locA.id],
+    profile: { name: `${tag} Offboard`, phone: '0000000009', avatar: '', availabilityNote: 'reset test' },
+  }, 'reset OFFBOARD');
+
+  assert.ok((await offClient.auth.refreshSession()).error, 'pre-reset refresh token should fail');
+  await data(offClient.auth.signOut({ scope: 'local' }), 'offboard post-reset local signout');
+  assert.ok((await offClient.auth.signInWithPassword({ email: offEmail, password: offPass1 })).error, 'pre-reset password should fail');
+  const resetLogin = await data(offClient.auth.signInWithPassword({ email: offEmail, password: offResetPass }), 'offboard post-reset login');
+  assert.equal(resetLogin.user.app_metadata?.must_change_password, true);
+
+  await invokeAsSignedIn(staff.ADMIN.client, 'staff-accounts', {
+    action: 'deactivate',
+    organizationId: org.id,
+    personId: offProv.personId,
+  }, 'deactivate OFFBOARD');
+
+  const offPersonAfter = await data(owner.from('people').select('status').eq('id', offProv.personId).single(), 'offboard person after');
+  const offMembershipAfter = await data(owner.from('organization_memberships').select('status').eq('id', offMembership.id).single(), 'offboard membership after');
+  assert.equal(offPersonAfter.status, 'inactive');
+  assert.equal(offMembershipAfter.status, 'inactive');
+  assert.ok((await offClient.auth.refreshSession()).error, 'deactivated refresh token should fail');
+  await data(offClient.auth.signOut({ scope: 'local' }), 'offboard final local signout');
+  assert.ok((await offClient.auth.signInWithPassword({ email: offEmail, password: offResetPass })).error, 'deactivated user should not sign in');
+});
+
+if (process.env.LOM_PROVISION_BROWSER_STAFF === 'true') {
+  await check('Browser fixture setup: pre-provision browser staff and temp-password gate fixture', async () => {
+    const browserStaffEmail = `uat-full-browser-staff-${runId}-r${executionId}-a${attempt}@example.test`;
+    const browserStaffTempPass = tempPasswordFor('BROWSER_STAFF');
+    const browserStaffPassword = `UatFull-${runId}-R${executionId}-A${attempt}-Browser!Aa9`;
+    const browserProv = await invokeAsSignedIn(staff.ADMIN.client, 'staff-accounts', {
+      action: 'provision',
+      organizationId: org.id,
+      personId: null,
+      email: browserStaffEmail,
+      password: browserStaffTempPass,
+      roles: ['housekeeping'],
+      locationIds: [locA.id],
+      profile: { name: `${tag} Browser Staff`, phone: '0000000010', avatar: '', availabilityNote: `${tag} browser staff` },
+    }, 'provision BROWSER_STAFF');
+    const bMem = await data(
+      owner.from('organization_memberships').select('id,user_id').eq('person_id', browserProv.personId).eq('organization_id', org.id).single(),
+      'browser staff membership',
+    );
+    const bc = client();
+    await data(bc.auth.signInWithPassword({ email: browserStaffEmail, password: browserStaffTempPass }), 'browser staff temp login');
+    await invokeAsSignedIn(bc, 'staff-accounts', { action: 'self_password', password: browserStaffPassword }, 'browser staff self_password');
+    await data(bc.auth.signOut({ scope: 'local' }), 'browser staff signout');
+    const bVerify = await data(bc.auth.signInWithPassword({ email: browserStaffEmail, password: browserStaffPassword }), 'browser staff verify login');
+    assert.equal(bVerify.user.app_metadata?.must_change_password, false);
+    manifest.people.BROWSER_STAFF = { email: browserStaffEmail, personId: browserProv.personId, membershipId: bMem.id, userId: bMem.user_id };
+
+    const tempGateEmail = `uat-full-temp-gate-${runId}-r${executionId}-a${attempt}@example.test`;
+    const tempGatePass = tempPasswordFor('TEMP_GATE');
+    const gateProv = await invokeAsSignedIn(staff.ADMIN.client, 'staff-accounts', {
+      action: 'provision',
+      organizationId: org.id,
+      personId: null,
+      email: tempGateEmail,
+      password: tempGatePass,
+      roles: ['security'],
+      locationIds: [locA.id],
+      profile: { name: `${tag} Temp Gate Staff`, phone: '0000000011', avatar: '', availabilityNote: `${tag} temp gate` },
+    }, 'provision TEMP_GATE_STAFF');
+    const gMem = await data(
+      owner.from('organization_memberships').select('id,user_id').eq('person_id', gateProv.personId).eq('organization_id', org.id).single(),
+      'temp gate membership',
+    );
+    manifest.people.TEMP_GATE_STAFF = { email: tempGateEmail, personId: gateProv.personId, membershipId: gMem.id, userId: gMem.user_id };
+  });
+}
 
 console.log('UAT_MANIFEST', JSON.stringify(manifest));
 console.log('UAT_RESULTS', JSON.stringify(results));

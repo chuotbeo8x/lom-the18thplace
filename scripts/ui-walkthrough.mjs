@@ -87,6 +87,23 @@ const FLOWS = [
     ['ledger tab', async (p) => p.getByRole('tab', { name: 'Sổ thu chi' }).click()],
     ['costs tab', async (p) => p.getByRole('tab', { name: 'Bảo trì & Tài sản' }).click()],
   ] },
+  { id: 'P1-manager-pricing-rules', device: DESKTOP, query: { role: 'location_manager', tab: 'spaces' }, steps: [
+    ['rate rules tab', async (p) => p.getByRole('tab', { name: 'Giá ngày lễ & Khuyến mãi' }).click()],
+    ['open add rate rule', async (p) => button(p, 'Thêm quy tắc giá').click()],
+    ['close add rate rule', async (p) => button(p, 'Hủy bỏ').click()],
+  ] },
+  { id: 'P2-manager-vouchers', device: DESKTOP, query: { role: 'location_manager', tab: 'spaces' }, steps: [
+    ['vouchers tab', async (p) => p.getByRole('tab', { name: 'Mã giảm giá (Voucher)' }).click()],
+    ['open add voucher', async (p) => button(p, 'Thêm voucher').click()],
+    ['close add voucher', async (p) => button(p, 'Hủy bỏ').click()],
+  ] },
+  { id: 'R8-reception-booking-quote', device: DESKTOP, query: { role: 'reception', tab: 'bookings' }, steps: [
+    ['open create', async (p) => button(p, 'Tạo đặt chỗ mới').click()],
+    ['select space', async (p) => { const btn = p.locator('[role=dialog] button[aria-pressed]').first(); if ((await btn.getAttribute('aria-pressed')) !== 'true') await btn.click(); }],
+    ['enter voucher', async (p) => p.locator('#bookings-view-quote-voucher').fill('WELCOME10')],
+    ['calculate quote', async (p) => button(p, 'Tính theo bảng giá').click()],
+    ['verify breakdown', async (p) => p.getByText('Chi tiết tính giá tự động', { exact: false }).waitFor({ state: 'visible', timeout: 5000 })],
+  ] },
 ];
 
 function stopServer(server) {

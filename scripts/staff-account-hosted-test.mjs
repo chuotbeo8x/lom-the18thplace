@@ -52,7 +52,17 @@ try{
   assert.equal(own.user.app_metadata?.must_change_password,false);
   const after=check(await admin.from('organization_memberships').select('*').eq('id',membership.id).single());
   assert.equal(after.person_id,staffPerson);assert.equal(after.user_id,staffId);assert.deepEqual(after.roles,membership.roles);
-  console.log('PASS: real Auth create/login/reset (old session revoked, forced self-change), exact Person membership, roles, locations, staff RLS, denied staff provisioning.');
+  // Owner cannot deactivate themselves; deactivating staff revokes membership, bans Auth user, and kills sessions.
+  assert.ok((await owner.functions.invoke('staff-accounts',{body:{action:'deactivate',organizationId:org,personId:ownerPerson}})).error);
+  check(await owner.functions.invoke('staff-accounts',{body:{action:'deactivate',organizationId:org,personId:staffPerson}}));
+  const deactivatedPerson=check(await admin.from('people').select('status').eq('id',staffPerson).single());
+  const deactivatedMembership=check(await admin.from('organization_memberships').select('status').eq('id',membership.id).single());
+  assert.equal(deactivatedPerson.status,'inactive');
+  assert.equal(deactivatedMembership.status,'inactive');
+  assert.ok((await staff.auth.refreshSession()).error);
+  check(await staff.auth.signOut({scope:'local'}));
+  assert.ok((await staff.auth.signInWithPassword({email,password:ownPassword})).error);
+  console.log('PASS: real Auth create/login/reset/deactivate (old session revoked, forced self-change, ban), exact Person membership, roles, locations, staff RLS, denied staff provisioning.');
 }catch{
   console.error('FAIL: hosted staff regression; credentials and raw API errors omitted.');process.exitCode=1;
 }finally{
