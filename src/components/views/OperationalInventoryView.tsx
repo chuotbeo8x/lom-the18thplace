@@ -4,6 +4,7 @@ import { Modal } from '../common/Modal';
 import { HistoryFooter } from '../common/HistoryFooter';
 import { EmptyState } from '../common/EmptyState';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { useApp } from '../../context/AppContext';
 import { useMutation } from '../../hooks/useMutation';
 import { canRecordStockMovementType } from '../../services/permissionService';
@@ -339,30 +340,51 @@ export const OperationalInventoryView: React.FC = () => {
           <form onSubmit={submitConsumption} className="space-y-4">
             <div>
               <label htmlFor="operational-inventory-view-field-1" className="mb-1 block text-xs font-semibold text-slate-700">{vi.shell.locationLabel}</label>
-              <select id="operational-inventory-view-field-1"
+              <SearchableSelect
+                id="operational-inventory-view-field-1"
                 value={form.locationId}
                 disabled={Boolean(currentLocationId)}
-                onChange={(event) => {
-                  const locationId = event.target.value;
+                onChange={(locationId) => {
                   const firstStockLocation = stockLocations.find((candidate) => candidate.active && candidate.locationId === locationId);
                   setForm((previous) => ({ ...previous, locationId, stockLocationId: firstStockLocation?.id || '' }));
                 }}
+                options={scopeLocations
+                  .filter((location) => canRecordStockMovementType(currentUser, location.id, 'consumption'))
+                  .map((location) => ({
+                    value: location.id,
+                    label: location.name,
+                    keywords: location.code,
+                  }))}
                 className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
-              >
-                {scopeLocations.filter((location) => canRecordStockMovementType(currentUser, location.id, 'consumption')).map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-              </select>
+              />
             </div>
             <div>
               <label htmlFor="operational-inventory-view-field-2" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.name}</label>
-              <select id="operational-inventory-view-field-2" value={form.inventoryItemId} onChange={(event) => setForm((previous) => ({ ...previous, inventoryItemId: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600">
-                {activeItems.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.code})</option>)}
-              </select>
+              <SearchableSelect
+                id="operational-inventory-view-field-2"
+                value={form.inventoryItemId}
+                onChange={(inventoryItemId) => setForm((previous) => ({ ...previous, inventoryItemId }))}
+                options={activeItems.map((item) => ({
+                  value: item.id,
+                  label: `${item.name} (${item.code})`,
+                  keywords: item.code,
+                }))}
+                className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
+              />
             </div>
             <div>
               <label htmlFor="operational-inventory-view-field-3" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.sourceLocation}</label>
-              <select id="operational-inventory-view-field-3" value={form.stockLocationId} onChange={(event) => setForm((previous) => ({ ...previous, stockLocationId: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600">
-                {formLocationStockLocations.map((stockLocation) => <option key={stockLocation.id} value={stockLocation.id}>{stockLocation.name}</option>)}
-              </select>
+              <SearchableSelect
+                id="operational-inventory-view-field-3"
+                value={form.stockLocationId}
+                onChange={(stockLocationId) => setForm((previous) => ({ ...previous, stockLocationId }))}
+                options={formLocationStockLocations.map((stockLocation) => ({
+                  value: stockLocation.id,
+                  label: stockLocation.name,
+                  keywords: stockLocation.code,
+                }))}
+                className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
+              />
             </div>
             <div>
               <label htmlFor="operational-inventory-view-field-4" className="mb-1 block text-xs font-semibold text-slate-700">{vi.inventory.fields.quantity} ({selectedItem?.baseUnit || vi.screens.operationalInventory.donVi})</label>

@@ -7,6 +7,7 @@ import { SpacesView } from '../components/views/SpacesView';
 import { AssetsView } from '../components/views/AssetsView';
 import { InventoryView } from '../components/views/InventoryView';
 import { ActivityView } from '../components/views/ActivityView';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 
 const originalWindow = (globalThis as any).window;
 const originalDocument = (globalThis as any).document;
@@ -82,7 +83,7 @@ describe('responsive UI Phase 3 resource management', () => {
     expect(add!.props.className).toContain('min-h-11');
     await act(async () => add!.props.onClick());
     const form = tree.root.findByType('form');
-    const controls = [...form.findAllByType('input'), ...form.findAllByType('select')];
+    const controls = [...form.findAllByType('input'), ...form.findAllByType(SearchableSelect)];
     expect(controls.length).toBeGreaterThan(0);
     expect(controls.every(control => control.props.className.includes('min-h-11'))).toBe(true);
     expect(form.findAll(node => typeof node.props.className === 'string' && node.props.className.includes('sticky bottom-0')).length).toBe(1);
@@ -91,7 +92,7 @@ describe('responsive UI Phase 3 resource management', () => {
 
   it('keeps Space filters, edit/status actions and create form touch-sized', async () => {
     const tree = await render(<SpacesView />);
-    const filterSelects = tree.root.findAllByType('select').slice(0, 4);
+    const filterSelects = tree.root.findAllByType(SearchableSelect).slice(0, 4);
     expect(filterSelects.length).toBe(4);
     expect(filterSelects.every(select => select.props.className.includes('min-h-11'))).toBe(true);
     const edit = tree.root.findByProps({ 'aria-label': `Chỉnh sửa ${space.name}` });
@@ -121,7 +122,7 @@ describe('responsive UI Phase 3 resource management', () => {
     expect(add).toBeDefined();
     await act(async () => add!.props.onClick());
     const form = tree.root.findByType('form');
-    const controls = [...form.findAllByType('input'), ...form.findAllByType('select')];
+    const controls = [...form.findAllByType('input'), ...form.findAllByType(SearchableSelect)];
     expect(controls.every(control => control.props.className.includes('min-h-11'))).toBe(true);
     expect(form.findAll(node => typeof node.props.className === 'string' && node.props.className.includes('sticky bottom-0')).length).toBe(1);
     await act(async () => tree.unmount());

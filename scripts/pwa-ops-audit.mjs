@@ -87,14 +87,14 @@ async function main() {
 
     const webmanifest = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
     assert.equal(webmanifest.display, 'standalone');
-    assert.equal(webmanifest.theme_color, '#4f39f6');
+    assert.equal(webmanifest.theme_color, '#8c5a3b');
     assert.equal(webmanifest.lang, 'vi');
     assert.equal(webmanifest.start_url, '/');
     assertManifestIcons(webmanifest, 'manifest.webmanifest');
 
     const manifestJson = await (await fetch(`${BASE}/manifest.json`)).json();
     assert.equal(manifestJson.display, 'standalone');
-    assert.equal(manifestJson.theme_color, '#4f39f6');
+    assert.equal(manifestJson.theme_color, '#8c5a3b');
     assertManifestIcons(manifestJson, 'manifest.json');
     console.log('PWA_STATIC_ASSETS_PASS', staticChecks);
 

@@ -53,6 +53,7 @@ import { Badge } from '../common/Badge';
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { getLocalizedStatus, vi } from '../../locales/vi';
 import type { IssueSeverity, MaintenanceIssue } from '../../types';
 
@@ -738,20 +739,19 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
                 <label htmlFor="op-today-report-location" className="mb-1 block text-xs font-semibold text-slate-700">
                   {vi.myWork.selectLocationLabel}
                 </label>
-                <select
+                <SearchableSelect
                   id="op-today-report-location"
                   value={reportForm.locationId}
-                  onChange={(event) =>
-                    setReportForm((prev) => ({ ...prev, locationId: event.target.value, spaceId: '' }))
+                  onChange={(locationId) =>
+                    setReportForm((prev) => ({ ...prev, locationId, spaceId: '' }))
                   }
+                  options={reportableLocations.map((location) => ({
+                    value: location.id,
+                    label: location.name,
+                    keywords: location.code,
+                  }))}
                   className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-xs"
-                >
-                  {reportableLocations.map((location) => (
-                    <option key={location.id} value={location.id}>
-                      {location.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
             )}
 
@@ -759,37 +759,36 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
               <label htmlFor="op-today-report-space" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.myWork.selectSpaceOptional}
               </label>
-              <select
+              <SearchableSelect
                 id="op-today-report-space"
                 value={reportForm.spaceId}
-                onChange={(event) => setReportForm((prev) => ({ ...prev, spaceId: event.target.value }))}
+                onChange={(spaceId) => setReportForm((prev) => ({ ...prev, spaceId }))}
+                options={[
+                  { value: '', label: vi.myWork.noSpaceSelected },
+                  ...reportableSpaces.map((space) => ({
+                    value: space.id,
+                    label: space.name,
+                    keywords: space.code,
+                  })),
+                ]}
                 className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-xs"
-              >
-                <option value="">{vi.myWork.noSpaceSelected}</option>
-                {reportableSpaces.map((space) => (
-                  <option key={space.id} value={space.id}>
-                    {space.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
               <label htmlFor="op-today-report-severity" className="mb-1 block text-xs font-semibold text-slate-700">
                 {vi.myWork.severityLabel}
               </label>
-              <select
+              <SearchableSelect
                 id="op-today-report-severity"
                 value={reportForm.severity}
-                onChange={(event) => setReportForm((prev) => ({ ...prev, severity: event.target.value as IssueSeverity }))}
+                onChange={(severity) => setReportForm((prev) => ({ ...prev, severity: severity as IssueSeverity }))}
+                options={ISSUE_SEVERITIES.map((sev) => ({
+                  value: sev,
+                  label: getLocalizedStatus(sev),
+                }))}
                 className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-xs"
-              >
-                {ISSUE_SEVERITIES.map((sev) => (
-                  <option key={sev} value={sev}>
-                    {getLocalizedStatus(sev)}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>

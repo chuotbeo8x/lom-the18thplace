@@ -38,7 +38,7 @@ async function safeFetch(url, init = {}) {
 const supabaseOrigin = new URL(supabaseUrl).origin;
 const supabaseWsOrigin = `${supabaseOrigin.startsWith('https://') ? 'wss://' : 'ws://'}${new URL(supabaseUrl).host}`;
 
-// 1. LOM HTML, theme-color (#4f39f6), & Production CSP meta
+// 1. LOM HTML, theme-color (#8c5a3b), & Production CSP meta
 const rootFetch = await safeFetch(`${lomUrl}/`);
 if (!rootFetch.ok) {
   record('LOM-HTML-CSP', 'P1', 'FAIL', `Fetch failed: ${rootFetch.error}`, 'Verify LOM_PROD_URL is reachable.');
@@ -47,7 +47,7 @@ if (!rootFetch.ok) {
 } else {
   const html = rootFetch.text;
   const issues = [];
-  if (!html.includes('content="#4f39f6"')) issues.push('theme-color is not #4f39f6 (stale build detected)');
+  if (!html.includes('content="#8c5a3b"')) issues.push('theme-color is not #8c5a3b (stale build detected)');
   const cspMatch = html.match(/<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]+content=(?:"([^"]+)"|'([^']+)')/i);
   if (!cspMatch) {
     issues.push('missing <meta http-equiv="Content-Security-Policy">');
@@ -69,7 +69,7 @@ if (!rootFetch.ok) {
       'Redeploy chuotbeo8x/lom-the18thplace from main on Vercel with VITE_SUPABASE_URL configured.',
     );
   } else {
-    record('LOM-HTML-CSP', 'P1', 'PASS', `HTTP 200, #4f39f6, CSP locked to ${supabaseOrigin}`);
+    record('LOM-HTML-CSP', 'P1', 'PASS', `HTTP 200, #8c5a3b, CSP locked to ${supabaseOrigin}`);
   }
 }
 
@@ -133,7 +133,7 @@ if (!manifestRes.ok || manifestRes.res.status !== 200) {
 } else {
   try {
     const manifest = JSON.parse(manifestRes.text);
-    if (manifest.theme_color !== '#4f39f6') pwaIssues.push(`manifest theme_color=${manifest.theme_color}`);
+    if (manifest.theme_color !== '#8c5a3b') pwaIssues.push(`manifest theme_color=${manifest.theme_color}`);
     if (manifest.display !== 'standalone') pwaIssues.push(`manifest display=${manifest.display}`);
     if (!Array.isArray(manifest.icons)) {
       pwaIssues.push('manifest.icons is missing');
@@ -160,10 +160,10 @@ if (pwaIssues.length) {
     'P1',
     'FAIL',
     pwaIssues.join('; '),
-    'Redeploy LOM main branch so public/manifest.webmanifest (#4f39f6 + 192/512 icons), apple-touch-icon, sw.js (shell-v3), and offline.html are served.',
+    'Redeploy LOM main branch so public/manifest.webmanifest (#8c5a3b + 192/512 icons), apple-touch-icon, sw.js (shell-v3), and offline.html are served.',
   );
 } else {
-  record('LOM-PWA-ASSETS', 'P1', 'PASS', 'manifest.webmanifest (#4f39f6 + 192/512 icons), apple-touch-icon, sw.js (shell-v3), and offline.html served cleanly');
+  record('LOM-PWA-ASSETS', 'P1', 'PASS', 'manifest.webmanifest (#8c5a3b + 192/512 icons), apple-touch-icon, sw.js (shell-v3), and offline.html served cleanly');
 }
 
 // 5. Supabase Edge Function `staff-accounts` CORS Preflight

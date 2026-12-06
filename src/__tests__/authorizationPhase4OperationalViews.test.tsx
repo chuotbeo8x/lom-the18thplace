@@ -4,6 +4,7 @@ import { describe, expect, it, vi as mock } from 'vitest';
 import { AppContext, type AppContextType } from '../context/AppContext';
 import { OperationalTodayView } from '../components/views/OperationalTodayView';
 import { OperationalSpacesView } from '../components/views/OperationalSpacesView';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 import { vi } from '../locales/vi';
 import type { Person, PersonRole } from '../types';
 
@@ -121,9 +122,9 @@ describe('Authorization Phase 4 restricted operational views', () => {
     expect(rendered).not.toContain('Thêm không gian');
     expect(rendered).not.toContain('Chỉnh sửa');
 
-    const housekeepingSelect = tree.root.findAllByType('select')[0];
+    const housekeepingSelect = tree.root.findAllByType(SearchableSelect)[0];
     expect(housekeepingSelect).toBeTruthy();
-    await act(async () => housekeepingSelect.props.onChange({ target: { value: 'clean' } }));
+    await act(async () => housekeepingSelect.props.onChange('clean'));
     expect(updateSpaceStatuses).toHaveBeenCalledWith('space-a', undefined, undefined, 'clean');
 
     await act(async () => tree.unmount());
@@ -142,7 +143,7 @@ describe('Authorization Phase 4 restricted operational views', () => {
 
     expect(textOf(tree.root)).toContain('Room A');
     expect(textOf(tree.root)).not.toContain('Trạng thái vệ sinh');
-    expect(tree.root.findAllByType('select')).toHaveLength(0);
+    expect(tree.root.findAllByType(SearchableSelect)).toHaveLength(0);
     expect(tree.root.findAllByType('button')).toHaveLength(0);
     expect(updateSpaceStatuses).not.toHaveBeenCalled();
 

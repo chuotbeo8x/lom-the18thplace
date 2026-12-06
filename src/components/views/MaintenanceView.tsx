@@ -18,6 +18,7 @@ import { Badge } from '../common/Badge';
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { maintenanceIssueTitle, shortCode } from '../../services/displayCodes';
 import { vi, formatCurrency } from '../../locales/vi';
 import { Plus, Search, Box, Wrench } from 'lucide-react';
@@ -257,22 +258,34 @@ export const MaintenanceView: React.FC = () => {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:w-80"><Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-3.5 text-slate-600" /><input aria-label={vi.maintenance.searchPlaceholder} type="text" placeholder={vi.maintenance.searchPlaceholder} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" /></div>
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
-            <select aria-label={vi.screens.maintenance.locTheoMucDo} value={filterSeverity} onChange={(e) => setFilterSeverity(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-              <option value="all">{vi.filters.allSeverities}</option>
-              <option value="critical">{vi.statuses.critical}</option>
-              <option value="high">{vi.statuses.high}</option>
-              <option value="normal">{vi.statuses.normal}</option>
-              <option value="low">{vi.statuses.low}</option>
-            </select>
-            <select aria-label={vi.screens.maintenance.locTheoTrangThai} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-              <option value="all">{vi.filters.allStatuses}</option>
-              <option value="reported">{vi.statuses.reported}</option>
-              <option value="triaged">{vi.statuses.triaged}</option>
-              <option value="assigned">{vi.statuses.assigned}</option>
-              <option value="in_progress">{vi.statuses.in_progress}</option>
-              <option value="resolved">{vi.statuses.resolved}</option>
-              <option value="closed">{vi.statuses.closed}</option>
-            </select>
+            <SearchableSelect
+              aria-label={vi.screens.maintenance.locTheoMucDo}
+              value={filterSeverity}
+              onChange={(val) => setFilterSeverity(val)}
+              options={[
+                { value: 'all', label: vi.filters.allSeverities },
+                { value: 'critical', label: vi.statuses.critical },
+                { value: 'high', label: vi.statuses.high },
+                { value: 'normal', label: vi.statuses.normal },
+                { value: 'low', label: vi.statuses.low },
+              ]}
+              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            />
+            <SearchableSelect
+              aria-label={vi.screens.maintenance.locTheoTrangThai}
+              value={filterStatus}
+              onChange={(val) => setFilterStatus(val)}
+              options={[
+                { value: 'all', label: vi.filters.allStatuses },
+                { value: 'reported', label: vi.statuses.reported },
+                { value: 'triaged', label: vi.statuses.triaged },
+                { value: 'assigned', label: vi.statuses.assigned },
+                { value: 'in_progress', label: vi.statuses.in_progress },
+                { value: 'resolved', label: vi.statuses.resolved },
+                { value: 'closed', label: vi.statuses.closed },
+              ]}
+              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            />
           </div>
         </div>
       </div>
@@ -367,7 +380,20 @@ export const MaintenanceView: React.FC = () => {
       {selectedIssueForAssign && (
         <Modal isOpen={true} onClose={() => { clearError(); setSelectedIssueForAssign(null); }} title={vi.screens.maintenance.phanCongSuCo(maintenanceIssueTitle(selectedIssueForAssign, spaces, assets), shortCode(selectedIssueForAssign.id))} subtitle={vi.screens.maintenance.baoGomQuanLyTaiCoSo} error={mutationError}>
           <div className="space-y-4">
-            <div><label htmlFor="maintenance-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.maintenance.kyThuatVien}</label><select id="maintenance-view-field-2" required value={assignmentPersonId} onChange={(e) => setAssignmentPersonId(e.target.value)} className={fieldClass}><option value="">{vi.screens.maintenance.chonKyThuatVien}</option>{assignmentPeople.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></div>
+            <div>
+              <label htmlFor="maintenance-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.maintenance.kyThuatVien}</label>
+              <SearchableSelect
+                id="maintenance-view-field-2"
+                required
+                value={assignmentPersonId}
+                onChange={(val) => setAssignmentPersonId(val)}
+                options={[
+                  { value: '', label: vi.screens.maintenance.chonKyThuatVien },
+                  ...assignmentPeople.map((person) => ({ value: person.id, label: person.name })),
+                ]}
+                className={fieldClass}
+              />
+            </div>
             <div className="flex flex-col-reverse gap-2 pt-2 min-[430px]:flex-row min-[430px]:justify-end"><button type="button" disabled={mutationPending} onClick={() => { clearError(); setSelectedIssueForAssign(null); }} className="min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 min-[430px]:w-auto">{vi.common.cancel}</button><button type="button" disabled={mutationPending || !assignmentPersonId} onClick={() => void handleAssignSubmit()} className="min-h-11 w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50 min-[430px]:w-auto">{mutationPending ? vi.common.saving : vi.screens.maintenance.xacNhanPhanCong}</button></div>
           </div>
         </Modal>
@@ -376,25 +402,96 @@ export const MaintenanceView: React.FC = () => {
       <Modal isOpen={isModalOpen} onClose={() => { clearError(); setIsModalOpen(false); }} title={vi.maintenance.reportIssue} subtitle={vi.screens.maintenance.mucDoNghiemTrongSe} maxWidth="lg" error={mutationError}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label htmlFor="maintenance-view-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.location}</label><select id="maintenance-view-field-3" required value={formData.locationId} onChange={(e) => {
-              const locationId = e.target.value;
-              const manager = canAssignMaintenanceAtLocation(currentUser, locationId);
-              const selfAssign = !manager && canSelfAssignMaintenanceAtLocation(currentUser, locationId);
-              const firstTechnician = preferredDefaultAssignee(locationId);
-              setFormData({ ...formData, locationId, spaceId: '', assetId: '', assignedTo: manager ? (firstTechnician?.id || '') : (selfAssign ? currentUser.id : '') });
-            }} className={fieldClass}>{reportableLocations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></div>
-            <div><label htmlFor="maintenance-view-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.severity}</label><select id="maintenance-view-field-4" required value={formData.severity} onChange={(e) => setFormData({ ...formData, severity: e.target.value as IssueSeverity })} className={fieldClass}><option value="low">{vi.screens.maintenance.thapLoiThamMyNho}</option><option value="normal">{vi.screens.maintenance.binhThuongSuCoTieu}</option><option value="high">{vi.screens.maintenance.caoAnhHuongKhaNang}</option><option value="critical">{vi.screens.maintenance.nghiemTrongKhoaKhongGian}</option></select></div>
+            <div>
+              <label htmlFor="maintenance-view-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.location}</label>
+              <SearchableSelect
+                id="maintenance-view-field-3"
+                required
+                value={formData.locationId}
+                onChange={(locationId) => {
+                  const manager = canAssignMaintenanceAtLocation(currentUser, locationId);
+                  const selfAssign = !manager && canSelfAssignMaintenanceAtLocation(currentUser, locationId);
+                  const firstTechnician = preferredDefaultAssignee(locationId);
+                  setFormData({ ...formData, locationId, spaceId: '', assetId: '', assignedTo: manager ? (firstTechnician?.id || '') : (selfAssign ? currentUser.id : '') });
+                }}
+                options={reportableLocations.map((loc) => ({
+                  value: loc.id,
+                  label: loc.name,
+                  keywords: loc.code,
+                }))}
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="maintenance-view-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.severity}</label>
+              <SearchableSelect
+                id="maintenance-view-field-4"
+                required
+                value={formData.severity}
+                onChange={(val) => setFormData({ ...formData, severity: val as IssueSeverity })}
+                options={[
+                  { value: 'low', label: vi.screens.maintenance.thapLoiThamMyNho },
+                  { value: 'normal', label: vi.screens.maintenance.binhThuongSuCoTieu },
+                  { value: 'high', label: vi.screens.maintenance.caoAnhHuongKhaNang },
+                  { value: 'critical', label: vi.screens.maintenance.nghiemTrongKhoaKhongGian },
+                ]}
+                className={fieldClass}
+              />
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label htmlFor="maintenance-view-field-5" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.space}</label><select id="maintenance-view-field-5" value={formData.spaceId} onChange={(e) => setFormData({ ...formData, spaceId: e.target.value })} className={fieldClass}><option value="">{vi.screens.maintenance.toanBoCoSo}</option>{availableSpaces.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}</select></div>
-            <div><label htmlFor="maintenance-view-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.asset}</label><select id="maintenance-view-field-6" value={formData.assetId} onChange={(e) => {
-              const assetId = e.target.value;
-              const selectedAsset = availableAssets.find((a) => a.id === assetId);
-              setFormData({ ...formData, assetId, spaceId: selectedAsset?.spaceId || formData.spaceId });
-            }} className={fieldClass}><option value="">{vi.screens.maintenance.khongLienQuanDenTai}</option>{availableAssets.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.code})</option>)}</select></div>
+            <div>
+              <label htmlFor="maintenance-view-field-5" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.space}</label>
+              <SearchableSelect
+                id="maintenance-view-field-5"
+                value={formData.spaceId}
+                onChange={(spaceId) => setFormData({ ...formData, spaceId })}
+                options={[
+                  { value: '', label: vi.screens.maintenance.toanBoCoSo },
+                  ...availableSpaces.map((s) => ({
+                    value: s.id,
+                    label: `${s.name} (${s.code})`,
+                    keywords: s.code,
+                  })),
+                ]}
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="maintenance-view-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.asset}</label>
+              <SearchableSelect
+                id="maintenance-view-field-6"
+                value={formData.assetId}
+                onChange={(assetId) => {
+                  const selectedAsset = availableAssets.find((a) => a.id === assetId);
+                  setFormData({ ...formData, assetId, spaceId: selectedAsset?.spaceId || formData.spaceId });
+                }}
+                options={[
+                  { value: '', label: vi.screens.maintenance.khongLienQuanDenTai },
+                  ...availableAssets.map((a) => ({
+                    value: a.id,
+                    label: `${a.name} (${a.code})`,
+                    keywords: a.code,
+                  })),
+                ]}
+                className={fieldClass}
+              />
+            </div>
           </div>
           {canAssignOnReport ? (
-            <div><label htmlFor="maintenance-view-field-7" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.technician}</label><select id="maintenance-view-field-7" value={formData.assignedTo} onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })} className={fieldClass}><option value="">{vi.common.unassigned}</option>{maintenancePeopleForLocation.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+            <div>
+              <label htmlFor="maintenance-view-field-7" className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.technician}</label>
+              <SearchableSelect
+                id="maintenance-view-field-7"
+                value={formData.assignedTo}
+                onChange={(assignedTo) => setFormData({ ...formData, assignedTo })}
+                options={[
+                  { value: '', label: vi.common.unassigned },
+                  ...maintenancePeopleForLocation.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+                className={fieldClass}
+              />
+            </div>
           ) : selfAssignOnReport ? (
             <div><label className="block text-xs font-semibold text-slate-700 mb-1">{vi.maintenance.modal.technician}</label><div className={`${fieldClass} bg-slate-50 text-slate-600`}>{currentUser.name}{vi.screens.maintenance.tuNhanXuLy}</div></div>
           ) : null}

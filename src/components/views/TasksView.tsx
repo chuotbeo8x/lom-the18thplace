@@ -20,6 +20,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 import { Notice, type NoticeMessage } from '../common/Notice';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { getLocalizedStatus, vi } from '../../locales/vi';
 import {
   Plus,
@@ -211,25 +212,32 @@ export const TasksView: React.FC = () => {
       (person) => isOperationalAssignee(person) && canWorkOnTask(person, { ...task, assignedTo: person.id }),
     );
     return (
-      <select aria-label={vi.screens.tasks.phanCong(task.title)} value={task.assignedTo || ''} disabled={mutationPending}
+      <SearchableSelect
+        aria-label={vi.screens.tasks.phanCong(task.title)}
+        value={task.assignedTo || ''}
+        disabled={mutationPending}
         className="min-h-11 w-full min-w-0 max-w-48 rounded-lg border border-slate-200 bg-white px-2 text-base sm:text-xs text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-        onChange={(event) => void (async () => {
+        onChange={(nextAssigneeId) => void (async () => {
           const ok = await runMutation(async () => {
             const current = tasks.find((candidate) => candidate.id === task.id);
             assertEditSnapshotCurrent(task, current, vi.common.assignee);
             if (!current || ['completed', 'cancelled'].includes(current.status) || !canAssignTaskAtLocation(currentUser, current.locationId)) {
               throw new Error(vi.screens.tasks.congViecKhongConKha);
             }
-            const assignedTo = event.target.value || undefined;
+            const assignedTo = nextAssigneeId || undefined;
             if (assignedTo && !candidates.some((person) => person.id === assignedTo)) throw new Error(vi.screens.tasks.nguoiPhuTrachKhongCon);
             await updateTask({ ...current, assignedTo });
           });
           if (ok) setNotice({ tone: 'success', text: vi.screens.tasks.daPhanCongNhiemVu });
-        })()}>
-        <option value="">{vi.filters.unassigned}</option>
-        {task.assignedTo && !candidates.some((person) => person.id === task.assignedTo) && <option value={task.assignedTo}>{vi.filters.unavailableAssignee}</option>}
-        {candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-      </select>
+        })()}
+        options={[
+          { value: '', label: vi.filters.unassigned },
+          ...(task.assignedTo && !candidates.some((person) => person.id === task.assignedTo)
+            ? [{ value: task.assignedTo, label: vi.filters.unavailableAssignee }]
+            : []),
+          ...candidates.map((person) => ({ value: person.id, label: person.name })),
+        ]}
+      />
     );
   };
 
@@ -352,17 +360,29 @@ export const TasksView: React.FC = () => {
             <input aria-label={vi.tasks.searchPlaceholder} type="text" placeholder={vi.tasks.searchPlaceholder} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" />
           </div>
           <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:w-auto">
-            <select aria-label={vi.screens.tasks.locTheoMucUuTien} value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-              <option value="all">{vi.filters.allPriorities}</option>
-              <option value="urgent">{vi.statuses.urgent}</option>
-              <option value="high">{vi.statuses.high}</option>
-              <option value="normal">{vi.statuses.normal}</option>
-              <option value="low">{vi.statuses.low}</option>
-            </select>
-            <select aria-label={vi.screens.tasks.locTheoNguoiPhuTrach} value={filterAssignee} onChange={(e) => setFilterAssignee(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-              <option value="all">{vi.filters.allAssignees}</option>
-              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            <SearchableSelect
+              aria-label={vi.screens.tasks.locTheoMucUuTien}
+              value={filterPriority}
+              onChange={(val) => setFilterPriority(val)}
+              options={[
+                { value: 'all', label: vi.filters.allPriorities },
+                { value: 'urgent', label: vi.statuses.urgent },
+                { value: 'high', label: vi.statuses.high },
+                { value: 'normal', label: vi.statuses.normal },
+                { value: 'low', label: vi.statuses.low },
+              ]}
+              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            />
+            <SearchableSelect
+              aria-label={vi.screens.tasks.locTheoNguoiPhuTrach}
+              value={filterAssignee}
+              onChange={(val) => setFilterAssignee(val)}
+              options={[
+                { value: 'all', label: vi.filters.allAssignees },
+                ...people.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+              className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            />
           </div>
         </div>
       </div>
@@ -486,19 +506,96 @@ export const TasksView: React.FC = () => {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label htmlFor="tasks-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.location}</label><select id="tasks-view-field-2" required value={formData.locationId} onChange={(e) => {
-              const locationId = e.target.value;
-              const manager = canAssignTaskAtLocation(currentUser, locationId);
-              setFormData({ ...formData, locationId, spaceId: '', type: manager ? formData.type : 'guest_service', assignedTo: manager ? '' : currentUser.id });
-            }} className={fieldClass}>{locations.filter((loc) => canCreateTaskAtLocation(currentUser, loc.id)).map((loc) => <option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></div>
-            <div><label htmlFor="tasks-view-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.space}</label><select id="tasks-view-field-3" value={formData.spaceId} onChange={(e) => setFormData({ ...formData, spaceId: e.target.value })} className={fieldClass}><option value="">{vi.screens.tasks.congViecChungTaiDia}</option>{availableSpaces.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}</select></div>
+            <div>
+              <label htmlFor="tasks-view-field-2" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.location}</label>
+              <SearchableSelect
+                id="tasks-view-field-2"
+                required
+                value={formData.locationId}
+                onChange={(locationId) => {
+                  const manager = canAssignTaskAtLocation(currentUser, locationId);
+                  setFormData({ ...formData, locationId, spaceId: '', type: manager ? formData.type : 'guest_service', assignedTo: manager ? '' : currentUser.id });
+                }}
+                options={locations
+                  .filter((loc) => canCreateTaskAtLocation(currentUser, loc.id))
+                  .map((loc) => ({ value: loc.id, label: loc.name, keywords: loc.code }))}
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="tasks-view-field-3" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.space}</label>
+              <SearchableSelect
+                id="tasks-view-field-3"
+                value={formData.spaceId}
+                onChange={(spaceId) => setFormData({ ...formData, spaceId })}
+                options={[
+                  { value: '', label: vi.screens.tasks.congViecChungTaiDia },
+                  ...availableSpaces.map((s) => ({
+                    value: s.id,
+                    label: `${s.name} (${s.code})`,
+                    keywords: s.code,
+                  })),
+                ]}
+                className={fieldClass}
+              />
+            </div>
           </div>
           <div><label htmlFor="tasks-view-field-4" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.taskTitle}</label><input id="tasks-view-field-4" type="text" required value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder={vi.screens.tasks.viDuHoTroYeu} className={fieldClass} /></div>
           <div><label htmlFor="tasks-view-field-5" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.tasks.moTaCongViec}</label><textarea id="tasks-view-field-5" rows={2} value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder={vi.screens.tasks.huongDanChiTiet} className="min-h-24 w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" /></div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div><label htmlFor="tasks-view-type" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.taskType}</label>{canAdministerTaskForm ? <select id="tasks-view-type" value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value as TaskType })} className={fieldClass}><option value="housekeeping">{vi.screens.tasks.veSinhDonDep}</option><option value="maintenance">{vi.roles.maintenance}</option><option value="inspection">{vi.screens.tasks.kiemTraChatLuong}</option><option value="guest_service">{vi.taskTypes.guest_service}</option><option value="setup">{vi.screens.tasks.chuanBiSuKien}</option><option value="other">{vi.taskTypes.other}</option></select> : <div className={`${fieldClass} bg-slate-50 text-slate-600`}>{vi.taskTypes.guest_service}</div>}</div>
-            <div><label htmlFor="tasks-view-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.priority}</label><select id="tasks-view-field-6" value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value as TaskPriority })} className={fieldClass}><option value="low">{vi.statuses.low}</option><option value="normal">{vi.statuses.normal}</option><option value="high">{vi.statuses.high}</option><option value="urgent">{vi.statuses.urgent}</option></select></div>
-            <div><label htmlFor="tasks-view-assignee" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.assignee}</label>{canAdministerTaskForm ? <select id="tasks-view-assignee" value={formData.assignedTo} onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })} className={fieldClass}><option value="">{vi.common.unassigned}</option>{assignablePeople.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : <div className={`${fieldClass} bg-slate-50 text-slate-600`}>{currentUser.name}</div>}</div>
+            <div>
+              <label htmlFor="tasks-view-type" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.taskType}</label>
+              {canAdministerTaskForm ? (
+                <SearchableSelect
+                  id="tasks-view-type"
+                  value={formData.type}
+                  onChange={(val) => setFormData({ ...formData, type: val as TaskType })}
+                  options={[
+                    { value: 'housekeeping', label: vi.screens.tasks.veSinhDonDep },
+                    { value: 'maintenance', label: vi.roles.maintenance },
+                    { value: 'inspection', label: vi.screens.tasks.kiemTraChatLuong },
+                    { value: 'guest_service', label: vi.taskTypes.guest_service },
+                    { value: 'setup', label: vi.screens.tasks.chuanBiSuKien },
+                    { value: 'other', label: vi.taskTypes.other },
+                  ]}
+                  className={fieldClass}
+                />
+              ) : (
+                <div className={`${fieldClass} bg-slate-50 text-slate-600`}>{vi.taskTypes.guest_service}</div>
+              )}
+            </div>
+            <div>
+              <label htmlFor="tasks-view-field-6" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.priority}</label>
+              <SearchableSelect
+                id="tasks-view-field-6"
+                value={formData.priority}
+                onChange={(val) => setFormData({ ...formData, priority: val as TaskPriority })}
+                options={[
+                  { value: 'low', label: vi.statuses.low },
+                  { value: 'normal', label: vi.statuses.normal },
+                  { value: 'high', label: vi.statuses.high },
+                  { value: 'urgent', label: vi.statuses.urgent },
+                ]}
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="tasks-view-assignee" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.assignee}</label>
+              {canAdministerTaskForm ? (
+                <SearchableSelect
+                  id="tasks-view-assignee"
+                  value={formData.assignedTo}
+                  onChange={(assignedTo) => setFormData({ ...formData, assignedTo })}
+                  options={[
+                    { value: '', label: vi.common.unassigned },
+                    ...assignablePeople.map((p) => ({ value: p.id, label: p.name })),
+                  ]}
+                  className={fieldClass}
+                />
+              ) : (
+                <div className={`${fieldClass} bg-slate-50 text-slate-600`}>{currentUser.name}</div>
+              )}
+            </div>
           </div>
           <div><label htmlFor="tasks-view-field-7" className="block text-xs font-semibold text-slate-700 mb-1">{vi.tasks.modal.dueDate}</label><input id="tasks-view-field-7" type="datetime-local" required value={formData.dueAt} onChange={(e) => setFormData({ ...formData, dueAt: e.target.value })} className={fieldClass} /></div>
           <div><label htmlFor="tasks-view-field-8" className="block text-xs font-semibold text-slate-700 mb-1">{vi.screens.tasks.danhMucKiemTraPhan}</label><input id="tasks-view-field-8" type="text" value={formData.checklistStr} onChange={(e) => setFormData({ ...formData, checklistStr: e.target.value })} placeholder={vi.screens.tasks.buoc1Buoc2} className={fieldClass} /></div>
