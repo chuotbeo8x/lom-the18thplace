@@ -1,35 +1,81 @@
-import sharp from 'sharp';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const PUBLIC_DIR = path.join(process.cwd(), 'public');
+const SVG_PATH = path.join(PUBLIC_DIR, 'logo.svg');
+
+const TARGETS = [
+  { filename: 'pwa-192x192.png', size: 192, paddingPct: 12, background: '#f8fafc', omitBackground: false },
+  { filename: 'pwa-512x512.png', size: 512, paddingPct: 12, background: '#f8fafc', omitBackground: false },
+  { filename: 'apple-touch-icon.png', size: 180, paddingPct: 10, background: '#f8fafc', omitBackground: false },
+  { filename: 'favicon.png', size: 64, paddingPct: 4, background: 'transparent', omitBackground: true },
+];
 
 async function generateIcons() {
-  const svgBuffer = fs.readFileSync(path.join(process.cwd(), 'public/logo.svg'));
+  const rawSvg = fs.readFileSync(SVG_PATH, 'utf8');
+  const cleanSvg = rawSvg.replace(/<\?xml[^>]*\?>\s*/i, '').trim();
 
-  // 192x192
-  await sharp(svgBuffer)
-    .resize(192, 192)
-    .png()
-    .toFile(path.join(process.cwd(), 'public/pwa-192x192.png'));
+  const browser = await chromium.launch();
+  try {
+    for (const target of TARGETS) {
+      const context = await browser.newContext({
+        viewport: { width: target.size, height: target.size },
+        deviceScaleFactor: 1,
+      });
+      const page = await context.newPage();
 
-  // 512x512
-  await sharp(svgBuffer)
-    .resize(512, 512)
-    .png()
-    .toFile(path.join(process.cwd(), 'public/pwa-512x512.png'));
+      await page.setContent(`<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: ${target.background};
+      }
+      .wrap {
+        box-sizing: border-box;
+        width: 100vw;
+        height: 100vh;
+        padding: ${target.paddingPct}%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: ${target.background};
+      }
+      .wrap > svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">${cleanSvg}</div>
+  </body>
+</html>`);
 
-  // Apple touch icon 180x180
-  await sharp(svgBuffer)
-    .resize(180, 180)
-    .png()
-    .toFile(path.join(process.cwd(), 'public/apple-touch-icon.png'));
+      const outPath = path.join(PUBLIC_DIR, target.filename);
+      await page.screenshot({
+        path: outPath,
+        type: 'png',
+        omitBackground: target.omitBackground,
+      });
+      await context.close();
+    }
 
-  // Favicon 64x64
-  await sharp(svgBuffer)
-    .resize(64, 64)
-    .png()
-    .toFile(path.join(process.cwd(), 'public/favicon.png'));
-
-  console.log('✅ PWA icons successfully generated in /public!');
+    console.log('✅ PWA icons successfully generated in /public!');
+  } finally {
+    await browser.close();
+  }
 }
 
-generateIcons().catch(console.error);
+generateIcons().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

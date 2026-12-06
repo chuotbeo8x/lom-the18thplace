@@ -103,6 +103,102 @@ try {
  assert.equal(movements.length,2);assert(movements.every(x=>x.reason.startsWith(`deadlock ${winner} `)));
  assert.equal(balances.reduce((x,y)=>x+y,0),199);assert(balances.every(x=>x>=0));
  console.log('VERIFIED_NATIVE_INVENTORY',{outcomes,balances,total:199,committedMovements:movements.length,loserPartialRows:0});
+
+ // TC-CONC-02: Public booking, voucher, idempotency, and payment refund concurrency.
+ await admin.query(`
+   update public.locations set public_bookable = true, weekend_days = array[5,6]::smallint[] where id = ${q(21)};
+   insert into public.spaces(id,location_id,name,code,type) values(${q(34)},${q(21)},'S4','s4','bedroom');
+   update public.spaces set public_bookable = true, capacity = 4, included_guests = 2, nightly_rate = 1000000, weekend_rate = 1400000, cleaning_fee = 100000, extra_guest_fee = 200000, currency = 'VND' where id in (${q(31)}, ${q(34)});
+   insert into public.booking_vouchers(id, location_id, code, name, discount_type, discount_value, max_uses, active)
+   values
+     (${q(91)}, ${q(21)}, 'ONCE10', 'Once 10%', 'percent', 10, 1, true),
+     (${q(92)}, ${q(21)}, 'LAST1', 'Last voucher 10%', 'percent', 10, 1, true);
+ `);
+ const vnToday = (await admin.query("select (now() at time zone 'Asia/Ho_Chi_Minh')::date as d")).rows[0].d;
+ const addDays = (base, days) => {
+   const dt = new Date(base);
+   dt.setUTCDate(dt.getUTCDate() + days);
+   return dt.toISOString().slice(0, 10);
+ };
+ const pubTx = (c) => c.query(`begin; set local statement_timeout='20s';`);
+ const callPublicBooking = (c, idemKey, reqHash, spaceId, checkIn, checkOut, phone, voucherCode) =>
+   c.query(
+     `select private.public_create_booking($1,$2,$3::uuid,array[$4::uuid],$5::date,$6::date,2,'Concurrent Public Guest',$7,'guest@example.test',null,$8,3) as res`,
+     [idemKey, reqHash, id(21), spaceId, checkIn, checkOut, phone, voucherCode],
+   );
+
+ // Scenario 6: Two concurrent public bookings race for the same space (A uses ONCE10, B uses no voucher so lock tests space serialization cleanly).
+ const d6In = addDays(vnToday, 30), d6Out = addDays(vnToday, 32);
+ await pubTx(a); await pubTx(b);
+ await callPublicBooking(a, 'idem-race-a-0001', 'hash-race-a-0001', id(31), d6In, d6Out, '0901000001', 'ONCE10');
+ const raceSpaceLoser = callPublicBooking(b, 'idem-race-b-0001', 'hash-race-b-0001', id(31), d6In, d6Out, '0901000002', null)
+   .then(() => ({ committed: true }), (e) => ({ committed: false, message: e.message }));
+ await requireBlocked(pb, pa);
+ await a.query('commit');
+ const raceSpaceResult = await raceSpaceLoser;
+ await b.query('rollback');
+ assert.equal(raceSpaceResult.committed, false);
+ assert.equal(raceSpaceResult.message, 'space_not_available');
+ assert.equal((await admin.query(`select used_count::int n from public.booking_vouchers where id=${q(91)}`)).rows[0].n, 1);
+ assert.equal((await admin.query(`select count(*)::int n from public.bookings where voucher_id=${q(91)}`)).rows[0].n, 1);
+ console.log('VERIFIED_NATIVE_PUBLIC_BOOKING_RACE', { ...raceSpaceResult, voucherUsed: 1, bookings: 1 });
+
+ // Scenario 7: Two concurrent public bookings on different spaces race for the last voucher use.
+ const d7In = addDays(vnToday, 40), d7Out = addDays(vnToday, 42);
+ await pubTx(a); await pubTx(b);
+ await callPublicBooking(a, 'idem-vouch-a-0001', 'hash-vouch-a-0001', id(31), d7In, d7Out, '0901000003', 'LAST1');
+ const raceVoucherLoser = callPublicBooking(b, 'idem-vouch-b-0001', 'hash-vouch-b-0001', id(34), d7In, d7Out, '0901000004', 'LAST1')
+   .then(() => ({ committed: true }), (e) => ({ committed: false, message: e.message }));
+ await requireBlocked(pb, pa);
+ await a.query('commit');
+ const raceVoucherResult = await raceVoucherLoser;
+ await b.query('rollback');
+ assert.equal(raceVoucherResult.committed, false);
+ assert.equal(raceVoucherResult.message, 'voucher_exhausted');
+ assert.equal((await admin.query(`select used_count::int n from public.booking_vouchers where id=${q(92)}`)).rows[0].n, 1);
+ assert.equal((await admin.query(`select count(*)::int n from public.bookings where voucher_id=${q(92)}`)).rows[0].n, 1);
+ console.log('VERIFIED_NATIVE_PUBLIC_VOUCHER_RACE', { ...raceVoucherResult, voucherUsed: 1, bookings: 1 });
+
+ // Scenario 8: Two concurrent requests with the exact same Idempotency-Key return one booking, and mismatching payload raises conflict.
+ const d8In = addDays(vnToday, 50), d8Out = addDays(vnToday, 52);
+ await pubTx(a); await pubTx(b);
+ const idemFirstRes = (await callPublicBooking(a, 'idem-same-key-0001', 'hash-same-0001', id(34), d8In, d8Out, '0901000005', null)).rows[0].res;
+ const idemSecondPromise = callPublicBooking(b, 'idem-same-key-0001', 'hash-same-0001', id(34), d8In, d8Out, '0901000005', null);
+ await requireBlocked(pb, pa);
+ await a.query('commit');
+ const idemSecondRes = (await idemSecondPromise).rows[0].res;
+ await b.query('commit');
+ assert.equal(idemSecondRes.bookingId, idemFirstRes.bookingId);
+ assert.equal(idemSecondRes.bookingCode, idemFirstRes.bookingCode);
+ assert.equal((await admin.query(`select count(*)::int n from public.bookings where id=$1`, [idemFirstRes.bookingId])).rows[0].n, 1);
+ await pubTx(a);
+ const idemConflict = await callPublicBooking(a, 'idem-same-key-0001', 'hash-different-9999', id(34), d8In, d8Out, '0901000005', null)
+   .then(() => ({ ok: true }), (e) => ({ ok: false, message: e.message }));
+ await a.query('rollback');
+ assert.deepEqual(idemConflict, { ok: false, message: 'idempotency_conflict' });
+ console.log('VERIFIED_NATIVE_PUBLIC_IDEMPOTENCY', { bookingId: idemFirstRes.bookingId, bookingCode: idemFirstRes.bookingCode, conflict: idemConflict.message });
+
+ // Scenario 9: Concurrent refunds on the same booking serialize on bookings FOR UPDATE and never over-refund.
+ await auth(a);
+ const payBookingId = (await a.query(
+   `select public.create_booking_with_spaces(p_location_id => ${q(21)}, p_space_ids => array[${q(34)}::uuid], p_customer_name => 'Refund Race Guest', p_start_at => '2039-06-01T07:00:00Z', p_end_at => '2039-06-02T04:00:00Z', p_base_amount => 1000000, p_total_amount => 1000000) as id`,
+ )).rows[0].id;
+ await a.query(`select public.record_booking_payment($1, 'payment', 1000000, 'bank_transfer', 'PAY-1', 'full payment')`, [payBookingId]);
+ await a.query('commit');
+ await auth(a); await auth(b);
+ await a.query(`select public.record_booking_payment($1, 'refund', 700000, 'bank_transfer', 'REF-1', 'race refund')`, [payBookingId]);
+ const refundLoser = b.query(`select public.record_booking_payment($1, 'refund', 700000, 'bank_transfer', 'REF-2', 'race refund')`, [payBookingId])
+   .then(() => ({ committed: true }), (e) => ({ committed: false, message: e.message }));
+ await requireBlocked(pb, pa);
+ await a.query('commit');
+ const refundResult = await refundLoser;
+ await b.query('rollback');
+ assert.equal(refundResult.committed, false);
+ assert.equal(refundResult.message, 'refund exceeds net paid amount');
+ assert.equal((await admin.query(`select count(*)::int n from public.booking_payments where booking_id=$1 and type='refund'`, [payBookingId])).rows[0].n, 1);
+ assert.equal((await admin.query(`select payment_status from public.bookings where id=$1`, [payBookingId])).rows[0].payment_status, 'partial');
+ console.log('VERIFIED_NATIVE_PAYMENT_REFUND_RACE', { bookingId: payBookingId, ...refundResult, refundsCommitted: 1, finalPaymentStatus: 'partial' });
+
  console.log('NATIVE_AUDIT_PASS');
 } finally {
  await Promise.allSettled(clients.map(c=>c.end()));

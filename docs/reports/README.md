@@ -45,3 +45,9 @@ Reports reference each other by file name; they all live in this folder.
 ## Current planning documents (in `docs/`)
 - `docs/PRODUCTION_READINESS_REAL_STAFF_PILOT.md` — production readiness and real-staff pilot gate
 - `docs/PWA_PLAN.md` — PWA plan
+- `docs/TEST_PLAN_LOM.md` — end-to-end 5-phase LOM & CMS QA plan
+- `docs/PILOT_EXECUTION_KIT_PHASE5.md` — Phase 5 real-staff pilot kit, launch gate usage & Day 0–5 runbook
+
+## Ops, Security, PWA & Backup readiness
+- `PHASE4_OPS_SECURITY_PWA_READINESS_REPORT.md` — Phase 4 live deployment/CORS/CI audit, `TC-SEC-01/02`, `TC-PWA-01`, `TC-OPS-01` PG 17.12/`age` backup-restore drill, and DB advisor cleanup (`2026-12-06`)
+
