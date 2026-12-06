@@ -59,7 +59,33 @@ Deno.serve(
       getSpaceCalendar: (params) => getPublicSpaceCalendar(sql, params),
       searchAvailability: (params) => searchPublicAvailability(sql, params),
       quoteBooking: (input) => quotePublicBooking(sql, input),
-      createBooking: (input) => createPublicBooking(sql, input, maxPendingPerPhone),
+      createBooking: async (input) => {
+        const booking = await createPublicBooking(sql, input, maxPendingPerPhone);
+        const supaUrl = Deno.env.get('SUPABASE_URL')?.replace(/\/+$/, '');
+        const drainSecret = (
+          Deno.env.get('NOTIFICATION_WEBHOOK_SECRET') ??
+          Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ??
+          ''
+        ).trim();
+        if (supaUrl && drainSecret) {
+          const drainPromise = fetch(`${supaUrl}/functions/v1/notifications`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-notification-secret': drainSecret,
+            },
+            body: JSON.stringify({ action: 'drain' }),
+            signal: AbortSignal.timeout(4000),
+          }).catch(() => {});
+          const waitUntil = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil;
+          if (typeof waitUntil === 'function') {
+            waitUntil.call((globalThis as { EdgeRuntime?: unknown }).EdgeRuntime, drainPromise);
+          } else {
+            await Promise.race([drainPromise, new Promise((resolve) => setTimeout(resolve, 1500))]);
+          }
+        }
+        return booking;
+      },
       consumeRateLimit: (key, bucket, limit, windowSeconds) =>
         consumePublicRateLimit(sql, key, bucket, limit, windowSeconds),
       verifyTurnstile: verifyTurnstileToken,

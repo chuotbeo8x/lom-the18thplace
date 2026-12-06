@@ -16,6 +16,7 @@ import {
   canManagePeopleAccess,
   canManageSpaceDefinition,
   canManageStockLocationsAtLocation,
+  isAppViewId,
   resolveAuthorizedAppView,
 } from './services/permissionService';
 import { signOutSupabase } from './services/supabaseAuthService';
@@ -100,8 +101,19 @@ const GLOBAL_TO_LOCATION_VIEW: Partial<Record<AppViewId, AppViewId>> = {
   maintenance: 'loc_maintenance', assets: 'loc_assets', inventory: 'loc_inventory', finance: 'loc_finance', people: 'loc_people', activity: 'loc_activity',
 };
 
-export function MainRouter({ initialTab = 'today' }: { initialTab?: AppViewId } = {}) {
-  const [currentTab, setCurrentTab] = useState<AppViewId>(initialTab);
+function resolveInitialTab(explicitInitialTab?: AppViewId): AppViewId {
+  if (explicitInitialTab) return explicitInitialTab;
+  if (typeof window !== 'undefined' && typeof window.location?.search === 'string') {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    if (requested && isAppViewId(requested)) {
+      return requested;
+    }
+  }
+  return 'today';
+}
+
+export function MainRouter({ initialTab }: { initialTab?: AppViewId } = {}) {
+  const [currentTab, setCurrentTab] = useState<AppViewId>(() => resolveInitialTab(initialTab));
   const { setCurrentLocationId, currentLocationId, currentUser, organization, locations } = useApp();
 
   const locationPresentationScope = getLocationPresentationScope(currentUser, locations);

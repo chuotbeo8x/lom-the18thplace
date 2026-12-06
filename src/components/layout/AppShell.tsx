@@ -7,7 +7,9 @@ import { AppViewId, canAccessAppView } from '../../services/permissionService';
 import { getStaffBottomNavItems } from '../../services/staffMobileMode';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { sanitizeImageUrl } from '../../services/imageUrl';
+import { NotificationSettingsModal } from '../common/NotificationSettingsModal';
 import {
+  Bell,
   LayoutDashboard,
   Building2,
   Calendar,
@@ -49,6 +51,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
   const isOnline = useOnlineStatus();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
   const [syncRetrying, setSyncRetrying] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -308,6 +311,16 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             </div>
           </div>
 
+          <button
+            type="button"
+            aria-label={vi.notifications.openSettings}
+            title={vi.notifications.openSettings}
+            onClick={() => setNotificationsOpen(true)}
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 lg:min-h-10 lg:min-w-10"
+          >
+            <Bell aria-hidden="true" className="h-5 w-5" />
+          </button>
+
           <div className="hidden md:flex shrink-0 items-center gap-2.5">
             <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800">
               {sanitizeImageUrl(currentUser.avatar) ? (
@@ -496,12 +509,23 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
               </div>
               <button
                 type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setNotificationsOpen(true);
+                }}
+                className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Bell aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>{vi.notifications.drawerButton}</span>
+              </button>
+              <button
+                type="button"
                 disabled={mutationPending}
                 onClick={() => void runMutation(async () => {
                   await signOutSupabase();
                   setMobileMenuOpen(false);
                 })}
-                className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 {mutationPending ? vi.common.signingOut : vi.shell.logout}
               </button>
@@ -612,6 +636,13 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             )}
           </div>
         </nav>
+      )}
+
+      {notificationsOpen && (
+        <NotificationSettingsModal
+          isOpen={notificationsOpen}
+          onClose={() => setNotificationsOpen(false)}
+        />
       )}
     </div>
   );
