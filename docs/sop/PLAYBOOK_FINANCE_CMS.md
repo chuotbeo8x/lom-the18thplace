@@ -33,28 +33,32 @@
 
 ## Phần B — Sổ tay Quản trị CMS & Marketing (`/admin` trên `cms-the18thplace`)
 
-### B.1. Nguyên tắc Đồng bộ 1 Chiều giữa LOM và CMS
-1. **Không tạo/xóa phòng và không sửa giá trên CMS:** CMS tự động đọc danh sách cơ sở, phòng, sức chứa, tiện nghi gốc, giá ngày thường/cuối tuần, đợt Lễ/Khuyến mãi và lịch trống từ LOM qua Public Booking API (`GET /catalog`, `GET /calendar`, `GET /availability`, `POST /quote`, `POST /bookings`).
-2. **CMS quản lý lớp nội dung tiếp thị & trải nghiệm:** Tên marketing, slug đẹp, mô tả Markdown chi tiết, điểm nổi bật, album ảnh, SEO, bài viết cẩm nang/ưu đãi và giao diện đa theme (`Multiple Theme` & `Custom Theme`).
-3. **Khi LOM tắt mở bán (`public_bookable = false` hoặc phòng bảo trì `Nghiêm trọng`):** Website tự ẩn phòng ngay (`404`), toàn bộ bài viết và ảnh của phòng đó vẫn được lưu nguyên trên Cloud Firestore để dùng lại ngay khi LOM mở bán lại.
+### B.1. Kiến trúc Hướng A & Nguyên tắc Đồng bộ 1 Chiều
+1. **Mỗi địa điểm 1 Website CMS & 1 Firebase riêng (`LOM_LOCATION_CODE` khóa cứng):** Mỗi cơ sở có trang quản trị `/admin` riêng và project Firebase riêng. CMS cơ sở nào chỉ đọc và đặt phòng của đúng cơ sở đó (mọi truy vấn sang cơ sở khác bị chặn `403`/`404`).
+2. **Không tạo/xóa phòng và không sửa giá trên CMS:** CMS tự động đọc danh sách phòng, sức chứa, tiện nghi gốc, giá ngày thường/cuối tuần, đợt Lễ/Khuyến mãi và lịch trống từ LOM qua Public Booking API (`GET /catalog`, `GET /calendar`, `GET /availability`, `POST /quote`, `POST /bookings`).
+3. **CMS quản lý lớp nội dung tiếp thị & Studio giao diện:** Tên marketing, slug đẹp, mô tả Markdown chi tiết, điểm nổi bật, album ảnh, SEO, bài viết cẩm nang/ưu đãi và cấu hình trên **`3. Visual Theme & Block Studio`**.
+4. **Khi LOM tắt mở bán (`public_bookable = false` hoặc phòng bảo trì `Nghiêm trọng`):** Website cơ sở tự ẩn phòng ngay (`404`), toàn bộ bài viết và ảnh của phòng đó vẫn được lưu nguyên trên Cloud Firestore để dùng lại ngay khi LOM mở bán lại.
 
 ### B.2. Quy trình Biên tập trên 4 Tab Quản trị CMS (`/admin`)
 
 | Tab trên `/admin` | Đầu việc của Quản trị CMS / Marketing | Phối hợp với LOM |
 |---|---|---|
-| **`1. Phòng tự sinh từ LOM`** | Chọn phòng mới đồng bộ từ LOM → điền Tên marketing, Slug, Mô tả phụ, Bài viết Markdown, Điểm nổi bật, Album ảnh, Video URL, Tiêu đề/Mô tả SEO, Đánh dấu nổi bật (`featured`) & thứ tự sắp xếp → Lưu. | Chỉ thấy phòng sau khi Quản lý trên LOM đã bật `Hiển thị trên website đặt phòng trực tuyến` và nhập `Giá ngày thường / đêm`. |
-| **`2. Bài viết giới thiệu`** | Soạn bài viết giới thiệu cơ sở, cẩm nang du lịch, chương trình ưu đãi; chọn cơ sở liên quan, tải ảnh bìa, **gắn thẻ phòng thật (`attachedSpaceIds`)** ngay trong bài viết, chọn `Xuất bản (published)` hoặc `Nháp (draft)`. | Dùng để quảng bá chiến dịch Lễ/Khuyến mãi/Voucher vừa thiết lập trên LOM (ghi rõ mã voucher và điều kiện tối thiểu). |
-| **`3. Multiple Theme & Custom Theme`** | Chọn 1 trong 3 bộ giao diện chuẩn (`Indochine Boutique`, `Nhiệt Đới Mộc Mạc`, `Tối Giản Hiện Đại`), tinh chỉnh màu sắc hex, font tiếng Việt, bo góc, thứ tự khối trang chủ, hoặc chọn giao diện riêng cho từng mã cơ sở (`/co-so/[code]`). | Kiểm tra hiển thị trên cả máy tính và điện thoại sau khi đổi theme. |
-| **`4. Thương hiệu & Kết nối LOM`** | Cập nhật tên thương hiệu, câu chuyện thương hiệu (Story), thông tin liên hệ, ảnh bìa Hero và kiểm tra trạng thái kết nối LOM (`GET /catalog`). | Nếu thấy cảnh báo mất kết nối hoặc dùng dữ liệu mẫu, báo ngay Quản trị viên kỹ thuật kiểm tra biến `LOM_API_BASE` / `CMS_DEMO_LOM_SNAPSHOT`. |
+| **`1. Phòng tự sinh từ LOM`** | Chọn phòng mới đồng bộ từ LOM → điền Tên marketing, Slug, Mô tả phụ, Bài viết Markdown, Điểm nổi bật, Album ảnh, Video URL, Tiêu đề/Mô tả SEO, Đánh dấu nổi bật (`featured`) & thứ tự sắp xếp → Lưu. | Chỉ thấy phòng của đúng cơ sở `LOM_LOCATION_CODE` sau khi Quản lý trên LOM đã bật `Hiển thị trên website đặt phòng trực tuyến` và nhập `Giá ngày thường / đêm`. |
+| **`2. Bài viết giới thiệu`** | Soạn bài viết giới thiệu cơ sở, cẩm nang du lịch, chương trình ưu đãi; tải ảnh bìa, **gắn thẻ phòng thật (`attachedSpaceIds`)** ngay trong bài viết, chọn `Xuất bản công khai` hoặc `Lưu nháp nội bộ`. | Dùng để quảng bá chiến dịch Lễ/Khuyến mãi/Voucher vừa thiết lập trên LOM (ghi rõ mã voucher và điều kiện tối thiểu). |
+| **`3. Visual Theme & Block Studio`** | • **Chủ đề & Màu sắc:** Chọn 1 trong 4 preset (`Indochine Boutique`, `Nhiệt Đới Mộc Mạc`, `Tối Giản Hiện Đại`, `Indochine Đêm / Nocturne`), sinh bảng màu OKLCH (14 token màu semantic đạt chuẩn tương phản WCAG AA), nhập/xuất JSON chuẩn W3C DTCG.<br/>• **Đầu trang (`Header`) & Chân trang (`Footer`):** Tùy biến thanh menu, logo, nút CTA và thông tin liên hệ.<br/>• **Kéo-thả 16 loại block:** Sắp xếp và tùy biến các khối LOM (`Hero đầu trang`, `Thanh tìm phòng LOM`, `Danh sách phòng LOM`, `Ưu đãi & Đợt Lễ LOM`, `Bài viết tạp chí CMS`), nội dung (`Câu chuyện thương hiệu`, `Khối nội dung tự do`, `Tiện ích & Điểm nổi bật`, `Đánh giá từ khách hàng`, `FAQ`), media (`Album ảnh`, `Video`, `Bản đồ`), chuyển đổi (`Đếm ngược ưu đãi & Voucher`, `Banner liên hệ`) và `Khoảng trống & Đường kẻ`.<br/>• **Quy trình Nháp → Xem trước → Xuất bản:** Bấm **`Lưu nháp`** → kiểm tra đa màn hình (`1280` / `768` / `390`) hoặc mở **`Xem nháp`** (`/admin/preview`, `/?preview=draft`) → bấm **`Xuất bản ra website`** (hệ thống tự lưu tối đa 10 `Lịch sử` Snapshot để `Khôi phục` nhanh khi cần). | Bố cục có nút hoàn tác/làm lại (`Ctrl/Cmd+Z`), chỉnh sửa nháp không làm xáo trộn website đang chạy. |
+| **`4. Thương hiệu & Kết nối LOM`** | Cập nhật tên thương hiệu, câu chuyện thương hiệu, thông tin liên hệ và kiểm tra trạng thái kết nối LOM (`GET /catalog`). | Lưu tại Tab 4 cập nhật trực tiếp thông tin thương hiệu đang sống mà **không ghi đè bản nháp Studio**. Nếu thấy cảnh báo `Demo Snapshot`, báo kỹ thuật kiểm tra `LOM_API_BASE` / `CMS_DEMO_LOM_SNAPSHOT`. |
 
 ### B.3. Checklist Mở bán Phòng mới & Chạy Chiến dịch Khuyến mãi
 - [ ] Nhận thông báo từ Quản lý LOM rằng cơ sở & phòng đã bật mở bán online và đã cấu hình đủ giá.
-- [ ] Vào `/admin` → tab `1. Phòng tự sinh từ LOM` kiểm tra phòng đã tự hiện lên chưa.
+- [ ] Vào `/admin` của đúng website cơ sở → tab `1. Phòng tự sinh từ LOM` kiểm tra phòng đã tự hiện lên chưa.
 - [ ] Chuẩn bị và tải ảnh hợp lệ: định dạng **PNG, JPG, WebP hoặc GIF**, dung lượng **≤ 5 MB/ảnh** (hệ thống kiểm tra chữ ký nhị phân khi upload qua `/api/admin/upload`).
 - [ ] Hoàn thành bài mô tả Markdown, điểm nổi bật, SEO và lưu phòng.
+- [ ] Nếu chạy chiến dịch mới: cập nhật khối `Đếm ngược ưu đãi & Voucher` hoặc bài viết trên Studio → **`Lưu nháp`** → kiểm tra bằng **`Xem nháp`** → **`Xuất bản ra website`**.
 - [ ] Mở thử trang công khai `/phong/[slug]`, kiểm tra lịch bận/trống hiển thị khớp với LOM, thử nhập ngày & mã voucher tại khung đặt phòng để xác nhận báo giá hiển thị đúng như LOM.
 
 ### B.4. Chẩn đoán nhanh khi Phòng không hiện trên Website CMS
-1. **Phòng chưa bật đặt online trên LOM:** Nhờ Quản lý cơ sở vào LOM kiểm tra cả 2 công tắc: `Mở đặt phòng trực tuyến` ở **Cơ sở** VÀ `Hiển thị trên website đặt phòng trực tuyến` ở **Không gian & Phòng**.
-2. **Phòng thiếu giá hoặc đang bảo trì:** Kiểm tra trên LOM xem phòng có đang ở trạng thái `Đang bảo trì` / `Tạm ngưng` hay chưa nhập `Giá ngày thường / đêm` không.
-3. **Cơ sở đang tạm ngưng:** Kiểm tra trạng thái cơ sở trên LOM có phải `Đang hoạt động` không.
+1. **Sai `LOM_LOCATION_CODE` hoặc phòng thuộc cơ sở khác:** Kiểm tra lại biến `LOM_LOCATION_CODE` trên bản deploy CMS xem có trùng với `Mã cơ sở` trên LOM không.
+2. **Phòng chưa bật đặt online trên LOM:** Nhờ Quản lý cơ sở vào LOM kiểm tra cả 2 công tắc: `Mở đặt phòng trực tuyến` ở **Cơ sở** VÀ `Hiển thị trên website đặt phòng trực tuyến` ở **Không gian & Phòng**.
+3. **Phòng thiếu giá hoặc đang bảo trì:** Kiểm tra trên LOM xem phòng có đang ở trạng thái `Đang bảo trì` / `Tạm ngưng` hay chưa nhập `Giá ngày thường / đêm` không.
+4. **Cơ sở đang tạm ngưng:** Kiểm tra trạng thái cơ sở trên LOM có phải `Đang hoạt động` không.
+

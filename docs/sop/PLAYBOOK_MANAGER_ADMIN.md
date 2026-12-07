@@ -55,7 +55,7 @@
 2. **Cấp phòng (`Không gian & Phòng` → tab `Danh sách phòng & không gian`):** nhập `Giá ngày thường / đêm`, `Giá cuối tuần / đêm`, `Phí vệ sinh / đơn`, `Số khách tiêu chuẩn`, `Phụ thu mỗi khách thêm / đêm`, chọn `Đơn vị tiền tệ` (`VND`), sau đó bật **`Hiển thị trên website đặt phòng trực tuyến`**.
 3. **Đợt lễ & Khuyến mãi (tab `Giá ngày lễ & Khuyến mãi`):** bấm `Thêm quy tắc giá`, chọn `Loại quy tắc` (`Ngày lễ / Cao điểm`, `Khuyến mãi`, `Tùy chỉnh`), khoảng ngày, thứ áp dụng, kiểu tính giá, `Độ ưu tiên` và tích chọn cho phép cộng dồn khuyến mãi nếu cần.
 4. **Mã giảm giá (tab `Mã giảm giá (Voucher)`):** bấm `Thêm voucher`, đặt mã code (tối đa 40 ký tự, không khoảng trắng), chọn `%` hoặc `Số tiền cố định`, thiết lập `Đơn tối thiểu`, `Số đêm tối thiểu`, `Số lượt dùng tối đa` và quy tắc áp dụng ngày lễ.
-5. Bàn giao mã phòng và thể lệ voucher cho đội **Quản trị CMS** viết bài, tải ảnh lên `/admin`.
+5. Bàn giao **Mã cơ sở** (tương ứng `LOM_LOCATION_CODE` của website CMS cơ sở đó), mã phòng và thể lệ voucher cho đội **Quản trị CMS** biên tập trên `/admin` của đúng cơ sở; nếu là cơ sở mới khai trương, nhắc Admin/Kỹ thuật bổ sung domain CMS mới vào `PUBLIC_BOOKING_ALLOWED_ORIGINS` trên Supabase LOM.
 
 ### 3.3. Tạm đóng bán trực tuyến khẩn cấp (Kill-switch)
 Khi cơ sở mất điện/nước diện rộng, trùng sự cố hoặc cần kiểm tra lại giá:

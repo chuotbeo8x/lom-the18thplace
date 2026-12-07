@@ -94,6 +94,7 @@ Deno.serve(
       allowedOrigins: (Deno.env.get('PUBLIC_BOOKING_ALLOWED_ORIGINS') ?? '').split(','),
       requireAllowedOrigins: Boolean(Deno.env.get('DENO_DEPLOYMENT_ID')),
       requireTurnstile: Boolean(turnstileSecret || Deno.env.get('DENO_DEPLOYMENT_ID')),
+      trustedProxySecret: Deno.env.get('PUBLIC_BOOKING_PROXY_SECRET')?.trim() || undefined,
     },
   ),
 );

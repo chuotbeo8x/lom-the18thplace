@@ -62,6 +62,7 @@ export interface PublicBookingHandlerOptions {
   allowedOrigins?: string[];
   requireAllowedOrigins?: boolean;
   requireTurnstile?: boolean;
+  trustedProxySecret?: string;
   readRateLimit?: { requests: number; windowSeconds: number };
   writeRateLimit?: { requests: number; windowSeconds: number };
 }
@@ -149,7 +150,73 @@ function normalizeRoute(pathname: string): string {
   return withoutPrefix || '/';
 }
 
-function extractClientIp(req: Request): string | null {
+const IPV4_PART_RE = /^(0|[1-9]\d{0,2})$/;
+
+function isValidIpAddress(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const value = raw.trim();
+  if (!value || value.length > 45 || /[^0-9a-fA-F:.]/.test(value)) {
+    return false;
+  }
+
+  if (!value.includes(':')) {
+    const parts = value.split('.');
+    if (parts.length !== 4) return false;
+    return parts.every((part) => IPV4_PART_RE.test(part) && Number(part) <= 255);
+  }
+
+  const doubleColonParts = value.split('::');
+  if (doubleColonParts.length > 2) return false;
+
+  const hasCompression = doubleColonParts.length === 2;
+  const leftSegments = doubleColonParts[0] ? doubleColonParts[0].split(':') : [];
+  const rightSegments = hasCompression && doubleColonParts[1] ? doubleColonParts[1].split(':') : [];
+
+  let ipv4Hextets = 0;
+  const tailSegments = hasCompression ? rightSegments : leftSegments;
+  if (tailSegments.length > 0 && tailSegments[tailSegments.length - 1].includes('.')) {
+    const maybeIpv4 = tailSegments.pop()!;
+    const v4Parts = maybeIpv4.split('.');
+    if (v4Parts.length !== 4 || !v4Parts.every((p) => IPV4_PART_RE.test(p) && Number(p) <= 255)) {
+      return false;
+    }
+    ipv4Hextets = 2;
+  }
+
+  const allHex = [...leftSegments, ...(hasCompression ? rightSegments : [])];
+  if (!allHex.every((seg) => /^[0-9a-fA-F]{1,4}$/.test(seg))) {
+    return false;
+  }
+
+  const totalHextets = allHex.length + ipv4Hextets;
+  return hasCompression ? totalHextets < 8 : totalHextets === 8;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  const aBytes = new TextEncoder().encode(a);
+  const bBytes = new TextEncoder().encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+function extractClientIp(req: Request, trustedProxySecret?: string): string | null {
+  const secret = trustedProxySecret?.trim();
+  if (secret) {
+    const providedSecret = req.headers.get('x-lom-proxy-secret')?.trim() ?? '';
+    const forwardedVisitorIp = req.headers.get('x-lom-client-ip')?.trim() ?? '';
+    if (
+      providedSecret &&
+      constantTimeEqual(providedSecret, secret) &&
+      isValidIpAddress(forwardedVisitorIp)
+    ) {
+      return forwardedVisitorIp;
+    }
+  }
+
   const cfIp = req.headers.get('cf-connecting-ip')?.trim();
   if (cfIp) return cfIp;
   const xff = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
@@ -305,7 +372,7 @@ export function handler(deps: PublicBookingDependencies, options: PublicBookingH
     try {
       const url = new URL(req.url);
       const route = normalizeRoute(url.pathname);
-      const clientIp = extractClientIp(req);
+      const clientIp = extractClientIp(req, options.trustedProxySecret);
       const rateKey = await sha256Hex(clientIp ?? normalizedOrigin ?? 'anonymous');
 
       if (req.method === 'GET' && route === '/locations') {

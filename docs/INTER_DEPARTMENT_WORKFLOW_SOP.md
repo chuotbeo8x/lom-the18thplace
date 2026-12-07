@@ -30,25 +30,27 @@ Tài liệu này là **SOP chuẩn cấp hệ thống** quy định dòng công 
 
 ## Phần I — Bản đồ Hệ sinh thái, Nguyên tắc Bất biến & Ranh giới Bảo mật
 
-### 1.1. Luồng dữ liệu tổng thể giữa CMS và LOM
+### 1.1. Luồng dữ liệu tổng thể giữa LOM và các Website CMS theo Địa điểm (Hướng A)
+
+> **Kiến trúc chuẩn (Hướng A):** Tổ chức duy nhất trên LOM quản trị tập trung toàn bộ các cơ sở; mỗi địa điểm triển khai **1 Website CMS riêng** (từ cùng mã nguồn `cms-the18thplace`) đi kèm **1 project Firebase riêng** và khóa cứng qua biến **`LOM_LOCATION_CODE`**.
 
 ```mermaid
 flowchart LR
-  CMS_ADMIN["Quản trị CMS (/admin) — Bài viết · Ảnh · SEO · Theme"] -->|"Lưu nội dung tiếp thị"| FS["Cloud Firestore & Firebase Storage"]
-  LOM_ADMIN["LOM Quản lý / Chủ sở hữu — Cơ sở · Phòng · Giá · Lễ · Voucher"] -->|"Nguồn gốc duy nhất"| DB["LOM PostgreSQL & RLS/RPC"]
-  DB -->|"GET /catalog, /calendar, /availability, POST /quote"| PUB_API["Public Booking API"]
-  PUB_API -->|"Đọc 1 chiều"| WEB["Website Đặt phòng Công khai"]
-  FS -->|"Ghép nội dung & giao diện"| WEB
-  KHACH["Khách hàng"] -->|"POST /bookings + Turnstile"| PUB_API
+  LOM_ADMIN["LOM (1 Tổ chức) — Quản lý cơ sở · Phòng · Giá · Lễ · Voucher"] -->|"Nguồn gốc duy nhất"| DB["LOM PostgreSQL & RLS/RPC"]
+  DB -->|"Lọc theo LOM_LOCATION_CODE từng site"| PUB_API["Public Booking API"]
+  CMS_ADMIN["CMS Admin Cơ sở A (/admin) — Studio Theme · Bài viết · Ảnh"] -->|"Lưu nội dung riêng"| FS_A["Firebase Project Riêng Cơ sở A"]
+  PUB_API -->|"Đọc 1 chiều (Catalog/Lịch/Báo giá)"| WEB_A["Website CMS Cơ sở A"]
+  FS_A -->|"Ghép giao diện & bài viết"| WEB_A
+  KHACH["Khách hàng"] -->|"POST /bookings + Turnstile + Proxy IP"| PUB_API
   PUB_API -->|"Tạo đơn Chờ xác nhận + Khóa lịch + Sinh việc"| DB
-  DB -->|"Realtime & Thông báo"| OPS["Web Push (PWA) & Nhóm Telegram Cơ sở"]
+  DB -->|"Realtime & Thông báo"| OPS["Web Push (PWA) & Nhóm Telegram Đúng Cơ sở"]
   OPS -->|"Lễ tân · Buồng phòng · Bảo trì · Quản lý"| DB
 ```
 
 ### 1.2. Sáu nguyên tắc vận hành bất biến
 
-1. **LOM là nguồn dữ liệu gốc duy nhất (Single Source of Truth):** Toàn bộ danh mục cơ sở, phòng, sức chứa, bảng giá ngày thường/cuối tuần, đợt Lễ/Khuyến mãi, mã voucher và lịch trống đều quản trị tại LOM. Website/CMS **không tạo phòng ảo, không xóa phòng, không tự tính giá chốt** ngoài LOM.
-2. **Cơ sở (`Location`) là ranh giới phân quyền và dữ liệu:** Nhân sự ngoài `owner`/`admin` chỉ nhìn thấy và thao tác trên đúng các cơ sở được gán (`assignedLocationIds`). Dữ liệu công việc, bảo trì, kho, tài sản không được gán chéo giữa hai cơ sở.
+1. **LOM là nguồn dữ liệu gốc duy nhất (Single Source of Truth) & Khóa cứng cơ sở trên CMS:** Toàn bộ danh mục cơ sở, phòng, sức chứa, bảng giá ngày thường/cuối tuần, đợt Lễ/Khuyến mãi, mã voucher và lịch trống đều quản trị tại LOM. Mỗi Website CMS địa điểm khóa cứng **`LOM_LOCATION_CODE`**, **không tạo phòng ảo, không xóa phòng, không tự tính giá chốt** và không đọc/đặt chéo sang cơ sở khác.
+2. **Cơ sở (`Location`) là ranh giới phân quyền và dữ liệu:** Nhân sự ngoài `owner`/`admin` chỉ nhìn thấy và thao tác trên đúng các cơ sở được gán (`assignedLocationIds`). Dữ liệu công việc, bảo trì, kho, tài sản không được gán chéo giữa hai cơ sở. Trên CMS, mỗi địa điểm có Firebase project riêng biệt (cô lập Firestore, Storage và tài khoản Admin).
 3. **Không tồn tại đặt phòng trùng lịch:** Hệ thống khóa lịch nguyên tử bằng `space_reservations` và ràng buộc loại trừ ở PostgreSQL. Nhân sự không giữ phòng bằng tin nhắn hay bảng tính bên ngoài mà không tạo đơn trên LOM.
 4. **Thao tác hoàn tất trên app là căn cứ bàn giao chính thức:** Không công nhận hoàn tất qua báo miệng/nhóm chat nếu trạng thái trên LOM chưa cập nhật (ví dụ: phòng chỉ được phép nhận khách khi nhiệm vụ `Pre-arrival` đã `Hoàn thành` và phòng ở trạng thái `Sạch`; phòng hậu trả phòng chỉ chuyển về `Sạch` sau khi hoàn thành phiếu `Post-checkout turnover`).
 5. **100% tài khoản cá nhân, không dùng chung:** Mỗi nhân sự sở hữu tài khoản riêng gắn với email và vai trò cụ thể; đăng nhập lần đầu bằng mật khẩu tạm bắt buộc đổi mật khẩu mới (`must_change_password`). Mọi thay đổi đều ghi vết vào `Nhật ký hoạt động` theo đúng người thao tác.
@@ -116,7 +118,7 @@ Hệ thống LOM tự động điều chỉnh thanh điều hướng theo vai tr
 | **Bảo trì (`maintenance`)** | **Chế độ nhân viên (`field_basic`)** | 4 tab: `Hôm nay` (`Việc của tôi hôm nay`), `Sự cố`, `Công việc`, `Tài sản` + `Thêm` (`Lịch`, `Phòng`, `Kho`, `Danh bạ`) | Thấy danh sách sự cố được giao ngay tại màn hình `Hôm nay` |
 | **Bảo vệ (`security`)** | **Chế độ nhân viên (`field_basic`)** | 4 tab: `Hôm nay`, `Công việc`, `Phòng`, `Sự cố` + `Thêm` (`Lịch`, `Kho`, `Danh bạ`) | Xem hiện diện phòng `Đang có khách`, báo sự cố khẩn |
 | **Cộng tác viên (`collaborator`)** | **Chế độ nhân viên (`field_basic`)** | 4 tab: `Hôm nay`, `Công việc`, `Kho`, `Danh bạ` | Chỉ xem và hoàn thành công việc được giao cho bản thân |
-| **Quản trị CMS / Marketing** | Trang quản trị CMS (`/admin`) | 4 tab: `1. Phòng tự sinh từ LOM`, `2. Bài viết giới thiệu`, `3. Multiple Theme & Custom Theme`, `4. Thương hiệu & Kết nối LOM` | Đăng nhập riêng tại website CMS; chỉ đọc phòng thật từ LOM |
+| **Quản trị CMS / Marketing** | Trang quản trị CMS riêng từng địa điểm (`/admin`) | 4 tab: `1. Phòng tự sinh từ LOM`, `2. Bài viết giới thiệu`, `3. Visual Theme & Block Studio`, `4. Thương hiệu & Kết nối LOM` | Đăng nhập riêng tại website CMS của đúng địa điểm; khóa cứng `LOM_LOCATION_CODE`, chỉ đọc phòng thật từ LOM |
 
 **Bố cục trên Máy tính (Desktop):** Hệ thống sử dụng **Thanh điều hướng bên trái** (có nút `Thu gọn menu` / `Mở rộng menu`), mục chọn **`Phạm vi làm việc`** (`Tất cả cơ sở` hoặc từng cơ sở) ở đầu thanh bên, và các màn hình được gom theo 3 nhóm bên dưới `Tổng quan hôm nay` / `Tổng quan cơ sở`:
 - **`Vận hành lưu trú`:** `Không gian & Phòng`, `Lịch vận hành`, `Đặt chỗ & Nhận phòng`, `Nhiệm vụ & Công việc`, `Bảo trì & Sự cố`.
@@ -129,7 +131,7 @@ Hệ thống LOM tự động điều chỉnh thanh điều hướng theo vai tr
 
 ### QT-01: Mở bán phòng, Thiết lập Giá / Lễ / Voucher & Truyền thông CMS
 
-- **Mục tiêu:** Đưa một cơ sở hoặc phòng mới lên hệ thống LOM và hiển thị bán trực tuyến đồng bộ trên website CMS với giá, lịch và nội dung chính xác.
+- **Mục tiêu:** Đưa một cơ sở hoặc phòng mới lên hệ thống LOM và hiển thị bán trực tuyến đồng bộ trên website CMS riêng của cơ sở đó với giá, lịch và nội dung chính xác.
 - **Điểm kích hoạt:** Khi khai trương cơ sở/phòng mới, thay đổi giá bán, mở chiến dịch Lễ/Khuyến mãi/Voucher hoặc tạm ngưng bán phòng.
 
 ```mermaid
@@ -138,16 +140,17 @@ sequenceDiagram
   actor Own as Chủ sở hữu / Admin
   actor LM as Quản lý cơ sở
   participant LOM as LOM PostgreSQL
-  participant CMS as CMS Admin
-  participant Web as Website Công khai
+  participant CMS as CMS Admin Cơ sở (/admin)
+  participant Web as Website Cơ sở
 
-  Own->>LOM: 1. Tạo Cơ sở (múi giờ, giờ check-in/out, ngày cuối tuần)
+  Own->>LOM: 1. Tạo Cơ sở (Mã code, múi giờ, giờ check-in/out, ngày cuối tuần)
+  Note over Own,CMS: Nếu cơ sở mới: deploy CMS riêng (LOM_LOCATION_CODE + Firebase riêng + CORS)
   LM->>LOM: 2. Tạo Phòng, cấu hình giá, phụ thu khách, bật Đặt online
   LM->>LOM: 3. Cấu hình Quy tắc giá Lễ/KM & Mã Voucher
   LM-->>CMS: 4. Thông báo mã phòng/chương trình đã mở bán
-  CMS->>LOM: 5. Đồng bộ tự động qua GET /catalog
-  CMS->>CMS: 6. Biên tập mô tả Markdown, ảnh, SEO, bài viết & theme
-  CMS->>Web: 7. Xuất bản trang phòng & bài viết gắn thẻ phòng thật
+  CMS->>LOM: 5. Đồng bộ tự động qua GET /catalog (lọc LOM_LOCATION_CODE)
+  CMS->>CMS: 6. Biên tập phòng, bài viết, chỉnh Studio (Draft -> Xem nháp)
+  CMS->>Web: 7. Bấm Xuất bản ra website & lưu Snapshot lịch sử
   Note over LM,Web: Khi LOM tắt Đặt online hoặc phòng bảo trì Nghiêm trọng, Web tự ẩn ngay (404)
 ```
 
@@ -155,14 +158,14 @@ sequenceDiagram
 
 | Bước | Bộ phận | Màn hình & Thao tác cụ thể | Thay đổi hệ thống | Đầu ra & Bàn giao |
 |---:|---|---|---|---|
-| 1 | Chủ sở hữu / Admin | Vào `Cơ sở vật chất` → `Thêm cơ sở mới` (hoặc chỉnh sửa): nhập múi giờ (`Asia/Ho_Chi_Minh`), `Giờ nhận phòng chuẩn` (`14:00`), `Giờ trả phòng chuẩn` (`12:00`), `Ngày áp dụng giá cuối tuần` (mặc định T6–T7 `[5, 6]`), bật `Mở đặt phòng trực tuyến (Public API)` khi sẵn sàng. | Cơ sở đạt trạng thái `Đang hoạt động` và hiển thị trong `GET /locations`, `GET /catalog`. | Thông báo cho Quản lý cơ sở thiết lập danh mục phòng. |
+| 1 | Chủ sở hữu / Admin *(+ Kỹ thuật khi mở cơ sở mới)* | Vào `Cơ sở vật chất` → `Thêm cơ sở mới` (hoặc chỉnh sửa): nhập `Mã cơ sở`, múi giờ (`Asia/Ho_Chi_Minh`), `Giờ nhận phòng chuẩn` (`14:00`), `Giờ trả phòng chuẩn` (`12:00`), `Ngày áp dụng giá cuối tuần` (mặc định T6–T7 `[5, 6]`), bật `Mở đặt phòng trực tuyến (Public API)` khi sẵn sàng. Nếu là chi nhánh mới: tạo Firebase project riêng, deploy CMS gắn cứng `LOM_LOCATION_CODE` + `LOM_PROXY_SECRET`, và thêm domain mới vào `PUBLIC_BOOKING_ALLOWED_ORIGINS` trên Supabase LOM. | Cơ sở đạt trạng thái `Đang hoạt động` và hiển thị trong `GET /locations`, `GET /catalog` của riêng CMS cơ sở đó. | Thông báo cho Quản lý cơ sở thiết lập danh mục phòng. |
 | 2 | Quản lý cơ sở (hoặc Admin) | Vào `Không gian & Phòng` → tab `Danh sách phòng & không gian`: tạo/cập nhật từng phòng (`Mã không gian`, `Sức chứa tối đa`, `Giá ngày thường / đêm`, `Giá cuối tuần / đêm`, `Phí vệ sinh / đơn`, `Số khách tiêu chuẩn`, `Phụ thu mỗi khách thêm / đêm`, `Đơn vị tiền tệ` = `VND`), bật `Hiển thị trên website đặt phòng trực tuyến`. | Phòng hợp lệ (đang `Đang hoạt động` + có giá đêm + bật đặt online) tự xuất hiện trong `GET /catalog`. | Danh sách phòng bán online sẵn sàng trên LOM. |
-| 3 | Quản lý cơ sở | Tại `Không gian & Phòng` → tab `Giá ngày lễ & Khuyến mãi` và `Mã giảm giá (Voucher)`: tạo quy tắc giá (`Ngày lễ / Cao điểm`, `Khuyến mãi`, `Tùy chỉnh`) và mã voucher (`%` hoặc số tiền cố định, đơn tối thiểu, số đêm tối thiểu, giới hạn lượt, cho phép ngày lễ/cộng dồn). | API `GET /availability` & `POST /quote` tự động tính giá mới theo thời gian thực. | Gửi mã voucher & thể lệ chương trình cho Quản trị CMS (nếu truyền thông công khai). |
-| 4 | Quản trị CMS | Đăng nhập `/admin` trên website CMS → mở tab `1. Phòng tự sinh từ LOM`: chọn đúng phòng vừa đồng bộ, nhập tên marketing, slug, mô tả Markdown, điểm nổi bật, tải album ảnh (PNG/JPG/WebP/GIF ≤ 5 MB) và SEO → lưu. | Lưu `cms_room_profiles` theo đúng `lomSpaceId` trên Cloud Firestore. | Trang chi tiết phòng `/phong/[slug]` hoàn chỉnh nội dung. |
-| 5 | Quản trị CMS | Mở tab `2. Bài viết giới thiệu`, `3. Multiple Theme & Custom Theme`, `4. Thương hiệu & Kết nối LOM`: viết bài cẩm nang/ưu đãi và **gắn thẻ đặt phòng thật**, chọn theme chung hoặc theme riêng từng cơ sở (`/co-so/[code]`). | Xuất bản bài viết & giao diện trên website công khai. | Bàn giao link đặt phòng thật cho Lễ tân/Kinh doanh. |
-| 6 | Quản lý / Chủ sở hữu *(Tình huống đóng bán gấp)* | Tắt nút `Hiển thị trên website đặt phòng trực tuyến` tại phòng (hoặc `Mở đặt phòng trực tuyến` ở cơ sở) trên LOM. | Website lập tức ẩn phòng và trả `404` cho trang chi tiết; bài viết CMS vẫn được bảo toàn trên Firestore. | Thông báo ngắn cho đội CMS & Lễ tân lý do tạm đóng. |
+| 3 | Quản lý cơ sở | Tại `Không gian & Phòng` → tab `Giá ngày lễ & Khuyến mãi` và `Mã giảm giá (Voucher)`: tạo quy tắc giá (`Ngày lễ / Cao điểm`, `Khuyến mãi`, `Tùy chỉnh`) và mã voucher (`%` hoặc số tiền cố định, đơn tối thiểu, số đêm tối thiểu, giới hạn lượt, cho phép ngày lễ/cộng dồn). | API `GET /availability` & `POST /quote` tự động tính giá mới theo thời gian thực. | Bàn giao mã cơ sở, mã phòng và thể lệ voucher cho Quản trị CMS của đúng cơ sở đó. |
+| 4 | Quản trị CMS | Đăng nhập `/admin` trên website CMS của đúng cơ sở → mở tab `1. Phòng tự sinh từ LOM`: chọn đúng phòng vừa đồng bộ, nhập tên marketing, slug, mô tả Markdown, điểm nổi bật, tải album ảnh (PNG/JPG/WebP/GIF ≤ 5 MB) và SEO → lưu. | Lưu `cms_room_profiles` theo đúng `lomSpaceId` trên Firebase project của cơ sở. | Trang chi tiết phòng `/phong/[slug]` hoàn chỉnh nội dung. |
+| 5 | Quản trị CMS | Mở tab `2. Bài viết giới thiệu`, `3. Visual Theme & Block Studio` và `4. Thương hiệu & Kết nối LOM`: viết bài ưu đãi và **gắn thẻ đặt phòng thật**; trên Studio chọn 1 trong 4 bộ giao diện (`Indochine Boutique`, `Nhiệt Đới Mộc Mạc`, `Tối Giản Hiện Đại`, `Indochine Đêm / Nocturne`), tinh chỉnh bảng màu W3C DTCG + OKLCH (đạt WCAG AA), dựng `Header`/`Footer` và bố cục 16 loại block; bấm `Lưu nháp` → kiểm tra qua `Xem nháp` (`/admin/preview`) → bấm `Xuất bản ra website` (tự động lưu `Snapshot` lịch sử). | Xuất bản bài viết & giao diện trên website công khai của cơ sở mà không ảnh hưởng các cơ sở khác. | Bàn giao link đặt phòng thật cho Lễ tân/Kinh doanh. |
+| 6 | Quản lý / Chủ sở hữu *(Tình huống đóng bán gấp)* | Tắt nút `Hiển thị trên website đặt phòng trực tuyến` tại phòng (hoặc `Mở đặt phòng trực tuyến` ở cơ sở) trên LOM. | Website cơ sở lập tức ẩn phòng và trả `404` cho trang chi tiết; bài viết CMS vẫn được bảo toàn trên Firestore. | Thông báo ngắn cho đội CMS & Lễ tân lý do tạm đóng. |
 
-> **Rào chắn hệ thống:** Trên LOM, một phòng **không thể** bật hiển thị đặt trực tuyến nếu chưa nhập `Giá ngày thường / đêm` hoặc đang bị khóa bảo trì/tạm ngưng. Nếu có nhiều phòng trong cùng đơn đặt, tất cả phải dùng **cùng một đơn vị tiền tệ**.
+> **Rào chắn hệ thống:** Trên LOM, một phòng **không thể** bật hiển thị đặt trực tuyến nếu chưa nhập `Giá ngày thường / đêm` hoặc đang bị khóa bảo trì/tạm ngưng. Trên CMS Hướng A, nếu có người cố truy cập `/co-so/<mã_khác>` hoặc gọi API với `locationId` của cơ sở khác, hệ thống tự động chặn ngay (`403`/`404`).
 
 ---
 
