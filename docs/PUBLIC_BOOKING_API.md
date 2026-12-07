@@ -19,14 +19,16 @@ https://<PROJECT_REF>.supabase.co/functions/v1/public-booking
 supabase secrets set \
   PUBLIC_BOOKING_ALLOWED_ORIGINS="https://booking.the18thplace.vn,http://localhost:3000" \
   TURNSTILE_SECRET_KEY="<cloudflare-turnstile-secret-key>" \
-  PUBLIC_BOOKING_MAX_PENDING_PER_PHONE="3"
+  PUBLIC_BOOKING_MAX_PENDING_PER_PHONE="3" \
+  PUBLIC_BOOKING_PROXY_SECRET="<random-secret-shared-with-cms>"
 ```
 
 | Biến | Bắt buộc trên production | Ý nghĩa |
 |---|---|---|
-| `PUBLIC_BOOKING_ALLOWED_ORIGINS` | **Có** | Danh sách origin được phép gọi từ trình duyệt (phân cách bởi dấu phẩy). Khi deploy Supabase mà để trống, mọi request trình duyệt bị chặn (`403`). |
+| `PUBLIC_BOOKING_ALLOWED_ORIGINS` | **Có** | Danh sách origin được phép gọi từ trình duyệt (phân cách bởi dấu phẩy). Khi triển khai nhiều website CMS theo từng địa điểm (Hướng A), liệt kê đủ domain của từng CMS. |
 | `TURNSTILE_SECRET_KEY` | **Có** | Secret key Cloudflare Turnstile. Trên hosted Supabase (`DENO_DEPLOYMENT_ID`), `POST /bookings` bắt buộc verify `turnstileToken` (fail-closed). |
 | `PUBLIC_BOOKING_MAX_PENDING_PER_PHONE` | Không (mặc định `3`) | Số đơn `pending` tối đa đang mở cùng lúc cho 1 SĐT tại cùng 1 cơ sở (1–20). |
+| `PUBLIC_BOOKING_PROXY_SECRET` | Không *(khuyến nghị)* | Khóa bí mật server-to-server khớp với `LOM_PROXY_SECRET` của CMS Next.js. Khi khớp `x-lom-proxy-secret`, LOM đọc `x-lom-client-ip` làm IP khách thật cho rate-limit & Turnstile thay vì dùng chung IP máy chủ Next.js. |
 
 > `SUPABASE_URL` và `SUPABASE_DB_URL` được nền tảng Supabase tự cấp cho Edge Function.
 

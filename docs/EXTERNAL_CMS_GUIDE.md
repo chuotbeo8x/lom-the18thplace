@@ -18,9 +18,12 @@ Tài liệu này mô tả chuẩn kiến trúc khi gắn một **CMS + Website g
 
 ---
 
-## 2. Hỗ trợ đa giao diện (`Multiple Theme` & `Custom Theme`)
+## 2. Kiến trúc triển khai chuẩn (Hướng A: Mỗi địa điểm 1 Website CMS riêng)
 
-Website CMS ngoài tiêu chuẩn được thiết kế theo 3 lớp độc lập:
-- **Lớp 1 — Động cơ đồng bộ & đặt phòng dùng chung:** Gọi `GET /catalog`, `GET /calendar`, `GET /availability`, `POST /quote`, `POST /bookings` thông qua proxy server-side (ẩn `LOM_API_BASE` hoặc kiểm soát CORS chặt chẽ).
-- **Lớp 2 — Bộ Theme đa giao diện (`Multiple Theme`):** Cho phép chuyển đổi giao diện hiển thị toàn site hoặc riêng từng mã cơ sở (ví dụ: Boutique Nghỉ dưỡng, Homestay Gia đình, Tối giản Đặt nhanh) mà không chạm vào logic đặt phòng.
-- **Lớp 3 — Tùy biến giao diện (`Custom Theme`) & Hệ thống bài viết:** Chỉnh bảng màu, font chữ, logo, ảnh bìa, bố cục khối trang chủ và viết bài giới thiệu chuẩn SEO kèm tính năng **nhúng thẻ phòng thật từ LOM** vào giữa bài viết.
+Hệ thống chạy theo mô hình **1 Tổ chức duy nhất trên LOM → N Website CMS độc lập theo từng địa điểm** (deploy từ cùng một mã nguồn `cms-the18thplace`):
+- Mỗi địa điểm có **1 website/domain riêng**, **1 project Firebase riêng** (cô lập tuyệt đối Firestore + Firebase Storage + tài khoản Admin CMS) và khóa cứng **`LOM_LOCATION_CODE=<MÃ_CƠ_SỞ>`** (mọi request trang/API `/api/lom/*` sang cơ sở khác đều bị chặn ngay tại proxy CMS).
+- Website CMS được thiết kế theo 3 lớp độc lập:
+  - **Lớp 1 — Động cơ đồng bộ & đặt phòng dùng chung:** Gọi `GET /catalog`, `GET /calendar`, `GET /availability`, `POST /quote`, `POST /bookings` thông qua proxy server-side Next.js (kèm `LOM_PROXY_SECRET` chuyển tiếp IP khách thật sang `PUBLIC_BOOKING_PROXY_SECRET` của LOM).
+  - **Lớp 2 — Visual Theme & Block Studio (`4 preset` gồm `Indochine Boutique`, `Nhiệt Đới Mộc Mạc`, `Tối Giản Hiện Đại`, `Indochine Đêm (Nocturne)`):** Hỗ trợ design token chuẩn W3C DTCG + OKLCH, cảnh báo tương phản WCAG AA, dựng `Header`/`Footer`, kéo-thả 16 loại block, lưu bản nháp (`Draft`), xem trước trực tiếp (`/admin/preview`) và lưu lịch sử phiên bản (`Snapshot`).
+  - **Lớp 3 — Nội dung & Bài viết SEO:** Trình soạn thảo Markdown an toàn, album ảnh trên Firebase Storage và **nhúng thẻ phòng thật từ LOM** vào giữa bài viết.
+

@@ -314,4 +314,78 @@ describe('public-booking Edge Function HTTP & security boundaries', () => {
       getPublicCatalog(sqlMissingLoc, { locationCode: 'MISSING', locationId: null, spaceId: null }),
     ).rejects.toMatchObject({ code: 'location_not_available', status: 404 });
   });
+
+  it('honors x-lom-client-ip only when x-lom-proxy-secret matches and IP is valid', async () => {
+    const consumeRateLimit = vi.fn(async () => true);
+    const verifyTurnstile = vi.fn(async () => true);
+    const fn = handler(
+      makeDeps({ consumeRateLimit, verifyTurnstile }),
+      {
+        requireTurnstile: true,
+        trustedProxySecret: 'proxy-secret-abc',
+      },
+    );
+
+    const makeReq = (headers: Record<string, string>, idem: string) =>
+      new Request('https://edge.test/public-booking/bookings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idem,
+          'cf-connecting-ip': '192.0.2.10',
+          ...headers,
+        },
+        body: JSON.stringify({ ...VALID_BODY, turnstileToken: 'good-token' }),
+      });
+
+    // Two distinct visitors behind same proxy get distinct rate-limit keys and Turnstile remoteIp
+    const resA = await fn(
+      makeReq(
+        { 'x-lom-proxy-secret': 'proxy-secret-abc', 'x-lom-client-ip': '203.0.113.1' },
+        'proxy-idem-key-1',
+      ),
+    );
+    const resB = await fn(
+      makeReq(
+        { 'x-lom-proxy-secret': 'proxy-secret-abc', 'x-lom-client-ip': '203.0.113.2' },
+        'proxy-idem-key-2',
+      ),
+    );
+    expect(resA.status).toBe(201);
+    expect(resB.status).toBe(201);
+
+    const keyA = (consumeRateLimit.mock.calls[0] as unknown as [string])[0];
+    const keyB = (consumeRateLimit.mock.calls[1] as unknown as [string])[0];
+    expect(keyA).not.toBe(keyB);
+    expect(verifyTurnstile).toHaveBeenNthCalledWith(1, 'good-token', '203.0.113.1');
+    expect(verifyTurnstile).toHaveBeenNthCalledWith(2, 'good-token', '203.0.113.2');
+
+    // Wrong secret -> ignores x-lom-client-ip and falls back to cf-connecting-ip
+    await fn(
+      makeReq(
+        { 'x-lom-proxy-secret': 'wrong-secret', 'x-lom-client-ip': '203.0.113.99' },
+        'proxy-idem-key-3',
+      ),
+    );
+    expect(verifyTurnstile).toHaveBeenNthCalledWith(3, 'good-token', '192.0.2.10');
+
+    // Missing secret -> ignores x-lom-client-ip and falls back to cf-connecting-ip
+    await fn(
+      makeReq(
+        { 'x-lom-client-ip': '203.0.113.77' },
+        'proxy-idem-key-4',
+      ),
+    );
+    expect(verifyTurnstile).toHaveBeenNthCalledWith(4, 'good-token', '192.0.2.10');
+
+    // Valid secret but malformed IP -> ignores x-lom-client-ip and falls back to cf-connecting-ip
+    await fn(
+      makeReq(
+        { 'x-lom-proxy-secret': 'proxy-secret-abc', 'x-lom-client-ip': 'not-an-ip' },
+        'proxy-idem-key-5',
+      ),
+    );
+    expect(verifyTurnstile).toHaveBeenNthCalledWith(5, 'good-token', '192.0.2.10');
+  });
 });
+
