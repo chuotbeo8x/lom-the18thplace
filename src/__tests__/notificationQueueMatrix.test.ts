@@ -62,8 +62,8 @@ const EXPECTED: Record<string, string[]> = {
   'reassign a Task to a housekeeper': ['task_assigned'],
   'complete a Task': [],
   'report a Maintenance issue': ['maintenance_reported'],
-  // Finding: assigning an issue also creates its work Task, so the technician gets two notifications.
-  'assign a Maintenance issue': ['maintenance_assigned', 'task_assigned'],
+  // Assigning an issue also reassigns its work Task; since Dec 18 only the issue notification is sent.
+  'assign a Maintenance issue': ['maintenance_assigned'],
   // Product gap: nobody is told when work on an issue starts or when it is fixed.
   'move a Maintenance issue to in progress': [],
   'resolve a Maintenance issue': [],

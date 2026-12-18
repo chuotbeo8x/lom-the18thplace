@@ -402,6 +402,15 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setCurrentLocationId(current => result.state === 'ready' && result.data?.locations.some(l => l.id === current) ? current : null);
     }, (failure) => {
       const localized = localizeAppError(failure, vi.screens.auth.khongTheTaiDuLieu2);
+      // A re-read that fails only because the network dropped (for example right
+      // after a save) keeps what is on screen and shows the sync notice. Any other
+      // failure still clears the old data, so a refused or broken read never leaves
+      // stale data on screen. Paths that must not keep old data (account or access
+      // change) clear it before reading.
+      if (dataRef.current && isTransientAuthNetworkError(failure)) {
+        setSyncError(localizeAppError(failure, vi.messages.syncErrorNotice));
+        return;
+      }
       setData(null);
       setCurrentLocationId(null);
       setGateState('error');
@@ -417,6 +426,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
         // A different account starts from the default history bounds.
         readExtentRef.current = defaultReadExtent();
         setReadExtentState(readExtentRef.current);
+        dataRef.current = null;
         setData(null);
         setCurrentLocationId(null);
         setGateState(state.user ? 'loading' : 'signed_out');
@@ -461,6 +471,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
             userData.user.app_metadata?.must_change_password === true
           ) {
             refreshRef.current?.invalidate();
+            dataRef.current = null;
             setData(null);
             setCurrentLocationId(null);
             setGateState('loading');
@@ -478,6 +489,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
         const actual = member && JSON.stringify({ roles: member.roles, locations: (member.membership_locations ?? []).map((l: { location_id: string }) => l.location_id).sort() });
         if (accessError || !member || actual !== expected) {
           refreshRef.current?.invalidate();
+          dataRef.current = null;
           setData(null);
           setCurrentLocationId(null);
           setGateState('loading');
@@ -523,29 +535,45 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       ) {
         tableScope = mergeRefreshScopes(tableScope, ['stockMovements']);
       }
-      pending = mergeRefreshScopes(pending, tableScope);
+      scheduleScope(tableScope);
+    };
+    function scheduleScope(scope: RefreshScope) {
+      pending = mergeRefreshScopes(pending, scope);
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
-        const scope = pending;
+        const next = pending;
         pending = null;
-        if (scope === 'all') void refresh();
-        else if (scope) void refreshSlices(scope);
+        if (next === 'all') void refresh();
+        else if (next) void refreshSlices(next);
       }, 80);
-    };
+    }
 
     setRealtimeStatus('connecting');
     let channel = client.channel(`lom-operational-${data.organization.id}`);
     for (const table of REALTIME_TABLES) {
       channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => scheduleRefresh(table));
     }
+    // Changes made while live updates or the network were down never arrive as
+    // events, so a reconnect or the browser coming back online re-reads everything.
+    let missedEvents = false;
     channel.subscribe((status: string) => {
-      if (status === 'SUBSCRIBED') setRealtimeStatus('connected');
-      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setRealtimeStatus('disconnected');
-      else setRealtimeStatus('connecting');
+      if (status === 'SUBSCRIBED') {
+        setRealtimeStatus('connected');
+        if (missedEvents) {
+          missedEvents = false;
+          scheduleScope('all');
+        }
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        missedEvents = true;
+        setRealtimeStatus('disconnected');
+      } else setRealtimeStatus('connecting');
     });
+    const handleOnline = () => scheduleScope('all');
+    window.addEventListener('online', handleOnline);
 
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
+      window.removeEventListener('online', handleOnline);
       void client.removeChannel(channel);
     };
   }, [data?.organization.id, data?.userId, gateState, refresh, refreshSlices]);
