@@ -61,7 +61,7 @@ export const InventoryView: React.FC = () => {
     recordStockMovement,
     updateLocationInventorySetting,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
 
   const activeInventoryCategories = useMemo(
     () => getActiveInventoryCategories(inventoryCategories),
@@ -334,7 +334,7 @@ export const InventoryView: React.FC = () => {
       setMovementError(null);
       setMovementSuccess(null);
 
-      const result = await recordStockMovement({
+      const movement = {
         locationId: payload.locId,
         inventoryItemId: payload.inventoryItemId,
         type: payload.type,
@@ -344,8 +344,9 @@ export const InventoryView: React.FC = () => {
         unit: payload.unit,
         reason: payload.reason,
         note: payload.note,
-        referenceType: 'manual',
-      });
+        referenceType: 'manual' as const,
+      };
+      const result = await recordStockMovement(movement, requestOptions(movement));
 
       if (result.success) {
         setPendingWriteOffConfirm(null);
@@ -354,7 +355,9 @@ export const InventoryView: React.FC = () => {
         setNotice({ tone: 'success', text: vi.screens.inventory.thucHienGiaoDichKho });
       } else {
         setMovementError(result.error || vi.screens.inventory.thaoTacThatBai);
+        return false;
       }
+      return true;
     });
     if (!ok) {
       setPendingWriteOffConfirm(null);

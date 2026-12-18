@@ -36,7 +36,7 @@ export const MaintenanceView: React.FC = () => {
     assignIssue,
     updateIssueStatus,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
 
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
 
@@ -135,7 +135,7 @@ export const MaintenanceView: React.FC = () => {
         const manager = canAssignMaintenanceAtLocation(currentUser, formData.locationId);
         const selfAssign = !manager && canSelfAssignMaintenanceAtLocation(currentUser, formData.locationId);
 
-        await addIssue({
+        const issue = {
           organizationId: organization.id,
           locationId: formData.locationId,
           spaceId: formData.spaceId || undefined,
@@ -144,8 +144,9 @@ export const MaintenanceView: React.FC = () => {
           assignedTo: manager ? (formData.assignedTo || undefined) : (selfAssign ? currentUser.id : undefined),
           severity: formData.severity,
           description: formData.description,
-          status: 'reported',
-        });
+          status: 'reported' as const,
+        };
+        await addIssue(issue, requestOptions(issue));
         reported = true;
         setIsModalOpen(false);
       });

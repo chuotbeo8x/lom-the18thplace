@@ -725,8 +725,8 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return { success: true };
   };
 
-  const addTask: AppContextType['addTask'] = async (task) => {
-    await createTask({ ...task, organizationId: data.organization.id });
+  const addTask: AppContextType['addTask'] = async (task, options) => {
+    await createTask({ ...task, organizationId: data.organization.id }, options);
     await refresh();
     kickNotificationDrain(data.organization.id);
   };
@@ -751,8 +751,8 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const addIssue: AppContextType['addIssue'] = async (issue) => {
-    await createMaintenanceIssue({ ...issue, organizationId: data.organization.id });
+  const addIssue: AppContextType['addIssue'] = async (issue, options) => {
+    await createMaintenanceIssue({ ...issue, organizationId: data.organization.id }, options);
     await refresh();
     kickNotificationDrain(data.organization.id);
   };
@@ -767,8 +767,8 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const recordBookingPayment: NonNullable<AppContextType['recordBookingPayment']> = async (params) => {
-    const id = await recordBookingPaymentAction(params);
+  const recordBookingPayment: NonNullable<AppContextType['recordBookingPayment']> = async (params, options) => {
+    const id = await recordBookingPaymentAction(params, options);
     await refresh();
     return id;
   };
@@ -825,14 +825,14 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const recordStockMovement: AppContextType['recordStockMovement'] = async (params) => {
+  const recordStockMovement: AppContextType['recordStockMovement'] = async (params, options) => {
     const fullParams: RecordStockMovementParams = {
       ...params,
       organizationId: data.organization.id,
       performedBy: currentUser.id,
       actorName: currentUser.name,
     };
-    const result = await SupabaseInventoryService.recordStockMovement(fullParams);
+    const result = await SupabaseInventoryService.recordStockMovement(fullParams, options);
     // Even a transport failure can be ambiguous after a server-side commit.
     // Canonical re-read resolves the presentation without inventing success.
     await refresh();

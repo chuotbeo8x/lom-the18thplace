@@ -77,7 +77,7 @@ export const FinanceReportsView: React.FC = () => {
     recordBookingPayment,
     updateMaintenanceCost,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
 
   const [preset, setPreset] = useState<DatePreset>('this_month');
   const [locationFilter, setLocationFilter] = useState<string>('all');
@@ -306,14 +306,15 @@ export const FinanceReportsView: React.FC = () => {
         if (!Number.isFinite(amount) || amount <= 0) {
           throw new Error(vi.screens.operationalInventory.soLuongPhaiLonHon);
         }
-        await recordBookingPayment({
+        const payment = {
           bookingId: paymentModalBooking.id,
           type: paymentForm.type,
           amount,
           method: paymentForm.method,
           referenceNo: paymentForm.referenceNo || undefined,
           note: paymentForm.note || undefined,
-        });
+        };
+        await recordBookingPayment(payment, requestOptions(payment));
         setPaymentModalBooking(null);
       });
       if (ok) setNotice({ tone: 'success', text: vi.screens.finance.daGhiNhanGiaoDich });

@@ -29,6 +29,7 @@ import type {
   Task,
 } from '../types';
 import type { RecordStockMovementParams } from '../repositories/types';
+import type { ClientRequestOptions } from '../services/clientRequestKey';
 import type {
   QuoteBookingPricingParams,
   UpsertBookingVoucherInput,
@@ -79,12 +80,12 @@ export interface AppContextType {
     referenceNo?: string;
     note?: string;
     receivedAt?: string;
-  }) => Promise<string>;
-  addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  }, options?: ClientRequestOptions) => Promise<string>;
+  addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>, options?: ClientRequestOptions) => Promise<void>;
   updateTask: (task: Task) => Promise<void>;
   toggleChecklistItem: (taskId: string, checklistItemId: string) => Promise<void>;
   completeTask: (taskId: string, note?: string) => Promise<void>;
-  addIssue: (issue: Omit<MaintenanceIssue, 'id' | 'reportedAt'>) => Promise<void>;
+  addIssue: (issue: Omit<MaintenanceIssue, 'id' | 'reportedAt'>, options?: ClientRequestOptions) => Promise<void>;
   assignIssue?: (issueId: string, personId: string) => Promise<void>;
   updateIssueStatus: (issueId: string, status: IssueStatus, resolution?: string, cost?: number) => Promise<void>;
   updateMaintenanceCost?: (issueId: string, cost: number, note?: string) => Promise<void>;
@@ -100,7 +101,7 @@ export interface AppContextType {
   updateInventoryItem: (item: InventoryItem) => Promise<void>;
   addStockLocation: (stockLoc: Omit<StockLocation, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateStockLocation: (stockLoc: StockLocation) => Promise<void>;
-  recordStockMovement: (params: Omit<RecordStockMovementParams, 'organizationId' | 'performedBy' | 'actorName'>) => Promise<{ success: boolean; error?: string }>;
+  recordStockMovement: (params: Omit<RecordStockMovementParams, 'organizationId' | 'performedBy' | 'actorName'>, options?: ClientRequestOptions) => Promise<{ success: boolean; error?: string }>;
   updateLocationInventorySetting: (setting: Omit<LocationInventorySetting, 'id' | 'updatedAt'>) => Promise<void>;
   logActivity: (entityType: ActivityLog['entityType'], entityId: string, action: string, description: string, locationId?: string) => Promise<void>;
 

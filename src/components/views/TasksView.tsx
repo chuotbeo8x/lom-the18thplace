@@ -48,7 +48,7 @@ export const TasksView: React.FC = () => {
     completeTask,
     closedTaskDays,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
 
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -144,19 +144,20 @@ export const TasksView: React.FC = () => {
         const locationTimeZone = locations.find((location) => location.id === formData.locationId)?.timezone;
         const dueAt = dateTimeLocalToISOString(formData.dueAt, locationTimeZone);
 
-        await addTask({
+        const task = {
           organizationId: organization.id,
           locationId: formData.locationId,
           spaceId: formData.spaceId || undefined,
           title: formData.title,
           description: formData.description,
-          type: manager ? formData.type : 'guest_service',
+          type: manager ? formData.type : 'guest_service' as const,
           priority: formData.priority,
           assignedTo: manager ? (formData.assignedTo || undefined) : currentUser.id,
           dueAt,
-          status: 'todo',
+          status: 'todo' as const,
           checklist,
-        });
+        };
+        await addTask(task, requestOptions(task));
         created = true;
         setIsModalOpen(false);
       });

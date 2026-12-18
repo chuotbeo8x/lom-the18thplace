@@ -101,7 +101,7 @@ export const BookingsView: React.FC = () => {
     bookingRange,
     ensureBookingRange,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
 
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -445,14 +445,15 @@ export const BookingsView: React.FC = () => {
       if (!Number.isFinite(amount) || amount <= 0) {
         throw new Error(vi.screens.operationalInventory.soLuongPhaiLonHon);
       }
-      await recordBookingPayment({
+      const payment = {
         bookingId: paymentModalBooking.id,
         type: paymentForm.type,
         amount,
         method: paymentForm.method,
         referenceNo: paymentForm.referenceNo || undefined,
         note: paymentForm.note || undefined,
-      });
+      };
+      await recordBookingPayment(payment, requestOptions(payment));
       setPaymentModalBooking(null);
       setNotice({ tone: 'success', text: vi.messages.saveSuccess });
     });
