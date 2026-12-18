@@ -549,7 +549,8 @@ export const BookingsView: React.FC = () => {
             <CreditCard className="w-3.5 h-3.5" /> {vi.screens.bookings.chiTietThanhToan}
           </button>
         )}
-        {['draft', 'inquiry', 'pending'].includes(bk.bookingStatus) && (
+        {/* A draft cannot be confirmed directly; the database only moves it to inquiry, pending or cancelled. */}
+        {['inquiry', 'pending'].includes(bk.bookingStatus) && (
           <button disabled={blocked} onClick={() => handleStatusChange(bk, 'confirmed')} className="min-h-10 rounded-md px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">{vi.common.confirm}</button>
         )}
         {bk.bookingStatus === 'confirmed' && (

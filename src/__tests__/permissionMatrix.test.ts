@@ -129,3 +129,30 @@ describe('Permission matrix: role × action × Location', () => {
     expect(mismatches).toEqual(Object.keys(KNOWN_MISMATCHES).sort());
   });
 });
+
+describe('Who can be given a Task', () => {
+  // The Tasks screen offers active people with any role other than accountant
+  // (TasksView isOperationalAssignee). The database must refuse the rest.
+  it('the database accepts exactly the people the Tasks screen offers', async () => {
+    const staff = SUBJECTS.filter((s) => !s.foreign);
+    const seen: Record<string, boolean> = {};
+    const offered: Record<string, boolean> = {};
+    await m.exec('begin');
+    try {
+      for (const subject of staff) {
+        await m.isolated(async () => {
+          await m.asUser(OWNER_USER);
+          const result = await m.attempt(`select public.create_task_with_checklist('${fixture.at[LOC_A].location}',
+            p_title=>'Assignee check',p_assigned_to_person_id=>'${personFor(subject).id}')`);
+          seen[subject.key] = result.ok;
+        });
+        offered[subject.key] = subject.active && subject.roles.some((role) => role !== 'accountant');
+      }
+    } finally {
+      await m.exec('rollback');
+    }
+    expect(seen).toEqual(offered);
+    expect(seen.accountant).toBe(false);
+    expect(seen['maintenance+accountant']).toBe(true);
+  }, 120_000);
+});

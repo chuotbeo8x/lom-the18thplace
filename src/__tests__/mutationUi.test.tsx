@@ -56,6 +56,14 @@ describe('Supabase mutation UI regressions',()=>{
     const confirm=tree.root.findAllByType('button').find(b=>b.children.includes('Xác nhận'));
     expect(confirm).toBeDefined();await act(async()=>confirm!.props.onClick());expect(received).toBe('confirmed');await act(async()=>tree.unmount());
   });
+  it('does not offer Confirm on a draft booking, which the database cannot confirm directly',async()=>{
+    const booking:any={id:'b',locationId:'L',customer:{name:'Guest',email:'',phone:''},spaceIds:[],bookingStatus:'draft',paymentStatus:'unpaid',pricing:{totalAmount:0,currency:'VND'},guestCount:1,startDateTime:'2030-01-01',endDateTime:'2030-01-02',type:'overnight'};
+    const tree=await render(<BookingsView/>,{...base,bookings:[booking],updateBookingStatus:async()=>({success:true})});
+    const buttons=tree.root.findAllByType('button');
+    expect(buttons.some(b=>b.children.includes('Xác nhận'))).toBe(false);
+    expect(buttons.some(b=>b.children.includes('Hủy'))).toBe(true);
+    await act(async()=>tree.unmount());
+  });
   it('awaits async success before closing the flow',async()=>{
     let api!:ReturnType<typeof useMutation>;let resolve!:()=>void;let closed=false;
     function Harness(){api=useMutation();return null;}
