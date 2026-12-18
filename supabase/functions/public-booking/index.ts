@@ -3,6 +3,7 @@ import postgres from 'npm:postgres@3.4.7';
 import {
   consumePublicRateLimit,
   createPublicBooking,
+  findPublicBookingReplay,
   getPublicCatalog,
   getPublicSpaceCalendar,
   listPublicLocations,
@@ -86,6 +87,7 @@ Deno.serve(
         }
         return booking;
       },
+      findBookingReplay: (idempotencyKey, requestHash) => findPublicBookingReplay(sql, idempotencyKey, requestHash),
       consumeRateLimit: (key, bucket, limit, windowSeconds) =>
         consumePublicRateLimit(sql, key, bucket, limit, windowSeconds),
       verifyTurnstile: verifyTurnstileToken,

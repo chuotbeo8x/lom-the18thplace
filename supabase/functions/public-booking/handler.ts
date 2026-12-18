@@ -54,6 +54,8 @@ export interface PublicBookingDependencies {
   }): Promise<unknown>;
   quoteBooking(input: QuotePublicBookingInput): Promise<unknown>;
   createBooking(input: CreatePublicBookingInput): Promise<unknown>;
+  /** A booking already saved under this Idempotency-Key and request, or null. */
+  findBookingReplay?(idempotencyKey: string, requestHash: string): Promise<unknown | null>;
   consumeRateLimit(key: string, bucket: string, limit: number, windowSeconds: number): Promise<boolean>;
   verifyTurnstile?(token: string, remoteIp: string | null): Promise<boolean>;
 }
@@ -483,9 +485,6 @@ export function handler(deps: PublicBookingDependencies, options: PublicBookingH
         if (idempotencyKey.length < 8 || idempotencyKey.length > 128 || /\s/.test(idempotencyKey)) {
           throw new PublicBookingError('invalid_idempotency_key', 400);
         }
-        if (!(await deps.consumeRateLimit(rateKey, 'public_write_booking', writeLimit.requests, writeLimit.windowSeconds))) {
-          throw new PublicBookingError('rate_limited', 429);
-        }
         const rawBody = await req.text();
         if (rawBody.length > 16000) throw new PublicBookingError('invalid_booking_request', 400);
         let parsed: unknown;
@@ -499,6 +498,37 @@ export function handler(deps: PublicBookingDependencies, options: PublicBookingH
         }
         const bodyObj = parsed as Record<string, unknown>;
         const bookingInput = parseCreateBookingBody(bodyObj, idempotencyKey);
+        const requestHash = await sha256Hex(
+          JSON.stringify({
+            locationId: bookingInput.locationId,
+            spaceIds: bookingInput.spaceIds,
+            checkIn: bookingInput.checkIn,
+            checkOut: bookingInput.checkOut,
+            guestCount: bookingInput.guestCount,
+            customerName: bookingInput.customerName,
+            customerPhone: bookingInput.customerPhone.replace(/\D/g, ''),
+            customerEmail: bookingInput.customerEmail,
+            specialRequests: bookingInput.specialRequests,
+            voucherCode: bookingInput.voucherCode,
+          }),
+        );
+
+        // A resend of a booking that was already saved comes back as it was. It is looked up
+        // before the hourly limit and the Turnstile check, because the resend may carry a token
+        // already spent on the first send.
+        if (deps.findBookingReplay) {
+          if (!(await deps.consumeRateLimit(rateKey, 'public_read', readLimit.requests, readLimit.windowSeconds))) {
+            throw new PublicBookingError('rate_limited', 429);
+          }
+          const replay = await deps.findBookingReplay(idempotencyKey, requestHash);
+          if (replay) {
+            return new Response(JSON.stringify({ booking: replay }), { status: 201, headers });
+          }
+        }
+
+        if (!(await deps.consumeRateLimit(rateKey, 'public_write_booking', writeLimit.requests, writeLimit.windowSeconds))) {
+          throw new PublicBookingError('rate_limited', 429);
+        }
 
         if (options.requireTurnstile) {
           const turnstileToken = typeof bodyObj.turnstileToken === 'string' ? bodyObj.turnstileToken.trim() : '';
@@ -514,20 +544,6 @@ export function handler(deps: PublicBookingDependencies, options: PublicBookingH
           }
         }
 
-        const requestHash = await sha256Hex(
-          JSON.stringify({
-            locationId: bookingInput.locationId,
-            spaceIds: bookingInput.spaceIds,
-            checkIn: bookingInput.checkIn,
-            checkOut: bookingInput.checkOut,
-            guestCount: bookingInput.guestCount,
-            customerName: bookingInput.customerName,
-            customerPhone: bookingInput.customerPhone.replace(/\D/g, ''),
-            customerEmail: bookingInput.customerEmail,
-            specialRequests: bookingInput.specialRequests,
-            voucherCode: bookingInput.voucherCode,
-          }),
-        );
 
         const booking = await deps.createBooking({
           ...bookingInput,

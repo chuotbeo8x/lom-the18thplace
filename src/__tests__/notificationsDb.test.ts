@@ -60,7 +60,7 @@ describe('Phase 51 — Notification tables, RLS lockdown, triggers & SKIP LOCKED
       create publication supabase_realtime;
     `);
     const files = readdirSync(MIGRATION_DIR).filter((f) => f.endsWith('.sql')).sort();
-    expect(files.length).toBe(54);
+    expect(files.length).toBe(55);
     for (const file of files) {
       await db.exec(readFileSync(join(MIGRATION_DIR, file), 'utf8'));
     }
