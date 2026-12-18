@@ -348,10 +348,20 @@ describe('Public booking pricing, rules, extra guests, vouchers & security', () 
     await expectSqlReject(
       `select private.public_create_booking(
         'idem-key-55555555', 'hash-eee', ${q(21)}, array[${q(31)}]::uuid[],
-        '${nextCheckIn}', '${nextCheckOut}', 2, 'Nguyễn Văn A', '0901234567', null, null, null, 2
+        '${nextCheckIn}', '${nextCheckOut}', 2, 'Nguyễn Văn A', '+84 901 234 567', null, null, null, 2
       )`,
       /phone_pending_limit_reached/,
     );
+
+    // The same Vietnamese number counts once however it is written (round 6, live database).
+    const [phones] = await rows(`
+      select private.normalize_phone_digits('+84 901 234 567') as a,
+             private.normalize_phone_digits('0084901234567') as b,
+             private.normalize_phone_digits('090-123-4567') as c,
+             private.normalize_phone_digits('+1 415 555 0100') as d
+    `);
+    expect([phones.a, phones.b, phones.c]).toEqual(['0901234567', '0901234567', '0901234567']);
+    expect(phones.d).toBe('14155550100');
 
     // Housekeeping read_bookings_for_app redacts extra_guest_fee_total, voucher_id, voucher_code
     await asUser(4);

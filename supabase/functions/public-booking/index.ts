@@ -11,6 +11,7 @@ import {
   searchPublicAvailability,
 } from './execute.ts';
 import { handler } from './handler.ts';
+import { createTurnstileVerifier } from './turnstile.ts';
 
 declare const Deno: {
   env: { get(name: string): string | undefined };
@@ -35,22 +36,7 @@ const turnstileSecret = Deno.env.get('TURNSTILE_SECRET_KEY')?.trim() || '';
 const maxPendingRaw = Number(Deno.env.get('PUBLIC_BOOKING_MAX_PENDING_PER_PHONE') ?? '3');
 const maxPendingPerPhone = Number.isInteger(maxPendingRaw) && maxPendingRaw >= 1 && maxPendingRaw <= 20 ? maxPendingRaw : 3;
 
-async function verifyTurnstileToken(token: string, remoteIp: string | null): Promise<boolean> {
-  if (!turnstileSecret) return false;
-  const form = new URLSearchParams();
-  form.set('secret', turnstileSecret);
-  form.set('response', token);
-  if (remoteIp) form.set('remoteip', remoteIp);
-
-  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    body: form,
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) return false;
-  const payload = (await response.json()) as { success?: boolean };
-  return payload?.success === true;
-}
+const verifyTurnstileToken = createTurnstileVerifier(turnstileSecret, fetch);
 
 Deno.serve(
   handler(
