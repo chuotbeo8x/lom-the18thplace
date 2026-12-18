@@ -1,3 +1,4 @@
+import { vi } from '../../locales/vi';
 import type {
   Booking,
   Location,
@@ -128,7 +129,7 @@ export function mapBookingRow(row: JsonRecord): Booking {
       .filter((reservation) => reservation.reservation_kind === 'booking')
       .map((reservation) => reservation.space_id),
     customer: {
-      name: row.customer_name ?? (readAccess === 'operations' ? 'Khách lưu trú' : 'Khách'),
+      name: row.customer_name ?? (readAccess === 'operations' ? vi.guestNames.stayingGuest : vi.guestNames.guest),
       email: row.customer_email ?? '',
       phone: row.customer_phone ?? '',
       identification: row.customer_identification ?? undefined,

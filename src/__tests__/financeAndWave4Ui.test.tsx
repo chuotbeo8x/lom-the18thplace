@@ -114,7 +114,8 @@ describe('Wave 2 & Wave 5 utilities + Vercel security hardening', () => {
   it('configures Vercel SPA rewrite and security HTTP headers', () => {
     const raw = readFileSync(resolve('vercel.json'), 'utf8');
     const cfg = JSON.parse(raw);
-    expect(cfg.rewrites).toEqual([{ source: '/(.*)', destination: '/index.html' }]);
+    // Missing /assets files must 404, not become the app page (see staleBuildAndLanguageMatrix).
+    expect(cfg.rewrites).toEqual([{ source: '/((?!assets/).*)', destination: '/index.html' }]);
     const headers: Array<{ key: string; value: string }> = cfg.headers[0].headers;
     const byKey = Object.fromEntries(headers.map((h) => [h.key, h.value]));
     expect(byKey['Content-Security-Policy']).toContain("frame-ancestors 'none'");

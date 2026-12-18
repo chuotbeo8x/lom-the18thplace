@@ -1,7 +1,8 @@
 // Shell cache: the offline page and its few static files.
 const SHELL_CACHE = 'the18thplace-shell-v3';
 // Runtime cache: scripts, styles, images and fonts fetched while using the app.
-const ASSET_CACHE = 'the18thplace-assets-v1';
+// v2: drops entries saved by v1, which could hold an HTML page under a script URL.
+const ASSET_CACHE = 'the18thplace-assets-v2';
 const KNOWN_CACHES = [SHELL_CACHE, ASSET_CACHE];
 const OFFLINE_ASSETS = ['/offline.html', '/manifest.webmanifest', '/logo.svg'];
 // Hashed build output is immutable; each deploy adds new files. Keep the newest
@@ -32,6 +33,18 @@ async function trimAssetCache(cache) {
   await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_ASSET_ENTRIES)).map((key) => cache.delete(key)));
 }
 
+// A missing build file can come back as the app's HTML page (status 200). Saving
+// that under a script or style URL would break the screen until the cache is
+// cleared, so only responses of the expected kind are kept.
+function isCacheable(request, response) {
+  if (!response.ok) return false;
+  const type = (response.headers.get('content-type') || '').toLowerCase();
+  if (type.includes('text/html')) return false;
+  if (request.destination === 'script') return type.includes('javascript');
+  if (request.destination === 'style') return type.includes('css');
+  return true;
+}
+
 async function store(request, response) {
   const cache = await caches.open(ASSET_CACHE);
   await cache.put(request, response);
@@ -58,17 +71,17 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(request).then((cached) => {
-      if (cached && immutable) return cached;
+      if (cached && immutable && isCacheable(request, cached)) return cached;
 
       const network = fetch(request)
         .then((response) => {
-          if (response.ok) event.waitUntil(store(request, response.clone()));
+          if (isCacheable(request, response)) event.waitUntil(store(request, response.clone()));
           return response;
         })
-        .catch(() => cached);
+        .catch(() => (cached && isCacheable(request, cached) ? cached : Response.error()));
 
       // Other static files: stale-while-revalidate.
-      return cached || network;
+      return cached && isCacheable(request, cached) ? cached : network;
     }),
   );
 });

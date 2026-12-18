@@ -1064,7 +1064,7 @@ export const BookingsView: React.FC = () => {
                 type="email"
                 value={formData.customerEmail}
                 onChange={(e) => setFormData((prev) => ({ ...prev, customerEmail: e.target.value }))}
-                placeholder="email@example.com"
+                placeholder={vi.examples.email}
                 className={fieldClass}
               />
             </div>

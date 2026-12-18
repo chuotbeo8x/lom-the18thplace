@@ -1,3 +1,4 @@
+import { vi } from '../locales/vi';
 import { requireSupabase } from '../lib/supabase';
 import type { RecordStockMovementParams } from '../repositories/types';
 import { rpcWithClientRequestId, type ClientRequestOptions } from './clientRequestKey';
@@ -27,7 +28,7 @@ async function resolveCanonicalMovementLocationId(
 
   if (error) throw error;
   if (!data?.location_id) {
-    throw new Error('Kho nguồn/đích không còn khả dụng trong phạm vi truy cập hiện tại.');
+    throw new Error(vi.inventoryRules.stockLocationGone);
   }
 
   return String(data.location_id);
@@ -39,7 +40,7 @@ export class SupabaseInventoryService {
     options?: ClientRequestOptions
   ): Promise<{ success: boolean; movementId?: string; error?: string }> {
     if (!Number.isFinite(params.quantity) || params.quantity <= 0) {
-      return { success: false, error: 'Số lượng biến động phải lớn hơn 0.' };
+      return { success: false, error: vi.inventoryRules.quantityPositive };
     }
 
     try {
@@ -64,7 +65,7 @@ export class SupabaseInventoryService {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Lỗi hệ thống khi cập nhật kho.',
+        error: error instanceof Error ? error.message : vi.inventoryRules.updateFailed,
       };
     }
   }

@@ -14,6 +14,8 @@ import type {
   Task,
 } from '../../types';
 
+import { systemTaskDescription, systemTaskTitle } from '../../services/systemTaskText';
+
 type Row = Record<string, any>;
 
 const locationOrg = (row: Row) => {
@@ -26,7 +28,8 @@ export function mapTaskRow(row: Row): Task {
     id: row.id, organizationId: locationOrg(row), locationId: row.location_id,
     spaceId: row.space_id ?? undefined, bookingId: row.booking_id ?? undefined,
     assetId: row.asset_id ?? undefined, issueId: row.maintenance_issue_id ?? undefined,
-    title: row.title, description: row.description ?? '', type: row.type,
+    title: systemTaskTitle(row.system_key, row.title),
+    description: systemTaskDescription(row.system_key, row.description ?? ''), type: row.type,
     priority: row.priority, assignedTo: row.assigned_to_person_id ?? undefined,
     dueAt: row.due_at, status: row.status, systemKey: row.system_key ?? undefined,
     checklist: [...(row.task_checklist_items ?? [])]

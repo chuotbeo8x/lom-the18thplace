@@ -1,4 +1,6 @@
-import { Booking, Space, MaintenanceIssue, Task } from '../types';
+import { Booking, MaintenanceIssue } from '../types';
+import { vi } from '../locales/vi';
+import { shortCode } from './displayCodes';
 
 export interface ConflictCheckResult {
   hasConflict: boolean;
@@ -92,9 +94,12 @@ export function validateBookingConflict(
         return {
           hasConflict: true,
           conflictingBooking: booking,
-          reason: `Xung đột lịch đặt: Không gian đã có đơn đặt phòng #${booking.id} (${booking.customer.name}) từ ${new Date(
-            booking.startDateTime
-          ).toLocaleString('vi-VN')} đến ${new Date(booking.endDateTime).toLocaleString('vi-VN')}. Vui lòng chọn khoảng thời gian hoặc không gian khác.`,
+          reason: vi.bookingRules.conflict(
+            shortCode(booking.id),
+            booking.customer.name,
+            new Date(booking.startDateTime).toLocaleString('vi-VN'),
+            new Date(booking.endDateTime).toLocaleString('vi-VN'),
+          ),
         };
       }
     }
@@ -113,96 +118,10 @@ export function validateBookingConflict(
       return {
         hasConflict: true,
         conflictingIssue: issue,
-        reason: `Không thể đặt phòng: Không gian đang tạm khóa để bảo trì sự cố nghiêm trọng ("${issue.description}").`,
+        reason: vi.bookingRules.criticalMaintenance(issue.description),
       };
     }
   }
 
   return { hasConflict: false };
-}
-
-export function validateCheckInReadiness(
-  booking: Booking,
-  spaces: Space[]
-): { canCheckIn: boolean; warnings: string[]; blockers: string[] } {
-  const warnings: string[] = [];
-  const blockers: string[] = [];
-
-  if (booking.bookingStatus !== 'confirmed' && booking.bookingStatus !== 'pending') {
-    blockers.push(`Đơn đặt phòng cần ở trạng thái Đã xác nhận trước khi làm thủ tục nhận phòng (Hiện tại: ${booking.bookingStatus})`);
-  }
-
-  const assignedSpaces = spaces.filter((s) => booking.spaceIds.includes(s.id));
-
-  for (const space of assignedSpaces) {
-    if (space.operationalStatus === 'maintenance' || space.operationalStatus === 'unavailable') {
-      blockers.push(`Không gian "${space.name}" đang ở trạng thái ${space.operationalStatus === 'maintenance' ? 'Bảo trì' : 'Tạm ngưng'}`);
-    }
-    if (space.housekeepingStatus === 'dirty') {
-      warnings.push(`CẢNH BÁO VỆ SINH: Không gian "${space.name}" hiện ở trạng thái CHƯA DỌN (Dirty). Khuyến nghị làm sạch buồng phòng trước khi bàn giao cho khách.`);
-    }
-    if (space.occupancyStatus === 'occupied') {
-      blockers.push(`Không gian "${space.name}" hiện đang có đoàn khách khác sử dụng (Occupied).`);
-    }
-  }
-
-  return {
-    canCheckIn: blockers.length === 0,
-    warnings,
-    blockers,
-  };
-}
-
-export function generateOperationalTasksForBooking(
-  booking: Booking,
-  spaces: Space[]
-): Partial<Task>[] {
-  const tasks: Partial<Task>[] = [];
-  const spaceNames = spaces
-    .filter((s) => booking.spaceIds.includes(s.id))
-    .map((s) => s.name)
-    .join(', ');
-
-  // Arrival preparation task
-  const checkInDate = new Date(booking.startDateTime);
-  tasks.push({
-    organizationId: booking.organizationId,
-    locationId: booking.locationId,
-    spaceId: booking.spaceIds[0],
-    bookingId: booking.id,
-    title: `Pre-arrival inspection & turnover for ${booking.customer.name}`,
-    description: `Prepare ${spaceNames} for arrival of ${booking.customer.name} (${booking.guestCount} guests). Ensure amenities are stocked and AC/utilities checked.`,
-    type: 'inspection',
-    priority: 'high',
-    dueAt: new Date(checkInDate.getTime() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours before
-    status: 'todo',
-    checklist: [
-      { id: '1', text: 'Verify space cleanliness & fresh linen', completed: false },
-      { id: '2', text: 'Check air conditioning & water heater', completed: false },
-      { id: '3', text: 'Prepare welcome amenities & keycode', completed: false },
-    ],
-  });
-
-  // Post-departure turnover task
-  const checkOutDate = new Date(booking.endDateTime);
-  tasks.push({
-    organizationId: booking.organizationId,
-    locationId: booking.locationId,
-    spaceId: booking.spaceIds[0],
-    bookingId: booking.id,
-    title: `Post-checkout housekeeping & space reset (${booking.customer.name})`,
-    description: `Deep clean and inspect ${spaceNames} after guest departure. Report any asset damages or missing items.`,
-    type: 'housekeeping',
-    priority: 'normal',
-    dueAt: new Date(checkOutDate.getTime() + 1 * 60 * 60 * 1000).toISOString(), // 1 hour after checkout
-    status: 'todo',
-    checklist: [
-      { id: 'c1', text: 'Strip bedsheets & collect towels for laundry', completed: false },
-      { id: 'c2', text: 'Sanitize kitchen, bathroom & living areas', completed: false },
-      { id: 'c3', text: 'Inspect assets (TV, AC, appliances) for damage', completed: false },
-      { id: 'c4', text: 'Restock toiletries & paper supplies', completed: false },
-    ],
-  });
-
-  return tasks;
 }

@@ -31,7 +31,7 @@ describe('task completion rules mirror complete_task_with_operations', () => {
   it('translates server rejections and keeps unknown messages', () => {
     expect(localizeTaskCompletionError('pre-arrival preparation checklist is incomplete')).toBe('Checklist chuẩn bị đón khách còn mục chưa xong.');
     expect(localizeTaskCompletionError('ERROR: booking turnover checklist is incomplete')).toBe('Checklist dọn phòng sau trả phòng còn mục chưa xong.');
-    expect(localizeTaskCompletionError('something else')).toBe('something else');
+    expect(localizeTaskCompletionError('something else')).toBe('Không thể hoàn thành công việc.');
   });
 });
 

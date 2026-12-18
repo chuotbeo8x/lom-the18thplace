@@ -6,6 +6,7 @@ import { vi, getLocalizedStatus } from '../../locales/vi';
 import { AppViewId, canAccessAppView } from '../../services/permissionService';
 import { getStaffBottomNavItems } from '../../services/staffMobileMode';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useAppUpdate } from '../../hooks/useAppUpdate';
 import { sanitizeImageUrl } from '../../services/imageUrl';
 import { NotificationSettingsModal } from '../common/NotificationSettingsModal';
 import { normalizeSearchText } from '../common/SearchableSelect';
@@ -33,6 +34,7 @@ import {
   Wallet,
   MoreHorizontal,
   WifiOff,
+  RefreshCw,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -88,6 +90,7 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
   } = useApp();
   const { runMutation, mutationPending, mutationError } = useMutation();
   const isOnline = useOnlineStatus();
+  const updateAvailable = useAppUpdate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -793,6 +796,24 @@ export const AppShell: React.FC<AppShellProps> = ({ currentTab, onSelectTab, chi
             <div className="mx-auto flex w-full max-w-[1920px] items-center gap-2 px-3 py-2 text-xs font-medium text-amber-900 sm:px-6 lg:px-6">
               <WifiOff aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-800" />
               <span className="min-w-0 break-words">{vi.shell.offlineBanner}</span>
+            </div>
+          </div>
+        )}
+
+        {updateAvailable && (
+          <div role="status" className="border-b border-indigo-200 bg-indigo-50">
+            <div className="mx-auto flex w-full max-w-[1920px] flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-indigo-900 sm:px-6 lg:px-6">
+              <span className="flex min-w-0 flex-1 items-center gap-2 break-words">
+                <RefreshCw aria-hidden="true" className="h-4 w-4 shrink-0 text-indigo-800" />
+                {vi.shell.updateBanner}
+              </span>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="min-h-11 shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                {vi.shell.updateReload}
+              </button>
             </div>
           </div>
         )}

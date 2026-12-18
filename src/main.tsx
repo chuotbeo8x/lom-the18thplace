@@ -20,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js');
+    // updateViaCache 'none': always ask the server for a new sw.js, never the HTTP cache.
+    void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
   });
 }

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { presentActivityDescription } from '../../services/activityPresentation';
 import { useApp } from '../../context/AppContext';
 import { vi } from '../../locales/vi';
 import { formatOperationalDateTime } from '../../services/operationalPresentation';
@@ -20,10 +21,11 @@ export const ActivityView: React.FC = () => {
 
   const q = searchQuery.trim().toLowerCase();
   const filteredLogs = scopeLogs.filter((log) => {
-    const actionLabel = vi.activityActions[log.action as keyof typeof vi.activityActions] ?? log.action;
+    const actionLabel = vi.activityActions[log.action as keyof typeof vi.activityActions] ?? vi.activityText.otherAction;
     return (
       !q ||
       log.description.toLowerCase().includes(q) ||
+      presentActivityDescription(log).toLowerCase().includes(q) ||
       log.actorName.toLowerCase().includes(q) ||
       log.action.toLowerCase().includes(q) ||
       actionLabel.toLowerCase().includes(q)
@@ -73,7 +75,7 @@ export const ActivityView: React.FC = () => {
           {filteredLogs.map((log) => {
             const loc = locations.find((l) => l.id === log.locationId);
             const mappedAction = vi.activityActions[log.action as keyof typeof vi.activityActions];
-            const actionLabel = mappedAction ?? log.action;
+            const actionLabel = mappedAction ?? vi.activityText.otherAction;
 
             return (
               <div key={log.id} className="group relative min-w-0 pl-4 sm:pl-6">
@@ -84,7 +86,7 @@ export const ActivityView: React.FC = () => {
                   <div className="flex min-w-0 flex-col gap-1 text-xs min-[430px]:flex-row min-[430px]:items-start min-[430px]:justify-between">
                     <span
                       title={log.action}
-                      className={`min-w-0 text-xs font-bold text-indigo-700 ${mappedAction ? 'break-words' : 'break-all font-mono'}`}
+                      className="min-w-0 break-words text-xs font-bold text-indigo-700"
                     >
                       {actionLabel}
                     </span>
@@ -93,7 +95,7 @@ export const ActivityView: React.FC = () => {
                     </span>
                   </div>
 
-                  <p className="break-words text-xs font-medium leading-relaxed text-slate-800">{log.description}</p>
+                  <p className="break-words text-xs font-medium leading-relaxed text-slate-800">{presentActivityDescription(log)}</p>
 
                   <div className="flex min-w-0 flex-col gap-1.5 pt-1 text-xs text-slate-600 min-[430px]:flex-row min-[430px]:flex-wrap min-[430px]:items-center min-[430px]:gap-3">
                     <span className="flex min-w-0 items-start gap-1 font-semibold text-slate-700">

@@ -69,7 +69,7 @@ export const screens = {
     taiKhoanChuaCoMembership: "Tài khoản chưa có membership hợp lệ hoặc lời mời phù hợp.",
     khongTheTaiDuLieu: "Không thể tải dữ liệu",
     loiKhongXacDinh: "Lỗi không xác định.",
-    khongTheTaiDuLieu2: "Không thể tải dữ liệu Supabase.",
+    khongTheTaiDuLieu2: "Không tải được dữ liệu, hãy thử lại.",
     khongTimThayKhongGian: "Không tìm thấy không gian hiện tại để cập nhật trạng thái.",
     taiKhoanHienTaiKhong: "Tài khoản hiện tại không có quyền tạo đơn đặt phòng tại cơ sở này.",
     hoVaTenKhachHang: "Họ và tên khách hàng là bắt buộc.",

@@ -2,6 +2,8 @@
 // This replaces those messages with Vietnamese ones, per field, while keeping the native
 // behaviour: the form is not submitted and the first invalid field is focused and named.
 
+import { vi } from '../locales/vi';
+
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Validity = Pick<ValidityState,
   'valueMissing' | 'typeMismatch' | 'patternMismatch' | 'tooShort' | 'tooLong' |
@@ -20,22 +22,22 @@ export interface FieldInfo {
 export function vietnameseValidationMessage(validity: Validity, field: FieldInfo): string {
   const type = field.type ?? '';
   if (validity.valueMissing) {
-    if (field.tagName === 'SELECT') return 'Vui lòng chọn một mục.';
-    if (type === 'checkbox') return 'Vui lòng đánh dấu mục này.';
-    return 'Vui lòng nhập thông tin này.';
+    if (field.tagName === 'SELECT') return vi.formValidation.selectRequired;
+    if (type === 'checkbox') return vi.formValidation.checkboxRequired;
+    return vi.formValidation.required;
   }
-  if (validity.badInput) return type === 'number' ? 'Vui lòng nhập một số.' : 'Giá trị không hợp lệ.';
+  if (validity.badInput) return type === 'number' ? vi.formValidation.numberRequired : vi.formValidation.invalid;
   if (validity.typeMismatch) {
-    if (type === 'email') return 'Email không hợp lệ (ví dụ: ten@congty.vn).';
-    if (type === 'url') return 'Đường dẫn không hợp lệ.';
-    return 'Giá trị không đúng định dạng.';
+    if (type === 'email') return vi.formValidation.email;
+    if (type === 'url') return vi.formValidation.url;
+    return vi.formValidation.format;
   }
-  if (validity.tooShort) return `Cần ít nhất ${field.minLength} ký tự.`;
-  if (validity.tooLong) return `Tối đa ${field.maxLength} ký tự.`;
-  if (validity.rangeUnderflow) return `Giá trị phải từ ${field.min} trở lên.`;
-  if (validity.rangeOverflow) return `Giá trị tối đa là ${field.max}.`;
-  if (validity.stepMismatch) return 'Giá trị không hợp lệ (sai bước nhảy).';
-  if (validity.patternMismatch) return 'Giá trị không đúng định dạng yêu cầu.';
+  if (validity.tooShort) return vi.formValidation.tooShort(field.minLength ?? 0);
+  if (validity.tooLong) return vi.formValidation.tooLong(field.maxLength ?? 0);
+  if (validity.rangeUnderflow) return vi.formValidation.rangeUnderflow(field.min ?? '');
+  if (validity.rangeOverflow) return vi.formValidation.rangeOverflow(field.max ?? '');
+  if (validity.stepMismatch) return vi.formValidation.step;
+  if (validity.patternMismatch) return vi.formValidation.pattern;
   return '';
 }
 

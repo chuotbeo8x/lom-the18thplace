@@ -1,3 +1,4 @@
+import { vi } from '../locales/vi';
 import type { InventoryCategory, InventoryItem, StockBalance } from '../types';
 
 export function getActiveInventoryItems(items: InventoryItem[]): InventoryItem[] {
@@ -18,7 +19,7 @@ export function formatStockLocationQuantitySummary(
   for (const balance of balances) {
     if (!Number.isFinite(balance.quantity) || balance.quantity <= 0) continue;
     const item = itemById.get(balance.inventoryItemId);
-    const unit = item?.baseUnit?.trim() || 'đơn vị';
+    const unit = item?.baseUnit?.trim() || vi.inventoryRules.defaultUnit;
     quantityByUnit.set(unit, (quantityByUnit.get(unit) ?? 0) + balance.quantity);
   }
 

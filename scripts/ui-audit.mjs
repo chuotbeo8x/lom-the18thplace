@@ -22,6 +22,8 @@ const BASE = `http://127.0.0.1:${PORT}/audit/index.html`;
 const FIXED_NOW = new Date('2026-11-06T09:30:00+07:00');
 
 const VIEWPORTS = {
+  // Small Android phones (360 wide) are the narrowest screens the staff use.
+  phoneSmall: { width: 360, height: 740, isMobile: true, hasTouch: true },
   phone: { width: 390, height: 844, isMobile: true, hasTouch: true },
   tablet: { width: 768, height: 1024, isMobile: true, hasTouch: true },
   desktop: { width: 1280, height: 800 },
@@ -93,7 +95,7 @@ async function inspect(page, viewportName) {
   });
   const heading = await page.evaluate(() => document.querySelector('main h1, h1')?.textContent?.trim() ?? '');
   const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-  return { axe, targets: (viewportName === 'phone' || viewportName === 'tablet') ? targets : { ...targets, under44: null }, heading, overflowX };
+  return { axe, targets: (viewportName === 'phoneSmall' || viewportName === 'phone' || viewportName === 'tablet') ? targets : { ...targets, under44: null }, heading, overflowX };
 }
 
 async function main() {

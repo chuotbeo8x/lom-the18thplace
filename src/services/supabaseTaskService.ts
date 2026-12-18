@@ -1,5 +1,7 @@
 import type { Task, Booking } from '../types';
 import { requireSupabase } from '../lib/supabase';
+import { vi } from '../locales/vi';
+import { localizeAppError } from './errorLocalization';
 
 export async function completeTaskWithOperations(
   taskId: string,
@@ -44,19 +46,19 @@ export function canWorkTaskChecklist(task: Task, bookings: Booking[] = []): bool
  * Mirrors complete_task_with_operations, which stays authoritative.
  */
 export function taskCompletionBlocker(task: Task, bookings: Booking[] = []): string | null {
-  if (task.status === 'completed' || task.status === 'cancelled') return 'Công việc đã đóng.';
+  if (task.status === 'completed' || task.status === 'cancelled') return vi.taskRules.closed;
   const checklist = task.checklist ?? [];
   const open = checklist.filter((item) => !item.completed).length;
-  const checklistLeft = open ? `Còn ${open}/${checklist.length} mục checklist chưa xong.` : null;
+  const checklistLeft = open ? vi.taskRules.checklistLeft(open, checklist.length) : null;
   if (task.systemKey === 'booking_pre_arrival') {
     if (isLinkedBookingInDifferentStatus(task, bookings, 'confirmed')) {
-      return 'Đặt phòng không còn ở trạng thái "Đã xác nhận".';
+      return vi.taskRules.bookingNotConfirmed;
     }
     return checklistLeft;
   }
   if (task.systemKey === 'booking_post_checkout') {
-    if (task.status === 'blocked') return 'Công việc đang tạm dừng.';
-    if (isLinkedBookingInDifferentStatus(task, bookings, 'checked_out')) return 'Khách chưa trả phòng.';
+    if (task.status === 'blocked') return vi.taskRules.paused;
+    if (isLinkedBookingInDifferentStatus(task, bookings, 'checked_out')) return vi.taskRules.guestNotCheckedOut;
     return checklistLeft;
   }
   return null;
@@ -68,20 +70,20 @@ export function canCompleteTask(task: Task, bookings: Booking[] = []): boolean {
 
 // Server messages from complete_task_with_operations and space status guards, shown in Vietnamese.
 const COMPLETION_ERRORS: Record<string, string> = {
-  'pre-arrival preparation checklist is incomplete': 'Checklist chuẩn bị đón khách còn mục chưa xong.',
-  'booking turnover checklist is incomplete': 'Checklist dọn phòng sau trả phòng còn mục chưa xong.',
-  'booking must be confirmed before pre-arrival preparation completion': 'Đặt phòng phải ở trạng thái "Đã xác nhận" mới hoàn thành được việc chuẩn bị đón khách.',
-  'booking must be checked out before turnover completion': 'Khách phải trả phòng trước khi hoàn thành việc dọn phòng.',
-  'booking turnover task must be active before completion': 'Việc dọn phòng đang tạm dừng, chưa thể hoàn thành.',
-  'cannot mark space clean while housekeeping or turnover tasks remain open': 'Phòng vẫn còn nhiệm vụ dọn dẹp / kiểm tra chưa hoàn thành nên chưa thể đánh dấu Sạch.',
-  'space is governed by an incomplete booking turnover task': 'Phòng vẫn còn nhiệm vụ dọn phòng sau trả phòng chưa hoàn thành nên chưa thể đánh dấu Sạch.',
-  'cancelled task cannot be completed': 'Công việc đã bị hủy.',
-  'not authorized to complete task': 'Bạn không có quyền hoàn thành công việc này.',
-  'task not found': 'Không tìm thấy công việc (có thể đã bị xóa).',
+  'pre-arrival preparation checklist is incomplete': vi.taskRules.preArrivalChecklistIncomplete,
+  'booking turnover checklist is incomplete': vi.taskRules.turnoverChecklistIncomplete,
+  'booking must be confirmed before pre-arrival preparation completion': vi.taskRules.preArrivalNeedsConfirmed,
+  'booking must be checked out before turnover completion': vi.taskRules.turnoverNeedsCheckout,
+  'booking turnover task must be active before completion': vi.taskRules.turnoverPaused,
+  'cannot mark space clean while housekeeping or turnover tasks remain open': vi.taskRules.spaceHasOpenCleaning,
+  'space is governed by an incomplete booking turnover task': vi.taskRules.spaceHasOpenTurnover,
+  'cancelled task cannot be completed': vi.taskRules.cancelled,
+  'not authorized to complete task': vi.taskRules.notAllowed,
+  'task not found': vi.taskRules.notFound,
 };
 
 export function localizeTaskCompletionError(message: string | undefined): string {
-  if (!message) return 'Không thể hoàn thành công việc.';
+  if (!message) return vi.taskRules.completeFailed;
   const known = Object.entries(COMPLETION_ERRORS).find(([raw]) => message.includes(raw));
-  return known ? known[1] : message;
+  return known ? known[1] : localizeAppError(message, vi.taskRules.completeFailed);
 }

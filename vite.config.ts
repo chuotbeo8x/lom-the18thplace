@@ -53,10 +53,19 @@ export function buildProductionCsp(env: Record<string, string | undefined>): str
   ].join('; ');
 }
 
-export default defineConfig(({mode}) => {
+/** Same commit = same code, so the commit is the build id when the host gives it. */
+export function resolveBuildId(env: Record<string, string | undefined>, now = Date.now()): string {
+  const commit = env.VERCEL_GIT_COMMIT_SHA || env.GITHUB_SHA;
+  return commit ? commit.slice(0, 12) : now.toString(36);
+}
+
+export default defineConfig(({mode, command}) => {
   const env = {...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env};
   const productionCsp = buildProductionCsp(env);
+  const buildId = resolveBuildId(env);
   return {
+    // Lets a long-open tab notice that a newer release is live (src/services/appUpdate.ts).
+    define: command === 'build' ? {__APP_BUILD_ID__: JSON.stringify(buildId)} : {},
     plugins: [
       react(),
       tailwindcss(),
@@ -68,6 +77,13 @@ export default defineConfig(({mode}) => {
             '<meta charset="UTF-8" />',
             `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${productionCsp}" />`,
           );
+        },
+      },
+      {
+        name: 'app-version-file',
+        apply: 'build',
+        generateBundle() {
+          this.emitFile({type: 'asset', fileName: 'version.json', source: JSON.stringify({buildId})});
         },
       },
     ],

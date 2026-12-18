@@ -38,7 +38,7 @@ export function NewItemModal({ setIsNewItemModalOpen, handleCreateItem, mutation
             <input id="new-item-modal-field-2"
               type="text"
               required
-              placeholder="VD: SHAMPOO-30ML"
+              placeholder={vi.examples.itemCode}
               value={newItemData.code}
               onChange={(e) => setNewItemData((prev) => ({ ...prev, code: e.target.value }))}
               className="w-full min-h-11 lg:min-h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-sm font-mono uppercase text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-600"
