@@ -57,11 +57,13 @@ import {
 import { hasCapabilityWithLocation } from '../services/permissionService';
 import { validateBookingConflict } from '../services/bookingService';
 import {
+  BOOKING_RANGE_SLICES,
   DATA_SLICES,
   READ_DEFAULTS,
   REALTIME_TABLES,
   defaultReadExtent,
   extendBookingRange,
+  extendStockMovementsSince,
   resolveReadOptions,
   type ReadExtent,
   mergeRefreshScopes,
@@ -605,10 +607,23 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const previousExtent = readExtentRef.current;
     setReadExtent(extended);
     try {
-      await refreshSlices(['bookings'], { throwOnError: true });
+      await refreshSlices(BOOKING_RANGE_SLICES, { throwOnError: true });
     } catch (rangeError) {
       setReadExtent(previousExtent);
       throw rangeError;
+    }
+  }, [refreshSlices, setReadExtent]);
+
+  const ensureStockMovementsSince = useCallback<NonNullable<AppContextType['ensureStockMovementsSince']>>(async (since) => {
+    const extended = extendStockMovementsSince(readExtentRef.current, since);
+    if (!extended) return;
+    const previousExtent = readExtentRef.current;
+    setReadExtent(extended);
+    try {
+      await refreshSlices(['stockMovements'], { throwOnError: true });
+    } catch (loadError) {
+      setReadExtent(previousExtent);
+      throw loadError;
     }
   }, [refreshSlices, setReadExtent]);
 
@@ -968,6 +983,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     logActivity,
     bookingRange: { from: readOptions.bookingFrom, to: readOptions.bookingTo },
     ensureBookingRange,
+    ensureStockMovementsSince,
     closedTaskDays: READ_DEFAULTS.closedTaskDays,
     closedTasksSince: readOptions.closedTasksSince,
     hasMoreActivity: data.activityLogs.length >= readOptions.activityLimit,

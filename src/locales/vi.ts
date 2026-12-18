@@ -678,6 +678,7 @@ export const vi = {
     syncErrorNotice: 'Không thể đồng bộ dữ liệu mới nhất lúc này. Dữ liệu đang hiển thị vẫn được giữ nguyên.',
     retryNow: 'Thử đồng bộ lại',
     bookingIntervalInvalid: 'Thời gian trả phòng phải sau thời gian nhận phòng.',
+    stayTimesReversed: 'Giờ trả phòng phải sớm hơn hoặc bằng giờ nhận phòng, để hai khách ở liền nhau không bị trùng giờ.',
     bookingConflict: 'Không gian đã được đặt hoặc bị khóa bảo trì trong khoảng thời gian này.',
     bookingClosedLocked: 'Đơn đặt chỗ đã đóng nên không thể sửa thông tin hoặc số tiền.',
     bookingDiscountLimit: 'Giảm giá không được vượt quá tổng tiền tạm tính.',

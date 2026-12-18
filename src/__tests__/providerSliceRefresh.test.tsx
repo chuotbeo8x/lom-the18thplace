@@ -188,7 +188,7 @@ describe('Bounded history', () => {
 
     mocked(loadDataSlices).mockResolvedValue({ bookings: [{ id: 'old' }] });
     await act(async () => { await app.ensureBookingRange!(day(-120), day(-90)); });
-    expect(mocked(loadDataSlices).mock.calls[0][1]).toEqual(['bookings']);
+    expect(mocked(loadDataSlices).mock.calls[0][1]).toEqual(['bookings', 'bookingPayments']);
     const options = mocked(loadDataSlices).mock.calls[0][2];
     expect(new Date(options.bookingFrom).getTime()).toBeLessThanOrEqual(new Date(day(-120)).getTime());
     expect(options.bookingTo).toBe(range.to);                 // the window only grows

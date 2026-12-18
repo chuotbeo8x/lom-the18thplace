@@ -111,6 +111,8 @@ export interface AppContextType {
   bookingRange?: { from: string; to: string };
   /** Load bookings for [from, to] too (calendar navigation, older history). */
   ensureBookingRange?: (from: string, to: string) => Promise<void>;
+  /** Load every stock movement on or after `since` too (reports over a period). */
+  ensureStockMovementsSince?: (since: string) => Promise<void>;
   /** Completed/cancelled tasks are loaded for this many recent days... */
   closedTaskDays?: number;
   /** ...i.e. those changed on or after this time (ISO). Open tasks are always loaded. */

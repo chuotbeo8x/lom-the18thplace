@@ -2,6 +2,7 @@ import { useMutation } from '../../hooks/useMutation';
 import { canCreateLocation, canUpdateLocationAtLocation } from '../../services/permissionService';
 import { assertEditSnapshotCurrent } from '../../services/editSnapshotGuard';
 import { sanitizeImageUrl } from '../../services/imageUrl';
+import { stayTimesInOrder } from '../../services/bookingDefaults';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../common/Badge';
@@ -127,6 +128,9 @@ export const LocationsView: React.FC<{
       const isEdit = Boolean(editingLocation);
       const ok = await runMutation(async () => {
         if (!formData.name || !formData.code) return;
+        if (!stayTimesInOrder(formData.defaultCheckInTime, formData.defaultCheckOutTime)) {
+          throw new Error(vi.messages.stayTimesReversed);
+        }
         const safeCoverImage = sanitizeImageUrl(formData.coverImage) || '';
 
         if (editingLocation) {

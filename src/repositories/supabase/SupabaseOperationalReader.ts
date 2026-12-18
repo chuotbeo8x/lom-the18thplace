@@ -45,8 +45,21 @@ export const SupabaseOperationalReader = {
     return closedSince ? scoped.or(`status.in.${OPEN_TASK_STATUSES},updated_at.gte.${closedSince}`) : scoped;
   }, [{ column: 'due_at' }, { column: 'id' }], byId, mapTaskRow),
   assets: (orgId: string): Promise<Asset[]> => projectedRows('read_assets_for_app', orgId, mapAssetRow),
-  bookingPayments: async (orgId: string): Promise<BookingPayment[]> => {
+  /**
+   * Every payment received in [from, to] plus every payment of a booking the same
+   * window shows. Falls back to the older newest-500 read while the RPC is not deployed.
+   */
+  bookingPayments: async (orgId: string, window?: { from: string; to: string }): Promise<BookingPayment[]> => {
     const client = requireSupabase();
+    if (window) {
+      const { data, error } = await client.rpc('read_booking_payments_window_for_app', {
+        p_organization_id: orgId,
+        p_from: window.from,
+        p_to: window.to,
+      });
+      if (!error) return (Array.isArray(data) ? data : []).map(mapBookingPaymentRow);
+      if (!isMissingRpc(error)) throw error;
+    }
     const { data, error } = await client.rpc('read_booking_payments_for_app', { p_organization_id: orgId });
     if (error) {
       if (isMissingRpc(error)) return [];
@@ -78,9 +91,17 @@ export const SupabaseOperationalReader = {
   stockLocations: (orgId: string): Promise<StockLocation[]> => rows('stock_locations', locationSelect, (q) => q.eq('locations.organization_id', orgId), [{ column: 'name' }, { column: 'id' }], byId, mapStockLocationRow),
   stockBalances: (orgId: string): Promise<StockBalance[]> => rows('stock_balances', '*, stock_locations!inner(location_id, locations!inner(organization_id))', (q) => q.eq('stock_locations.locations.organization_id', orgId), [{ column: 'inventory_item_id' }, { column: 'stock_location_id' }], (row) => `${row.inventory_item_id}_${row.stock_location_id}`, mapStockBalanceRow),
   stockMovements: (orgId: string): Promise<StockMovement[]> => projectedRows('read_stock_movements_for_app', orgId, mapStockMovementRow),
-  /** Newest `limit` movements; falls back to the full reader while the RPC is not deployed. */
-  recentStockMovements: async (orgId: string, limit: number): Promise<StockMovement[]> => {
+  /**
+   * Newest `limit` movements, plus every movement on or after `since` when given.
+   * Falls back to the older reads while an RPC is not deployed.
+   */
+  recentStockMovements: async (orgId: string, limit: number, since?: string): Promise<StockMovement[]> => {
     const client = requireSupabase();
+    if (since) {
+      const { data, error } = await client.rpc('read_stock_movements_since_for_app', { p_organization_id: orgId, p_limit: limit, p_since: since });
+      if (!error) return (Array.isArray(data) ? data : []).map(mapStockMovementRow);
+      if (!isMissingRpc(error)) throw error;
+    }
     const { data, error } = await client.rpc('read_stock_movements_recent_for_app', { p_organization_id: orgId, p_limit: limit });
     if (error) {
       if (isMissingRpc(error)) return (await SupabaseOperationalReader.stockMovements(orgId)).slice(0, limit);

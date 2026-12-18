@@ -12,7 +12,7 @@ type SliceLoader<K extends DataSlice> = (organizationId: string, options: ReadOp
 export const SLICE_LOADERS: { [K in DataSlice]: SliceLoader<K> } = {
   spaces: (orgId) => spaceReader.getAll(orgId),
   bookings: (orgId, options) => bookingRepository.getWindow(orgId, options.bookingFrom, options.bookingTo),
-  bookingPayments: SupabaseOperationalReader.bookingPayments,
+  bookingPayments: (orgId, options) => SupabaseOperationalReader.bookingPayments(orgId, { from: options.bookingFrom, to: options.bookingTo }),
   spaceRateRules: SupabaseOperationalReader.spaceRateRules,
   bookingVouchers: SupabaseOperationalReader.bookingVouchers,
   tasks: (orgId, options) => SupabaseOperationalReader.tasks(orgId, options.closedTasksSince),
@@ -23,7 +23,7 @@ export const SLICE_LOADERS: { [K in DataSlice]: SliceLoader<K> } = {
   inventoryItems: SupabaseOperationalReader.inventoryItems,
   stockLocations: SupabaseOperationalReader.stockLocations,
   stockBalances: SupabaseOperationalReader.stockBalances,
-  stockMovements: (orgId, options) => SupabaseOperationalReader.recentStockMovements(orgId, options.stockMovementLimit),
+  stockMovements: (orgId, options) => SupabaseOperationalReader.recentStockMovements(orgId, options.stockMovementLimit, options.stockMovementsSince),
   locationInventorySettings: SupabaseOperationalReader.inventorySettings,
 };
 
