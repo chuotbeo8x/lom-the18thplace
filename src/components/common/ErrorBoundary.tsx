@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { vi } from '../../locales/vi';
 import { reportError } from '../../services/errorReporting';
+import { isStaleBuildError } from '../../services/appUpdate';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -27,6 +28,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
+    // An old tab after a deploy: expected, fixed by reloading, not a bug to report.
+    if (isStaleBuildError(error)) return;
     if (import.meta.env.DEV) {
       console.error(`[LOM] ${this.props.scope} crashed`, error, info.componentStack);
     }
@@ -47,6 +50,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     if (!this.state.error) return this.props.children;
 
     const isApp = this.props.scope === 'app';
+    // Retrying cannot help an old tab: the missing file only comes back with a reload.
+    const needsUpdate = isStaleBuildError(this.state.error);
+    const title = needsUpdate ? vi.errors.updateTitle : isApp ? vi.errors.appTitle : vi.errors.viewTitle;
+    const body = needsUpdate ? vi.errors.updateBody : isApp ? vi.errors.appBody : vi.errors.viewBody;
     return (
       <div
         role="alert"
@@ -57,11 +64,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <AlertTriangle aria-hidden="true" className="mx-auto h-8 w-8 text-amber-700" />
           <h1 className="mt-3 text-lg font-bold text-slate-900">
-            {isApp ? vi.errors.appTitle : vi.errors.viewTitle}
+            {title}
           </h1>
-          <p className="mt-2 text-sm text-slate-500">{isApp ? vi.errors.appBody : vi.errors.viewBody}</p>
+          <p className="mt-2 text-sm text-slate-500">{body}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {!isApp && (
+            {!isApp && !needsUpdate && (
               <button
                 type="button"
                 onClick={this.retry}
@@ -73,7 +80,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <button
               type="button"
               onClick={this.reload}
-              className="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className={needsUpdate
+                ? 'min-h-11 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700'
+                : 'min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'}
             >
               {vi.errors.reload}
             </button>

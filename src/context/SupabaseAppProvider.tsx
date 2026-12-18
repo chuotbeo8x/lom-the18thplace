@@ -177,7 +177,7 @@ export function AccessGate({ state, error, onRetry }: AccessGateProps) {
           <GateLogo />
           <h1 className="text-center text-lg font-bold text-slate-900">The 18th Place</h1>
           <p className="mt-1 text-center text-sm text-slate-600">{vi.screens.auth.dangNhapDeTruyCap}</p>
-          <label htmlFor="supabase-app-provider-field-1" className={labelClass}>Email</label>
+          <label htmlFor="supabase-app-provider-field-1" className={labelClass}>{vi.authErrors.loginEmailLabel}</label>
           <input id="supabase-app-provider-field-1" className={fieldClass} type="email" autoComplete="username" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           <PasswordField id="supabase-app-provider-field-2" label={vi.screens.auth.matKhau} value={password} onChange={setPassword} autoComplete="current-password" />
           {(formError || error) && <p role="alert" className="mt-3 text-sm text-rose-700">{formError || (error ? localizeAppError(error, error) : undefined)}</p>}
@@ -588,7 +588,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return {
       id: data.membership.personId || data.userId,
       organizationId: data.organization.id,
-      name: 'Current user',
+      name: vi.authErrors.unnamedUser,
       phone: '',
       email: '',
       status: 'active',
@@ -668,26 +668,26 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const addLocation: AppContextType['addLocation'] = async (location) => {
     const created = await locationActions.create({ ...location, organizationId: data.organization.id });
-    await logActivity('location', created.id, 'LOCATION_CREATED', `Created location ${created.name}`, created.id);
+    await logActivity('location', created.id, 'LOCATION_CREATED', vi.activityText.locationCreated(created.name), created.id);
     await refresh();
   };
 
   const updateLocation: AppContextType['updateLocation'] = async (location) => {
     const updated = await locationActions.update(location);
-    await logActivity('location', updated.id, 'LOCATION_UPDATED', `Updated location details for ${updated.name}`, updated.id);
+    await logActivity('location', updated.id, 'LOCATION_UPDATED', vi.activityText.locationUpdated(updated.name), updated.id);
     await refresh();
   };
 
   const addSpace: AppContextType['addSpace'] = async (space) => {
     const created = await spaceActions.create(space);
-    await logActivity('space', created.id, 'SPACE_CREATED', `Added space ${created.name}`, created.locationId);
+    await logActivity('space', created.id, 'SPACE_CREATED', vi.activityText.spaceCreated(created.name), created.locationId);
     await refresh();
   };
 
   const updateSpace: AppContextType['updateSpace'] = async (space) => {
     try {
       const updated = await spaceActions.update(space);
-      await logActivity('space', updated.id, 'SPACE_UPDATED', `Updated space ${updated.name}`, updated.locationId);
+      await logActivity('space', updated.id, 'SPACE_UPDATED', vi.activityText.spaceUpdated(updated.name), updated.locationId);
     } finally {
       await refresh();
     }
@@ -698,7 +698,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (!target) throw new Error(vi.screens.auth.khongTimThayKhongGian);
     try {
       const updated = await spaceActions.updateStatuses(spaceId, operational, occupancy, housekeeping);
-      await logActivity('space', updated.id, 'SPACE_UPDATED', `Updated space ${updated.name}`, updated.locationId);
+      await logActivity('space', updated.id, 'SPACE_UPDATED', vi.activityText.spaceUpdated(updated.name), updated.locationId);
     } finally {
       await refresh();
     }

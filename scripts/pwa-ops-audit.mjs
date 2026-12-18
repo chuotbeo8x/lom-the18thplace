@@ -178,7 +178,7 @@ async function main() {
       assert.ok(shellUrls.some((u) => new URL(u).pathname === expected), `Missing ${expected} in shell cache`);
     }
 
-    const assetUrls = cacheReport['the18thplace-assets-v1'] || [];
+    const assetUrls = cacheReport['the18thplace-assets-v2'] || [];
     assert.ok(
       assetUrls.some((u) => new URL(u).pathname.startsWith('/assets/')),
       'Expected hashed /assets/* files in runtime asset cache',

@@ -8,6 +8,7 @@ import { AssetsView } from '../components/views/AssetsView';
 import { InventoryView } from '../components/views/InventoryView';
 import { ActivityView } from '../components/views/ActivityView';
 import { SearchableSelect } from '../components/common/SearchableSelect';
+import { vi as locale } from '../locales/vi';
 
 const originalWindow = (globalThis as any).window;
 const originalDocument = (globalThis as any).document;
@@ -148,7 +149,9 @@ describe('responsive UI Phase 3 resource management', () => {
     const search = tree.root.findByType('input');
     expect(search.props.className).toContain('min-h-11');
     expect(withClass(tree, 'min-[430px]:flex-row').length).toBeGreaterThanOrEqual(2);
-    expect(withClass(tree, 'break-all').length).toBe(1);
+    // An unknown action code is no longer printed raw: staff see a plain label that wraps.
+    expect(JSON.stringify(tree.toJSON())).toContain(locale.activityText.otherAction);
+    expect(JSON.stringify(tree.toJSON())).not.toContain('BOOKING_STATUS_UPDATED_WITH_A_VERY_LONG_ACTION_IDENTIFIER"]');
     expect(withClass(tree, 'break-words').length).toBeGreaterThan(0);
     await act(async () => tree.unmount());
   });

@@ -1,4 +1,5 @@
 import type { Asset, MaintenanceIssue, Space } from '../types';
+import { vi } from '../locales/vi';
 
 /**
  * Short, human-readable reference for a record whose id is a UUID: the last six
@@ -26,5 +27,5 @@ export function maintenanceIssueTitle(
   if (space) return space.name;
   const asset = issue.assetId ? assets.find((a) => a.id === issue.assetId) : undefined;
   if (asset) return asset.name;
-  return 'Khu vực chung';
+  return vi.generalArea;
 }

@@ -7,6 +7,7 @@ import { BookingsView } from '../components/views/BookingsView';
 import { PeopleView } from '../components/views/PeopleView';
 import { AppShell } from '../components/layout/AppShell';
 import { useMutation } from '../hooks/useMutation';
+import { vi as locale } from '../locales/vi';
 
 const originalWindow = (globalThis as any).window;
 const originalDocument = (globalThis as any).document;
@@ -42,7 +43,7 @@ describe('Supabase mutation UI regressions',()=>{
     await act(async()=>{void form.props.onSubmit({preventDefault(){}})});expect(calls).toBe(1);
     await act(async()=>{reject(new Error('Access revoked'));await pending!});
     expect(tree.root.findAllByType('form').length).toBe(1);
-    expect(tree.root.findAllByProps({role:'alert'}).some(n=>n.children.includes('Access revoked'))).toBe(true);
+    expect(tree.root.findAllByProps({role:'alert'}).some(n=>n.children.includes(locale.messages.operationFailed))).toBe(true);
     await act(async()=>tree.unmount());
   });
   it('disables people mutations for non-admin staff',async()=>{

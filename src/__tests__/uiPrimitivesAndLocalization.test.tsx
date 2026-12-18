@@ -11,10 +11,10 @@ import { vi as locale } from '../locales/vi';
 const textOf = (node: any): string => (typeof node === 'string' ? node : (node?.children ?? []).map(textOf).join(''));
 
 describe('errorLocalization', () => {
-  it('preserves existing Vietnamese messages and clean domain errors', () => {
+  it('keeps Vietnamese messages and never shows an unknown English one', () => {
     expect(localizeAppError(new Error('Checklist chưa hoàn tất.'))).toBe('Checklist chưa hoàn tất.');
-    expect(localizeAppError(new Error('Access revoked'))).toBe('Access revoked');
-    expect(localizeAppError(new Error('phase1 query failed'))).toBe('phase1 query failed');
+    expect(localizeAppError(new Error('Access revoked'))).toBe(locale.messages.operationFailed);
+    expect(localizeAppError(new Error('phase1 query failed'))).toBe(locale.messages.operationFailed);
   });
 
   it('translates Postgres, RLS, network, and domain English errors to Vietnamese', () => {

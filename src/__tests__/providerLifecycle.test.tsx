@@ -133,7 +133,9 @@ describe('mounted Supabase provider lifecycle', () => {
     await tick(80);
     expect(text()).not.toContain('First organization');
     expect(text()).toContain('Không thể tải dữ liệu');
-    expect(text()).toContain('phase1 query failed');
+    // The raw technical error is not shown to staff.
+    expect(text()).not.toContain('phase1 query failed');
+    expect(text()).toContain('Không tải được dữ liệu, hãy thử lại.');
   });
 
   it('does not perform periodic membership reads in hidden tabs and revalidates on return', async () => {
