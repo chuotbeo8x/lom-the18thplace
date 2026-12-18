@@ -20,7 +20,7 @@ type TaskStatus = (typeof TASK_STATUSES)[number];
 
 /** Buttons in BookingsView.bookingActions / TodayView. */
 const BOOKING_UI: Record<BookingStatus, BookingStatus[]> = {
-  draft: ['confirmed', 'cancelled'],
+  draft: ['cancelled'],
   inquiry: ['confirmed', 'cancelled'],
   pending: ['confirmed', 'cancelled'],
   confirmed: ['checked_in', 'no_show', 'cancelled'],
@@ -56,10 +56,9 @@ const TASK_UI: Record<TaskStatus, TaskStatus[]> = {
 
 /**
  * Differences found on the first run (Dec 18). Format: entity path | from → to | ui→db.
+ * The Confirm button on a draft (shown on screen, refused by the database) was removed on Dec 18.
  */
 const KNOWN_DIFFERENCES: Record<string, string> = {
-  'booking status button | draft → confirmed | ui allow → db deny':
-    'Finding: BookingsView shows Confirm on a draft, set_booking_status only lets a draft move to inquiry, pending or cancelled. Low impact while the app creates no drafts.',
   'booking status button | draft → inquiry | ui deny → db allow': 'Database is looser than the screen; no screen offers it.',
   'booking status button | draft → pending | ui deny → db allow': 'Database is looser than the screen; no screen offers it.',
   'booking status button | inquiry → pending | ui deny → db allow': 'Database is looser than the screen; no screen offers it.',

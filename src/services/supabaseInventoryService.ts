@@ -1,5 +1,6 @@
 import { requireSupabase } from '../lib/supabase';
 import type { RecordStockMovementParams } from '../repositories/types';
+import { rpcWithClientRequestId, type ClientRequestOptions } from './clientRequestKey';
 
 function referenceArgs(params: RecordStockMovementParams) {
   const referenceId = params.referenceId ?? null;
@@ -34,7 +35,8 @@ async function resolveCanonicalMovementLocationId(
 
 export class SupabaseInventoryService {
   static async recordStockMovement(
-    params: RecordStockMovementParams
+    params: RecordStockMovementParams,
+    options?: ClientRequestOptions
   ): Promise<{ success: boolean; movementId?: string; error?: string }> {
     if (!Number.isFinite(params.quantity) || params.quantity <= 0) {
       return { success: false, error: 'Số lượng biến động phải lớn hơn 0.' };
@@ -43,7 +45,7 @@ export class SupabaseInventoryService {
     try {
       const client = requireSupabase();
       const canonicalLocationId = await resolveCanonicalMovementLocationId(client, params);
-      const { data, error } = await client.rpc('record_stock_movement', {
+      const { data, error } = await rpcWithClientRequestId(client, 'record_stock_movement', {
         p_location_id: canonicalLocationId,
         p_inventory_item_id: params.inventoryItemId,
         p_type: params.type,
@@ -54,7 +56,7 @@ export class SupabaseInventoryService {
         p_reason: params.reason ?? null,
         p_note: params.note ?? null,
         ...referenceArgs(params),
-      });
+      }, options);
 
       return error
         ? { success: false, error: error.message }

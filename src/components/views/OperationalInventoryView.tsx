@@ -28,7 +28,7 @@ export const OperationalInventoryView: React.FC = () => {
     loadMoreStockMovements,
     recordStockMovement,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [isConsumptionOpen, setIsConsumptionOpen] = useState(false);
@@ -122,22 +122,23 @@ export const OperationalInventoryView: React.FC = () => {
           return;
         }
 
-        const result = await recordStockMovement({
+        const movement = {
           locationId: form.locationId,
           inventoryItemId: item.id,
-          type: 'consumption',
+          type: 'consumption' as const,
           fromStockLocationId: stockLocation.id,
           toStockLocationId: undefined,
           quantity: qty,
           unit: item.baseUnit,
           reason: form.reason.trim() || undefined,
           note: undefined,
-          referenceType: 'manual',
-        });
+          referenceType: 'manual' as const,
+        };
+        const result = await recordStockMovement(movement, requestOptions(movement));
 
         if (!result.success) {
           setConsumptionError(result.error || vi.screens.operationalInventory.khongTheGhiNhanSu);
-          return;
+          return false;
         }
         submitted = true;
         setIsConsumptionOpen(false);

@@ -46,6 +46,8 @@ export interface ReadOptions {
   closedTasksSince: string;
   activityLimit: number;
   stockMovementLimit: number;
+  /** Also read every stock movement on or after this time (ISO), beyond the newest N. */
+  stockMovementsSince?: string;
 }
 
 /** What the user has asked to see beyond the defaults during this session. */
@@ -54,6 +56,7 @@ export interface ReadExtent {
   bookingTo?: string;
   activityLimit: number;
   stockMovementLimit: number;
+  stockMovementsSince?: string;
 }
 
 export const defaultReadExtent = (): ReadExtent => ({
@@ -75,7 +78,21 @@ export function resolveReadOptions(extent: ReadExtent, now: Date = new Date()): 
     closedTasksSince: dayStart(now.getTime() - READ_DEFAULTS.closedTaskDays * DAY_MS),
     activityLimit: extent.activityLimit,
     stockMovementLimit: extent.stockMovementLimit,
+    stockMovementsSince: extent.stockMovementsSince,
   };
+}
+
+/**
+ * Datasets read for the booking window. Payments follow their bookings, so a report
+ * over a period always has every payment of the stays it shows.
+ */
+export const BOOKING_RANGE_SLICES: DataSlice[] = ['bookings', 'bookingPayments'];
+
+/** Read stock movements back to `since` as well; returns null when already covered. */
+export function extendStockMovementsSince(extent: ReadExtent, since: string): ReadExtent | null {
+  const wanted = dayStart(new Date(since).getTime());
+  if (extent.stockMovementsSince && extent.stockMovementsSince <= wanted) return null;
+  return { ...extent, stockMovementsSince: wanted };
 }
 
 /** Widen the booking window to cover [from, to]; returns null when already covered. */

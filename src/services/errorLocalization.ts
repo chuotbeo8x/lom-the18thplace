@@ -6,6 +6,7 @@ const ERROR_MAPPINGS: Array<[RegExp, string]> = [
   [/failed to fetch|networkerror|network request failed|load failed|fetch error|err_network/i, vi.messages.networkError],
   [/not authorized|permission denied|not_authorized|staff_not_authorized|row-level security/i, vi.messages.permissionDenied],
   [/password change required/i, vi.messages.passwordChangeRequired],
+  [/locations_check_out_not_after_check_in/i, vi.messages.stayTimesReversed],
   [/invalid booking interval|check-?out.*after check-?in/i, vi.messages.bookingIntervalInvalid],
   [/overlap|exclusion|space_reservations.*excl|conflict|xung đột/i, vi.messages.bookingConflict],
   [/closed booking|financial fields are locked|cannot modify stay dates/i, vi.messages.bookingClosedLocked],

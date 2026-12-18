@@ -5,14 +5,15 @@
  * what the app does when live updates reconnect, when the browser comes back online, when the
  * read that follows a save fails, and which saves ask the server to send notifications now.
  * Rows marked "Finding" record behaviour seen on Dec 18 that looks like a gap; a change in any
- * row fails the test so it gets a second look.
+ * row fails the test so it gets a second look. The reconnect and read-after-save gaps were
+ * fixed on Dec 18 and their rows now state the fixed behaviour.
  */
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SupabaseAppProvider } from '../context/SupabaseAppProvider';
 import { loadSupabaseBootstrap } from '../services/supabaseBootstrapService';
-import { subscribeSupabaseAuth } from '../services/supabaseAuthService';
+import { isTransientAuthNetworkError, subscribeSupabaseAuth } from '../services/supabaseAuthService';
 import { loadDataSlices } from '../services/dataSliceLoader';
 import { requireSupabase } from '../lib/supabase';
 import { useApp } from '../context/AppContext';
@@ -73,6 +74,7 @@ beforeEach(() => {
   (globalThis as any).document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
   mocked(subscribeSupabaseAuth).mockImplementation((callback) => { auth = callback; return () => {}; });
   mocked(loadSupabaseBootstrap).mockResolvedValue(ready());
+  mocked(isTransientAuthNetworkError).mockReturnValue(false);
   mocked(loadDataSlices).mockResolvedValue({});
   const query: any = {
     select: () => query, eq: () => query, insert: () => query, update: () => query,
@@ -112,29 +114,38 @@ afterEach(async () => {
 });
 
 describe('Live updates and reconnecting', () => {
-  it('Finding: after live updates drop and reconnect, the app does not re-read what changed meanwhile', async () => {
+  it('after live updates drop and reconnect, the app re-reads what changed meanwhile, once', async () => {
     await mountReady();
-    const before = reads();
+    const before = mocked(loadSupabaseBootstrap).mock.calls.length;
     await act(async () => { channelStatus('CHANNEL_ERROR'); });
     await act(async () => { channelStatus('SUBSCRIBED'); });
+    await act(async () => { window.dispatchEvent(new Event('online')); });
     await tick(5_000);
-    expect(reads()).toBe(before);
+    expect(mocked(loadSupabaseBootstrap).mock.calls.length).toBe(before + 1);
   });
 
-  it('Finding: when the browser comes back online, the app does not re-read its data', async () => {
+  it('when the browser comes back online, the app re-reads its data', async () => {
     await mountReady();
-    const before = reads();
+    const before = mocked(loadSupabaseBootstrap).mock.calls.length;
     await act(async () => { window.dispatchEvent(new Event('offline')); });
     await act(async () => { window.dispatchEvent(new Event('online')); });
+    await tick(5_000);
+    expect(mocked(loadSupabaseBootstrap).mock.calls.length).toBe(before + 1);
+  });
+
+  it('the first connection does not trigger an extra read', async () => {
+    await mountReady();
+    const before = reads();
     await tick(5_000);
     expect(reads()).toBe(before);
   });
 });
 
 describe('The read that follows a save', () => {
-  it('Finding: if the read after a saved payment fails, the save reports success but the whole app drops to the error screen', async () => {
+  it('if the read after a saved payment fails, the save reports success and the app keeps the screen with a sync notice', async () => {
     await mountReady();
     expect(text()).toContain('ready|bookings:1');
+    mocked(isTransientAuthNetworkError).mockImplementation((error) => error instanceof TypeError);
     mocked(loadSupabaseBootstrap).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     let saved: string | undefined;
     await act(async () => {
@@ -142,7 +153,8 @@ describe('The read that follows a save', () => {
     });
     expect(saved).toBe('record_booking_payment-id');
     expect(rpcCalls).toContain('record_booking_payment');
-    expect(text()).not.toContain('ready|bookings');
+    expect(text()).toContain('ready|bookings:1');
+    expect(app.syncError).toBeTruthy();
   });
 
   it('a failed activity log after a saved asset does not turn the save into an error', async () => {

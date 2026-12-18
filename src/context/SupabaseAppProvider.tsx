@@ -57,11 +57,13 @@ import {
 import { hasCapabilityWithLocation } from '../services/permissionService';
 import { validateBookingConflict } from '../services/bookingService';
 import {
+  BOOKING_RANGE_SLICES,
   DATA_SLICES,
   READ_DEFAULTS,
   REALTIME_TABLES,
   defaultReadExtent,
   extendBookingRange,
+  extendStockMovementsSince,
   resolveReadOptions,
   type ReadExtent,
   mergeRefreshScopes,
@@ -402,6 +404,15 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setCurrentLocationId(current => result.state === 'ready' && result.data?.locations.some(l => l.id === current) ? current : null);
     }, (failure) => {
       const localized = localizeAppError(failure, vi.screens.auth.khongTheTaiDuLieu2);
+      // A re-read that fails only because the network dropped (for example right
+      // after a save) keeps what is on screen and shows the sync notice. Any other
+      // failure still clears the old data, so a refused or broken read never leaves
+      // stale data on screen. Paths that must not keep old data (account or access
+      // change) clear it before reading.
+      if (dataRef.current && isTransientAuthNetworkError(failure)) {
+        setSyncError(localizeAppError(failure, vi.messages.syncErrorNotice));
+        return;
+      }
       setData(null);
       setCurrentLocationId(null);
       setGateState('error');
@@ -417,6 +428,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
         // A different account starts from the default history bounds.
         readExtentRef.current = defaultReadExtent();
         setReadExtentState(readExtentRef.current);
+        dataRef.current = null;
         setData(null);
         setCurrentLocationId(null);
         setGateState(state.user ? 'loading' : 'signed_out');
@@ -461,6 +473,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
             userData.user.app_metadata?.must_change_password === true
           ) {
             refreshRef.current?.invalidate();
+            dataRef.current = null;
             setData(null);
             setCurrentLocationId(null);
             setGateState('loading');
@@ -478,6 +491,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
         const actual = member && JSON.stringify({ roles: member.roles, locations: (member.membership_locations ?? []).map((l: { location_id: string }) => l.location_id).sort() });
         if (accessError || !member || actual !== expected) {
           refreshRef.current?.invalidate();
+          dataRef.current = null;
           setData(null);
           setCurrentLocationId(null);
           setGateState('loading');
@@ -523,29 +537,45 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
       ) {
         tableScope = mergeRefreshScopes(tableScope, ['stockMovements']);
       }
-      pending = mergeRefreshScopes(pending, tableScope);
+      scheduleScope(tableScope);
+    };
+    function scheduleScope(scope: RefreshScope) {
+      pending = mergeRefreshScopes(pending, scope);
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
-        const scope = pending;
+        const next = pending;
         pending = null;
-        if (scope === 'all') void refresh();
-        else if (scope) void refreshSlices(scope);
+        if (next === 'all') void refresh();
+        else if (next) void refreshSlices(next);
       }, 80);
-    };
+    }
 
     setRealtimeStatus('connecting');
     let channel = client.channel(`lom-operational-${data.organization.id}`);
     for (const table of REALTIME_TABLES) {
       channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => scheduleRefresh(table));
     }
+    // Changes made while live updates or the network were down never arrive as
+    // events, so a reconnect or the browser coming back online re-reads everything.
+    let missedEvents = false;
     channel.subscribe((status: string) => {
-      if (status === 'SUBSCRIBED') setRealtimeStatus('connected');
-      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setRealtimeStatus('disconnected');
-      else setRealtimeStatus('connecting');
+      if (status === 'SUBSCRIBED') {
+        setRealtimeStatus('connected');
+        if (missedEvents) {
+          missedEvents = false;
+          scheduleScope('all');
+        }
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        missedEvents = true;
+        setRealtimeStatus('disconnected');
+      } else setRealtimeStatus('connecting');
     });
+    const handleOnline = () => scheduleScope('all');
+    window.addEventListener('online', handleOnline);
 
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
+      window.removeEventListener('online', handleOnline);
       void client.removeChannel(channel);
     };
   }, [data?.organization.id, data?.userId, gateState, refresh, refreshSlices]);
@@ -577,10 +607,23 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const previousExtent = readExtentRef.current;
     setReadExtent(extended);
     try {
-      await refreshSlices(['bookings'], { throwOnError: true });
+      await refreshSlices(BOOKING_RANGE_SLICES, { throwOnError: true });
     } catch (rangeError) {
       setReadExtent(previousExtent);
       throw rangeError;
+    }
+  }, [refreshSlices, setReadExtent]);
+
+  const ensureStockMovementsSince = useCallback<NonNullable<AppContextType['ensureStockMovementsSince']>>(async (since) => {
+    const extended = extendStockMovementsSince(readExtentRef.current, since);
+    if (!extended) return;
+    const previousExtent = readExtentRef.current;
+    setReadExtent(extended);
+    try {
+      await refreshSlices(['stockMovements'], { throwOnError: true });
+    } catch (loadError) {
+      setReadExtent(previousExtent);
+      throw loadError;
     }
   }, [refreshSlices, setReadExtent]);
 
@@ -725,8 +768,8 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return { success: true };
   };
 
-  const addTask: AppContextType['addTask'] = async (task) => {
-    await createTask({ ...task, organizationId: data.organization.id });
+  const addTask: AppContextType['addTask'] = async (task, options) => {
+    await createTask({ ...task, organizationId: data.organization.id }, options);
     await refresh();
     kickNotificationDrain(data.organization.id);
   };
@@ -751,8 +794,8 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const addIssue: AppContextType['addIssue'] = async (issue) => {
-    await createMaintenanceIssue({ ...issue, organizationId: data.organization.id });
+  const addIssue: AppContextType['addIssue'] = async (issue, options) => {
+    await createMaintenanceIssue({ ...issue, organizationId: data.organization.id }, options);
     await refresh();
     kickNotificationDrain(data.organization.id);
   };
@@ -767,8 +810,8 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const recordBookingPayment: NonNullable<AppContextType['recordBookingPayment']> = async (params) => {
-    const id = await recordBookingPaymentAction(params);
+  const recordBookingPayment: NonNullable<AppContextType['recordBookingPayment']> = async (params, options) => {
+    const id = await recordBookingPaymentAction(params, options);
     await refresh();
     return id;
   };
@@ -825,14 +868,14 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await refresh();
   };
 
-  const recordStockMovement: AppContextType['recordStockMovement'] = async (params) => {
+  const recordStockMovement: AppContextType['recordStockMovement'] = async (params, options) => {
     const fullParams: RecordStockMovementParams = {
       ...params,
       organizationId: data.organization.id,
       performedBy: currentUser.id,
       actorName: currentUser.name,
     };
-    const result = await SupabaseInventoryService.recordStockMovement(fullParams);
+    const result = await SupabaseInventoryService.recordStockMovement(fullParams, options);
     // Even a transport failure can be ambiguous after a server-side commit.
     // Canonical re-read resolves the presentation without inventing success.
     await refresh();
@@ -940,6 +983,7 @@ export const SupabaseAppProvider: React.FC<{ children: React.ReactNode }> = ({ c
     logActivity,
     bookingRange: { from: readOptions.bookingFrom, to: readOptions.bookingTo },
     ensureBookingRange,
+    ensureStockMovementsSince,
     closedTaskDays: READ_DEFAULTS.closedTaskDays,
     closedTasksSince: readOptions.closedTasksSince,
     hasMoreActivity: data.activityLogs.length >= readOptions.activityLimit,

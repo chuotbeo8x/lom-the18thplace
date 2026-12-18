@@ -215,7 +215,7 @@ export const screens = {
     thangNay: "Tháng này",
     thangTruoc: "Tháng trước",
     quyNay: "Quý này",
-    tatCaDaTai: "Tất cả đã tải",
+    tatCaDaTai: "Tất cả",
     xuatCsv: "Xuất CSV",
     tongTienDon: "Tổng tiền đơn",
     daThu: "Đã thu",

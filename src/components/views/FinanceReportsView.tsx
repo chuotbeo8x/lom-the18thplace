@@ -16,6 +16,7 @@ import { formatCurrency, getLocalizedStatus, vi } from '../../locales/vi';
 import { downloadCsv } from '../../services/csvExport';
 import { shortCode } from '../../services/displayCodes';
 import { formatOperationalDate, formatOperationalDateTime } from '../../services/operationalPresentation';
+import { getPresetBounds, presetLoadRange, type DatePreset } from '../../services/financeReportRange';
 import { canEditMaintenanceCost, canRecordBookingPayment } from '../../services/permissionService';
 import type { Booking, BookingPayment, BookingPaymentType, MaintenanceIssue, PaymentMethod } from '../../types';
 import { Badge } from '../common/Badge';
@@ -25,35 +26,10 @@ import { Notice, type NoticeMessage } from '../common/Notice';
 import { SearchableSelect } from '../common/SearchableSelect';
 import { StatCard } from '../common/StatCard';
 
-type DatePreset = 'this_month' | 'last_month' | 'quarter' | 'all';
 type FinanceTab = 'bookings_ar' | 'ledger' | 'costs_assets' | 'inventory';
 
 const EXCLUDED_REVENUE_STATUSES = new Set(['draft', 'inquiry', 'cancelled', 'no_show']);
 const EXCLUDED_REVENUE_TYPES = new Set(['internal', 'maintenance_block']);
-
-function getPresetBounds(preset: DatePreset): { fromMs: number; toMs: number } {
-  if (preset === 'all') return { fromMs: -Infinity, toMs: Infinity };
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  if (preset === 'this_month') {
-    return {
-      fromMs: new Date(y, m, 1, 0, 0, 0, 0).getTime(),
-      toMs: new Date(y, m + 1, 0, 23, 59, 59, 999).getTime(),
-    };
-  }
-  if (preset === 'last_month') {
-    return {
-      fromMs: new Date(y, m - 1, 1, 0, 0, 0, 0).getTime(),
-      toMs: new Date(y, m, 0, 23, 59, 59, 999).getTime(),
-    };
-  }
-  const quarterStartMonth = Math.floor(m / 3) * 3;
-  return {
-    fromMs: new Date(y, quarterStartMonth, 1, 0, 0, 0, 0).getTime(),
-    toMs: new Date(y, quarterStartMonth + 3, 0, 23, 59, 59, 999).getTime(),
-  };
-}
 
 function inRange(iso: string | undefined, bounds: { fromMs: number; toMs: number }): boolean {
   if (!iso) return bounds.fromMs === -Infinity;
@@ -74,10 +50,11 @@ export const FinanceReportsView: React.FC = () => {
     stockMovements,
     bookingRange,
     ensureBookingRange,
+    ensureStockMovementsSince,
     recordBookingPayment,
     updateMaintenanceCost,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
 
   const [preset, setPreset] = useState<DatePreset>('this_month');
   const [locationFilter, setLocationFilter] = useState<string>('all');
@@ -107,26 +84,26 @@ export const FinanceReportsView: React.FC = () => {
   const [costForm, setCostForm] = useState<{ cost: string; note: string }>({ cost: '', note: '' });
 
   const loadPresetRange = useCallback(async (targetPreset: DatePreset) => {
-    if (!ensureBookingRange || targetPreset === 'this_month') {
+    const { from, to } = presetLoadRange(targetPreset);
+    const loads = [
+      // The default window already covers this month's bookings and payments.
+      targetPreset !== 'this_month' ? ensureBookingRange?.(from, to) : undefined,
+      ensureStockMovementsSince?.(from),
+    ].filter(Boolean);
+    if (loads.length === 0) {
       setRangeError(null);
       return;
     }
-    const targetBounds = getPresetBounds(targetPreset);
-    const nowIso = new Date().toISOString();
-    const fromIso = Number.isFinite(targetBounds.fromMs)
-      ? new Date(targetBounds.fromMs).toISOString()
-      : new Date(Date.now() - 365 * 86_400_000).toISOString();
-    const toIso = Number.isFinite(targetBounds.toMs) ? new Date(targetBounds.toMs).toISOString() : nowIso;
     setRangeLoading(true);
     setRangeError(null);
     try {
-      await ensureBookingRange(fromIso, toIso);
+      await Promise.all(loads);
     } catch (err) {
       setRangeError(err instanceof Error && err.message ? err.message : vi.screens.finance.taiDuLieuKyThatBai);
     } finally {
       setRangeLoading(false);
     }
-  }, [ensureBookingRange]);
+  }, [ensureBookingRange, ensureStockMovementsSince]);
 
   useEffect(() => {
     void loadPresetRange(preset);
@@ -306,14 +283,15 @@ export const FinanceReportsView: React.FC = () => {
         if (!Number.isFinite(amount) || amount <= 0) {
           throw new Error(vi.screens.operationalInventory.soLuongPhaiLonHon);
         }
-        await recordBookingPayment({
+        const payment = {
           bookingId: paymentModalBooking.id,
           type: paymentForm.type,
           amount,
           method: paymentForm.method,
           referenceNo: paymentForm.referenceNo || undefined,
           note: paymentForm.note || undefined,
-        });
+        };
+        await recordBookingPayment(payment, requestOptions(payment));
         setPaymentModalBooking(null);
       });
       if (ok) setNotice({ tone: 'success', text: vi.screens.finance.daGhiNhanGiaoDich });

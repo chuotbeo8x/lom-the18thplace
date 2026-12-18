@@ -414,6 +414,7 @@ describe('Staff Mobile Modes (Basic Field Staff + Reception Shift)', () => {
         description: 'Den hanh lang hong',
         status: 'reported',
       }),
+      expect.objectContaining({ clientRequestId: expect.any(String) }),
     );
   });
 

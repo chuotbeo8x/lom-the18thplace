@@ -101,7 +101,7 @@ export const BookingsView: React.FC = () => {
     bookingRange,
     ensureBookingRange,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
 
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -445,14 +445,15 @@ export const BookingsView: React.FC = () => {
       if (!Number.isFinite(amount) || amount <= 0) {
         throw new Error(vi.screens.operationalInventory.soLuongPhaiLonHon);
       }
-      await recordBookingPayment({
+      const payment = {
         bookingId: paymentModalBooking.id,
         type: paymentForm.type,
         amount,
         method: paymentForm.method,
         referenceNo: paymentForm.referenceNo || undefined,
         note: paymentForm.note || undefined,
-      });
+      };
+      await recordBookingPayment(payment, requestOptions(payment));
       setPaymentModalBooking(null);
       setNotice({ tone: 'success', text: vi.messages.saveSuccess });
     });
@@ -548,7 +549,8 @@ export const BookingsView: React.FC = () => {
             <CreditCard className="w-3.5 h-3.5" /> {vi.screens.bookings.chiTietThanhToan}
           </button>
         )}
-        {['draft', 'inquiry', 'pending'].includes(bk.bookingStatus) && (
+        {/* A draft cannot be confirmed directly; the database only moves it to inquiry, pending or cancelled. */}
+        {['inquiry', 'pending'].includes(bk.bookingStatus) && (
           <button disabled={blocked} onClick={() => handleStatusChange(bk, 'confirmed')} className="min-h-10 rounded-md px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">{vi.common.confirm}</button>
         )}
         {bk.bookingStatus === 'confirmed' && (

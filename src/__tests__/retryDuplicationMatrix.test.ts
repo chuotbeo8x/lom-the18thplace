@@ -8,10 +8,13 @@
  * - 'refused': the database rejected it
  * - 'no change': it was accepted but changed nothing
  * The expected table records what was seen on Dec 18; a change in any row fails the test.
+ *
+ * The second test sends the same requests with the duplicate key the app now adds to
+ * every payment, stock movement, Task and issue report (migration 20261218100000).
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { MatrixDb } from './matrix/pgliteHarness';
-import { LOC_A, LocationObjects, MatrixFixture, OWNER_USER, seedMatrixFixture } from './matrix/matrixFixture';
+import { LOC_A, LocationObjects, MatrixFixture, OWNER_USER, SUBJECTS, seedMatrixFixture } from './matrix/matrixFixture';
 
 type Outcome = 'duplicate' | 'refused' | 'no change';
 
@@ -89,6 +92,8 @@ const CASES: RetryCase[] = [
 ];
 
 const EXPECTED: Record<string, Outcome> = {
+  // Without a key the database still saves twice. The app now always sends a key
+  // for these seven saves; the next test shows the key stops the repeat.
   // Finding: money is recorded twice; the reference number is not used to spot a repeat.
   'record a cash deposit': 'duplicate',
   'record a bank transfer with the same reference number': 'duplicate',
@@ -151,4 +156,74 @@ it('a save sent twice is handled as recorded', async () => {
     await m.exec('rollback');
   }
   expect(seen).toEqual(EXPECTED);
+}, 120_000);
+
+/** The saves that wrote twice without a key. */
+const KEYED_CASES = CASES.filter((c) => EXPECTED[c.key] === 'duplicate');
+
+/** Adds the app's duplicate key as the last, named argument of the call. */
+function withKey(sql: string, key: string) {
+  return `${sql.slice(0, -1)},p_client_request_id=>'${key}')`;
+}
+
+it('a save sent twice with the same key is saved once', async () => {
+  const at = f.at[LOC_A];
+  const seen: Record<string, Outcome | string> = {};
+  await m.exec('begin');
+  try {
+    for (const c of KEYED_CASES) {
+      await m.isolated(async () => {
+        await m.asUser(OWNER_USER);
+        await c.setup?.(m, f, at);
+        const first = await m.attempt(withKey(c.sql(f, at), 'form-1.abc'));
+        if (!first.ok) {
+          seen[c.key] = `first request failed: ${first.error}`;
+          return;
+        }
+        const afterFirst = await measure(c.measure(f, at));
+        const second = await m.attempt(withKey(c.sql(f, at), 'form-1.abc'));
+        const afterSecond = await measure(c.measure(f, at));
+        if (second.ok && JSON.stringify(second.rows) !== JSON.stringify(first.rows)) {
+          seen[c.key] = 'second request returned a different record';
+          return;
+        }
+        seen[c.key] = !second.ok ? 'refused' : afterSecond > afterFirst ? 'duplicate' : 'no change';
+      });
+    }
+  } finally {
+    await m.exec('rollback');
+  }
+  expect(seen).toEqual(Object.fromEntries(KEYED_CASES.map((c) => [c.key, 'no change'])));
+}, 120_000);
+
+it('a new key saves again, and one person cannot reuse another person\'s key', async () => {
+  const at = f.at[LOC_A];
+  const manager = SUBJECTS.find((s) => s.key === 'location_manager');
+  expect(manager).toBeDefined();
+  const payment = (key: string) => withKey(
+    `select public.record_booking_payment('${at.booking}','deposit',100000,'cash',null,null,'2030-01-05T10:00:00Z')`,
+    key,
+  );
+  const count = `select count(*)::text v from public.booking_payments where booking_id = '${at.booking}'`;
+  await m.exec('begin');
+  try {
+    await m.isolated(async () => {
+      await m.asUser(OWNER_USER);
+      const first = await m.attempt(payment('form-1.abc'));
+      expect(first.ok).toBe(true);
+      // After a successful save the app starts a new key, so a second equal deposit is kept.
+      const again = await m.attempt(payment('form-2.abc'));
+      expect(again.ok).toBe(true);
+      expect(await measure(count)).toBe(2);
+      // Keys belong to the person who sent them.
+      await m.asUser(manager!.user);
+      const other = await m.attempt(payment('form-1.abc'));
+      expect(other.ok).toBe(true);
+      expect(JSON.stringify(other.rows)).not.toBe(JSON.stringify(first.rows));
+      await m.asUser(OWNER_USER);
+      expect(await measure(count)).toBe(3);
+    });
+  } finally {
+    await m.exec('rollback');
+  }
 }, 120_000);

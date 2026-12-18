@@ -141,6 +141,21 @@ export async function quotePublicBooking(sql: any, input: QuotePublicBookingInpu
   }
 }
 
+export async function findPublicBookingReplay(
+  sql: any,
+  idempotencyKey: string,
+  requestHash: string,
+): Promise<unknown | null> {
+  try {
+    const [row] = await sql`
+      select private.public_booking_replay(${idempotencyKey}, ${requestHash}) as booking
+    `;
+    return row?.booking ?? null;
+  } catch (err) {
+    mapSqlError(err);
+  }
+}
+
 export async function createPublicBooking(
   sql: any,
   input: CreatePublicBookingInput,

@@ -46,7 +46,7 @@ describe('Supabase-only backend boundaries', () => {
   it('routes canonical stock movement through the trusted RPC', () => {
     const service = readSrc('services/supabaseInventoryService.ts');
 
-    expect(service).toContain("rpc('record_stock_movement'");
+    expect(service).toMatch(/rpc(?:WithClientRequestId\(client, |\()'record_stock_movement'/);
     expect(service).not.toMatch(/from\('stock_balances'\)\s*\.(insert|update|upsert|delete)\(/s);
     expect(service).not.toMatch(/from\('stock_movements'\)\s*\.insert\(/s);
   });
@@ -56,7 +56,7 @@ describe('Supabase-only backend boundaries', () => {
     const actions = readSrc('services/supabaseOperationalActions.ts');
 
     expect(completion).toContain("rpc('complete_task_with_operations'");
-    expect(actions).toContain("rpc('create_task_with_checklist'");
+    expect(actions).toMatch(/rpc(?:WithClientRequestId\(client, |\()'create_task_with_checklist'/);
     expect(actions).toContain("rpc('update_task_core'");
     expect(actions).toContain("rpc('set_task_checklist_item_completed'");
     expect(actions).not.toMatch(/from\('tasks'\)\s*\.(insert|update|delete)\(/s);
@@ -66,7 +66,7 @@ describe('Supabase-only backend boundaries', () => {
   it('routes maintenance lifecycle writes through trusted RPCs', () => {
     const actions = readSrc('services/supabaseOperationalActions.ts');
 
-    expect(actions).toContain("rpc('create_maintenance_issue'");
+    expect(actions).toMatch(/rpc(?:WithClientRequestId\(client, |\()'create_maintenance_issue'/);
     expect(actions).toContain("rpc('set_maintenance_issue_status'");
     expect(actions).not.toMatch(/from\('maintenance_issues'\)\s*\.(insert|update|delete)\(/s);
   });

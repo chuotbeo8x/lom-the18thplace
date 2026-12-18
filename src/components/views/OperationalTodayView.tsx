@@ -87,7 +87,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
     addIssue,
     updateIssueStatus,
   } = useApp();
-  const { runMutation, mutationPending, mutationError, clearError } = useMutation();
+  const { runMutation, requestOptions, mutationPending, mutationError, clearError } = useMutation();
 
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -234,7 +234,7 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
         if (!trimmedDesc || !canReportMaintenanceAtLocation(currentUser, reportForm.locationId)) return;
         const manager = canAssignMaintenanceAtLocation(currentUser, reportForm.locationId);
         const selfAssign = !manager && canSelfAssignMaintenanceAtLocation(currentUser, reportForm.locationId);
-        await addIssue({
+        const issue = {
           organizationId: organization.id,
           locationId: reportForm.locationId,
           spaceId: reportForm.spaceId || undefined,
@@ -242,8 +242,9 @@ export const OperationalTodayView: React.FC<{ onNavigate: (tab: string) => void 
           assignedTo: manager ? undefined : selfAssign ? currentUser.id : undefined,
           severity: reportForm.severity,
           description: trimmedDesc,
-          status: 'reported',
-        });
+          status: 'reported' as const,
+        };
+        await addIssue(issue, requestOptions(issue));
         reported = true;
         setIsReportOpen(false);
         setReportForm((prev) => ({ ...prev, spaceId: '', description: '' }));

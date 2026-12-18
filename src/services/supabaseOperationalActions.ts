@@ -16,20 +16,22 @@ import type {
   VoucherDiscountType,
 } from '../types';
 import { requireSupabase } from '../lib/supabase';
+import { rpcWithClientRequestId, type ClientRequestOptions } from './clientRequestKey';
 
 function compact<T extends Record<string, unknown>>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 }
 
 export async function createTask(
-  task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
+  task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>,
+  options?: ClientRequestOptions
 ): Promise<string> {
   if (task.status === 'completed') {
     throw new Error('Create the task first, then complete it through the trusted task lifecycle.');
   }
 
   const client = requireSupabase();
-  const { data, error } = await client.rpc('create_task_with_checklist', {
+  const { data, error } = await rpcWithClientRequestId(client, 'create_task_with_checklist', {
     p_location_id: task.locationId,
     p_space_id: task.spaceId ?? null,
     p_booking_id: task.bookingId ?? null,
@@ -43,7 +45,7 @@ export async function createTask(
     p_due_at: task.dueAt || null,
     p_status: task.status,
     p_checklist: task.checklist.map((item) => ({ text: item.text, completed: item.completed })),
-  });
+  }, options);
   if (error) throw error;
   return String(data);
 }
@@ -81,10 +83,11 @@ export async function setChecklistItemCompleted(itemId: string, completed: boole
 }
 
 export async function createMaintenanceIssue(
-  issue: Omit<MaintenanceIssue, 'id' | 'reportedAt'>
+  issue: Omit<MaintenanceIssue, 'id' | 'reportedAt'>,
+  options?: ClientRequestOptions
 ): Promise<string> {
   const client = requireSupabase();
-  const { data, error } = await client.rpc('create_maintenance_issue', {
+  const { data, error } = await rpcWithClientRequestId(client, 'create_maintenance_issue', {
     p_location_id: issue.locationId,
     p_space_id: issue.spaceId ?? null,
     p_asset_id: issue.assetId ?? null,
@@ -93,7 +96,7 @@ export async function createMaintenanceIssue(
     p_severity: issue.severity,
     p_description: issue.description,
     p_images: issue.images ?? [],
-  });
+  }, options);
   if (error) throw error;
   return String(data);
 }
@@ -137,9 +140,9 @@ export async function recordBookingPayment(params: {
   referenceNo?: string;
   note?: string;
   receivedAt?: string;
-}): Promise<string> {
+}, options?: ClientRequestOptions): Promise<string> {
   const client = requireSupabase();
-  const { data, error } = await client.rpc('record_booking_payment', {
+  const { data, error } = await rpcWithClientRequestId(client, 'record_booking_payment', {
     p_booking_id: params.bookingId,
     p_type: params.type,
     p_amount: params.amount,
@@ -147,7 +150,7 @@ export async function recordBookingPayment(params: {
     p_reference_no: params.referenceNo ?? null,
     p_note: params.note ?? null,
     p_received_at: params.receivedAt ?? new Date().toISOString(),
-  });
+  }, options);
   if (error) throw error;
   return String(data);
 }
